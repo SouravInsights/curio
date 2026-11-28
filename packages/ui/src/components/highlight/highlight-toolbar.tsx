@@ -14,6 +14,12 @@ const EDGE = 8;
 
 function HighlightToolbar({ children }: { children?: ReactNode }) {
   const { open, panelRef, close } = useHighlight();
+  // On a phone the system's own selection bar sits above the text; open ours
+  // below it so the two do not overlap.
+  const [touch, setTouch] = React.useState(false);
+  React.useEffect(() => {
+    setTouch(window.matchMedia("(pointer: coarse)").matches);
+  }, []);
 
   return (
     <AnchoredPanel
@@ -23,6 +29,7 @@ function HighlightToolbar({ children }: { children?: ReactNode }) {
       }}
       anchor={open?.anchor ?? null}
       ref={panelRef}
+      side={touch ? "bottom" : "top"}
       sideOffset={GAP}
       collisionPadding={EDGE}
       arrow

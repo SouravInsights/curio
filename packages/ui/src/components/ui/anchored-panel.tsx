@@ -13,6 +13,9 @@ export interface AnchoredPanelProps extends Omit<
   /** A range, element, rect, or a function that measures one. */
   anchor: AnchoredPanelAnchor;
   sideOffset?: number;
+  /** Which side of the anchor to open on. Touch opens below, away from the
+   *  system selection bar, which sits above. */
+  side?: "top" | "bottom" | "left" | "right";
   arrow?: boolean;
 }
 
@@ -33,6 +36,7 @@ const AnchoredPanel = React.forwardRef<HTMLDivElement, AnchoredPanelProps>(funct
     onOpenChange,
     anchor,
     sideOffset = 8,
+    side = "top",
     arrow = false,
     className,
     children,
@@ -51,7 +55,7 @@ const AnchoredPanel = React.forwardRef<HTMLDivElement, AnchoredPanelProps>(funct
       <PopoverContent
         ref={ref}
         data-slot="anchored-panel"
-        side="top"
+        side={side}
         sideOffset={sideOffset}
         collisionPadding={collisionPadding}
         onOpenAutoFocus={(event) => {
