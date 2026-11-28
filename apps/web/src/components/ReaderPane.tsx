@@ -101,6 +101,7 @@ export function ReaderPane({
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
+  const progressRef = useRef<HTMLDivElement>(null);
   const restoredFor = useRef<number | null>(null);
 
   // Resume where the reader left off — once per document, after the text lays
@@ -120,10 +121,14 @@ export function ReaderPane({
 
   function handleScroll() {
     const scroller = scrollerRef.current;
-    if (!scroller || !onProgress) return;
+    if (!scroller) return;
     const max = scroller.scrollHeight - scroller.clientHeight;
     const percent = max <= 0 ? 100 : Math.round((scroller.scrollTop / max) * 100);
-    onProgress(percent);
+    // The bar is written straight to the DOM: a scroll is not a React render.
+    if (progressRef.current && max > 0) {
+      progressRef.current.style.transform = `scaleX(${scroller.scrollTop / max})`;
+    }
+    if (onProgress) onProgress(percent);
   }
 
   if (pendingUrl) return <ReaderLoading label={`Reading ${hostOf(pendingUrl)}…`} title={pendingUrl} />;
@@ -162,6 +167,13 @@ export function ReaderPane({
 
   return (
     <section className="relative flex h-full min-w-0 flex-col bg-background">
+      {/* Reading progress: 3px, no layout of its own, written on scroll. */}
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[3px]">
+        <div
+          ref={progressRef}
+          className="h-full origin-left scale-x-0 bg-foreground/25 transition-transform duration-100 ease-out"
+        />
+      </div>
       {renderToolbar ? (
         <div className="absolute right-4 top-4 z-10 flex items-center gap-1 rounded-[var(--radius-card)] border border-border/60 bg-background/85 p-1 backdrop-blur">
           <ReaderToolbar
@@ -185,7 +197,13 @@ export function ReaderPane({
         <article
           className="reader-prose prose prose-neutral mx-auto px-6 py-20 dark:prose-invert"
           style={{
-            maxWidth: appearance.width === "narrow" ? "var(--measure-narrow)" : "var(--measure)",
+            // The measure is the text column, so the cap carries the horizontal
+            // padding (`px-6`) on top of it. Without this the column is 48px
+            // narrower than the token says, and a title wraps early.
+            maxWidth:
+              appearance.width === "narrow"
+                ? "calc(var(--measure-narrow) + 3rem)"
+                : "calc(var(--measure) + 3rem)",
             ...appearanceStyle(appearance),
           }}
         >
@@ -193,32 +211,37 @@ export function ReaderPane({
               costs. The title is the only large type; the source is the one
               link; the rest is faint. `not-prose` keeps the plugin's margins
               off the header — see the note on the article. */}
-          <header className="not-prose border-b border-border/60 pb-6">
-            <h1 className="type-display text-balance">{doc.title || doc.externalId}</h1>
+          <header className="not-prose border-b border-border/60 pb-4">
+            <h1 className="reader-title m-0" data-width={appearance.width}>
+              {doc.title || doc.externalId}
+            </h1>
             {doc.url ? (
               <a
                 href={doc.url}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-3.5 inline-flex items-center gap-1.5 type-caption font-medium text-green-600 underline-offset-2 hover:underline dark:text-green-500"
+                className="mb-0 mt-2 inline-flex items-center gap-1.5 type-caption font-medium text-green-600 underline-offset-2 hover:underline dark:text-green-500"
               >
                 {host ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={`https://www.google.com/s2/favicons?sz=32&domain=${host}`}
+                    // `sz=64` so a 2x display still has a real image to downscale.
+                    src={`https://www.google.com/s2/favicons?sz=64&domain=${host}`}
                     alt=""
-                    width={14}
-                    height={14}
+                    width={16}
+                    height={16}
                     loading="lazy"
-                    className="h-3.5 w-3.5 rounded-[2px]"
+                    decoding="async"
+                    referrerPolicy="no-referrer"
+                    className="h-4 w-4 shrink-0 rounded-[3px] bg-muted object-cover ring-1 ring-inset ring-black/5 dark:ring-white/10"
                   />
                 ) : null}
                 {doc.site || host}
               </a>
             ) : null}
-            {meta ? <p className="mt-1.5 type-caption text-faint-foreground">{meta}</p> : null}
+            {meta ? <p className="mb-0 mt-1 type-caption text-faint-foreground">{meta}</p> : null}
           </header>
-          <div ref={containerRef} data-reader className="mt-7">
+          <div ref={containerRef} data-reader className="mt-6">
             {bodyLoading ? (
               <SkeletonGroup label="Loading the article">
                 <div className="flex flex-col gap-[18px]">
@@ -626,19 +649,19 @@ function ReaderLoading({ label, title }: { label: string; title?: string | null 
       <div className="scroll-contain min-h-0 flex-1 overflow-y-auto">
         <article
           className="reader-prose mx-auto px-6 py-20"
-          style={{ maxWidth: "var(--measure)" }}
+          style={{ maxWidth: "calc(var(--measure) + 3rem)" }}
         >
           <SkeletonGroup label={label}>
-            <header className="not-prose border-b border-border/60 pb-6">
+            <header className="not-prose border-b border-border/60 pb-4">
               {title ? (
-                <h1 className="type-display break-words">
+                <h1 className="reader-title break-words">
                   <ShimmerText>{title}</ShimmerText>
                 </h1>
               ) : (
                 <Skeleton className="h-9 w-2/3" />
               )}
             </header>
-            <div className="mt-7 flex flex-col gap-[18px]">
+            <div className="mt-6 flex flex-col gap-[18px]">
               {Array.from({ length: 12 }).map((_, i) => (
                 <Skeleton
                   key={i}

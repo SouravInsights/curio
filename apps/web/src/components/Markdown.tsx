@@ -29,6 +29,28 @@ const components: Components = {
   li: ({ node, ...props }) => <li {...anchor(node)} {...props} />,
   blockquote: ({ node, ...props }) => <blockquote {...anchor(node)} {...props} />,
   pre: ({ node, ...props }) => <pre {...anchor(node)} {...props} />,
+  // A link to another site opens beside the article, so the reader keeps their
+  // place; a same-page anchor stays in place.
+  a: ({ node, href, ...props }) => (
+    <a
+      {...anchor(node)}
+      href={href}
+      {...(/^https?:\/\//i.test(href ?? "") ? { target: "_blank", rel: "noreferrer" } : {})}
+      {...props}
+    />
+  ),
+  // An image loads when it arrives, not when the article does.
+  img: ({ node, ...props }) => (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img {...anchor(node)} {...props} loading="lazy" decoding="async" />
+  ),
+  // A table scrolls sideways inside its own card instead of breaking the
+  // reading column. The card is styled in `globals.css`.
+  table: ({ node, ...props }) => (
+    <div className="reader-table">
+      <table {...anchor(node)} {...props} />
+    </div>
+  ),
 };
 
 export function Markdown({

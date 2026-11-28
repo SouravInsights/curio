@@ -264,9 +264,19 @@ mark.hl {
   --tw-prose-hr: hsl(var(--border));
   --tw-prose-th-borders: hsl(var(--border));
   --tw-prose-td-borders: hsl(var(--border));
+  --tw-prose-pre-bg: hsl(var(--muted));
+  --tw-prose-pre-code: hsl(var(--foreground));
+  --tw-prose-captions: hsl(var(--muted-foreground));
+  --tw-prose-bullets: hsl(var(--faint-foreground));
+  --tw-prose-counters: hsl(var(--muted-foreground));
   font-size: var(--text-reading-serif);
   line-height: var(--leading-reading);
   font-family: var(--font-reading);
+  /* Real kerning pairs and common ligatures from the face, not the fallback. */
+  font-kerning: normal;
+  font-variant-ligatures: common-ligatures contextual;
+  /* A long URL or an id in the text never escapes the column. */
+  overflow-wrap: break-word;
 }
 
 /* The markdown sits inside a wrapper, so the plugin's own `> :first-child`
@@ -277,6 +287,176 @@ mark.hl {
 }
 .reader-prose > div > :last-child {
   margin-bottom: 0;
+}
+
+/*
+ * The article's content: the shapes the typography plugin leaves plain. Every
+ * rule is unlayered so it beats the plugin's components layer, and every
+ * element is wrapped in `:where()` so a component utility still wins.
+ */
+
+/* A paragraph ends on a full line where it can, so no single word is left
+   dangling at the start of the last line. */
+.reader-prose [data-reader] :where(p) {
+  text-wrap: pretty;
+  /* An opening quote hangs into the margin, keeping the text edge clean.
+     Safari only; elsewhere it is ignored. */
+  hanging-punctuation: first last;
+}
+
+/* A link is the same ink as the text; the underline, not a colour, is the
+   affordance, so it never competes with the reading. */
+.reader-prose [data-reader] :where(a) {
+  font-weight: inherit;
+  text-decoration-line: underline;
+  text-decoration-thickness: from-font;
+  text-underline-position: from-font;
+  text-underline-offset: 0.18em;
+  text-decoration-color: hsl(var(--muted-foreground) / 0.55);
+}
+.reader-prose [data-reader] :where(a:hover) {
+  text-decoration-color: currentColor;
+}
+
+/* An image is one shape whatever its natural size, never stretched past the
+   column. An image alone in a paragraph is its own block, so the paragraph
+   drops its margin and the figure breathes at the article's rhythm. */
+.reader-prose [data-reader] :where(img, video) {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 2.25rem auto;
+  border-radius: var(--radius-card);
+  border: 1px solid hsl(var(--border) / 0.7);
+  background: hsl(var(--muted));
+}
+.reader-prose [data-reader] :where(p:has(> img:only-child), p:has(> a:only-child > img:only-child)) {
+  margin-block: 0;
+}
+
+/* A table is a card that scrolls sideways rather than a table that breaks the
+   column. The wrapper is added in `Markdown.tsx`. `min-width: max-content`
+   keeps the columns from squishing, and `width: 100%` fills the card when the
+   table is smaller than the column. */
+.reader-prose [data-reader] .reader-table {
+  margin-block: 2.25rem;
+  border: 1px solid hsl(var(--border) / 0.7);
+  border-radius: var(--radius-card);
+  overflow-x: auto;
+}
+.reader-prose [data-reader] .reader-table :where(table) {
+  width: 100%;
+  min-width: max-content;
+  margin: 0;
+  font-size: 0.92em;
+}
+.reader-prose [data-reader] :where(th) {
+  text-align: start;
+  white-space: nowrap;
+}
+.reader-prose [data-reader] :where(thead) {
+  background: hsl(var(--muted) / 0.6);
+}
+.reader-prose [data-reader] :where(th, td) {
+  padding: 0.6em 0.85em;
+  /* A column of numbers lines up. */
+  font-variant-numeric: tabular-nums;
+}
+.reader-prose [data-reader] :where(tbody tr) {
+  border-top: 1px solid hsl(var(--border) / 0.7);
+}
+
+/* Code: inline is a chip, a block is a card that scrolls. */
+.reader-prose [data-reader] :where(code) {
+  font-weight: 500;
+  font-size: 0.88em;
+  /* Lining digits of one width: old-style figures descend and shift in code. */
+  font-variant-numeric: tabular-nums;
+}
+.reader-prose [data-reader] :where(:not(pre) > code) {
+  padding: 0.15em 0.4em;
+  border-radius: var(--radius-sm);
+  background: hsl(var(--muted));
+}
+.reader-prose [data-reader] :where(pre) {
+  padding: 1em 1.15em;
+  border: 1px solid hsl(var(--border) / 0.7);
+  border-radius: var(--radius-card);
+  overflow-x: auto;
+  font-size: 0.85em;
+  line-height: 1.6;
+  tab-size: 2;
+}
+.reader-prose [data-reader] :where(pre code) {
+  padding: 0;
+  background: none;
+  font-size: inherit;
+}
+
+/* A quote is the same size as the text, set off by a rule and a step of grey. */
+.reader-prose [data-reader] :where(blockquote) {
+  font-style: normal;
+  font-weight: 400;
+  color: hsl(var(--muted-foreground));
+  border-inline-start: 2px solid hsl(var(--border));
+  padding-inline-start: 1.15em;
+}
+.reader-prose [data-reader] :where(blockquote p) {
+  margin: 0;
+}
+
+/* A section break is a short centred rule, not a full-width line. */
+.reader-prose [data-reader] :where(hr) {
+  width: 30%;
+  margin: 3.5rem auto;
+  border: 0;
+  border-top: 1px solid hsl(var(--border));
+}
+
+/* A heading scrolled to by a citation lands clear of the floating toolbar. */
+.reader-prose [data-reader] :where(h1, h2, h3, h4, h5, h6) {
+  scroll-margin-top: 5rem;
+}
+
+/* GFM footnotes and task lists. */
+.reader-prose [data-reader] :where([data-footnotes]) {
+  margin-top: 3rem;
+  border-top: 1px solid hsl(var(--border));
+  padding-top: 1.5rem;
+  font-size: 0.9em;
+  color: hsl(var(--muted-foreground));
+}
+.reader-prose [data-reader] :where(input[type="checkbox"]) {
+  margin-inline-end: 0.5em;
+  vertical-align: -0.08em;
+  accent-color: hsl(var(--foreground));
+}
+
+/* The reader's own selection carries the focus colour, faintly. */
+.reader-prose ::selection {
+  background: hsl(var(--ring) / 0.22);
+}
+
+/*
+ * The article title. The reading width picks the size, as `docs/design.md`
+ * says: narrow is a step down from wide. A phone caps it, because the display
+ * size over a 350px column breaks a title into three lines.
+ */
+.reader-title {
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: var(--leading-snug);
+  text-wrap: balance;
+  overflow-wrap: break-word;
+  font-size: var(--text-display);
+}
+.reader-title[data-width="narrow"] {
+  font-size: var(--text-title);
+}
+@media (max-width: 719px) {
+  .reader-title {
+    font-size: var(--text-title);
+  }
 }
 
 /* The drifting suggestion lanes fade at both edges, so a chip never reads as
