@@ -30,14 +30,14 @@ function HighlightToolbar({ children }: { children?: ReactNode }) {
       aria-label="Highlight options"
       onPointerDown={(event) => event.preventDefault()}
       onEscapeKeyDown={() => close(true)}
-      className="group flex select-none flex-col gap-3 !w-auto !rounded-xl !border-border !bg-background !p-3 !shadow-lg max-sm:gap-2 max-sm:!p-2.5"
+      className="group flex select-none flex-col gap-3 !w-auto !p-3 max-sm:gap-2 max-sm:!p-2.5"
     >
       {children ?? (
         <>
           <HighlightActions />
           <div className="flex min-w-0 items-stretch gap-3 max-sm:gap-2">
             <HighlightColors />
-            <span aria-hidden="true" className="w-px shrink-0 bg-border" />
+            <span aria-hidden="true" className="w-px shrink-0 bg-foreground/10" />
             <HighlightList />
           </div>
         </>
@@ -57,7 +57,7 @@ function HighlightActions() {
   }, [copied]);
 
   return (
-    <div className="flex items-center gap-1 border-b border-border pb-2">
+    <div className="flex items-center gap-1 border-b border-foreground/10 pb-2">
       <Button
         type="button"
         variant="ghost"

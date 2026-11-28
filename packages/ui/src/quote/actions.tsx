@@ -50,7 +50,7 @@ function ActionLabel({
         }`}
       >
         {idle}
-        <Kbd className="ml-0.5 hidden bg-transparent p-0 font-sans text-[11px] font-medium text-current opacity-55 sm:inline-flex">
+        <Kbd className="ml-0.5 hidden bg-transparent px-1.5 font-sans text-[11px] font-medium text-current opacity-55 sm:inline-flex">
           {kbd}
         </Kbd>
       </span>
