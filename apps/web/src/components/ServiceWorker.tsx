@@ -31,7 +31,11 @@ export function ServiceWorker() {
   useEffect(() => {
     if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
 
-    if (process.env.NODE_ENV !== "production") {
+    // A worker belongs to the installed app, never to `localhost`. Registering
+    // one there leaves a worker that serves the old bundle cache-first, and the
+    // dev unregister lives inside that very bundle, so it can never run.
+    const isLocal = ["localhost", "127.0.0.1", "::1"].includes(window.location.hostname);
+    if (process.env.NODE_ENV !== "production" || isLocal) {
       void navigator.serviceWorker
         .getRegistrations()
         .then((registrations) => registrations.forEach((r) => void r.unregister()))

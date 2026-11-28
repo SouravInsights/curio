@@ -50,11 +50,23 @@ export const metadata: Metadata = {
  */
 const themeScript = `try{var t=localStorage.getItem("curio-theme");var d=t?t==="dark":true;var e=document.documentElement;e.classList.toggle("dark",d);e.style.colorScheme=d?"dark":"light";}catch(err){document.documentElement.classList.add("dark");}`;
 
+/**
+ * Dev only. A service worker left by an earlier production run serves
+ * `/_next/static/*` cache-first, so it keeps serving the old bundle — and the
+ * "unregister in dev" code lives inside that bundle, so it never runs. The
+ * shell is network-first, so this inline script always arrives fresh and breaks
+ * the cycle before the app boots. Production registers its worker normally.
+ */
+const devSwResetScript = `if("serviceWorker" in navigator){navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){r.unregister()})}).catch(function(){});if("caches" in self){caches.keys().then(function(ks){ks.forEach(function(k){caches.delete(k)})}).catch(function(){})}}`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        {process.env.NODE_ENV !== "production" ? (
+          <script dangerouslySetInnerHTML={{ __html: devSwResetScript }} />
+        ) : null}
       </head>
       <body className={`${inter.variable} font-sans antialiased`}>
         <Providers>{children}</Providers>
