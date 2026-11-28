@@ -17,6 +17,8 @@ import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@curio/ui
 import { useIsMobile } from "@curio/ui/hooks/use-mobile";
 import {
   Books,
+  Cards,
+  ClockCounterClockwise,
   GearSix,
   Highlighter,
   MagnifyingGlass,
@@ -117,6 +119,7 @@ export function Shell() {
     null,
   );
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [chatsOpen, setChatsOpen] = useState(false);
   const isMobile = useIsMobile();
 
   // Server state: search and the agent, which have no local copy. Everything
@@ -588,6 +591,14 @@ export function Shell() {
               <div className="flex h-full min-h-0 flex-col">
                 <header className="header-bar flex shrink-0 items-center justify-between gap-2 border-b border-border bg-sidebar px-3">
                   <h1 className="type-heading truncate">Ask Curio</h1>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Past conversations"
+                    onClick={() => setChatsOpen(true)}
+                  >
+                    <ClockCounterClockwise className="h-4 w-4" />
+                  </Button>
                 </header>
                 <div className="min-h-0 flex-1">
                   <CurioChat
@@ -669,6 +680,15 @@ export function Shell() {
               }}
             />
             <MobileTab
+              icon={<Cards className="h-5 w-5" />}
+              label="Review"
+              active={!reading && view === "review"}
+              onClick={() => {
+                setSelectedId(null);
+                chooseView("review");
+              }}
+            />
+            <MobileTab
               icon={<Sparkle className="h-5 w-5" />}
               label="Ask"
               active={view === "curio"}
@@ -699,6 +719,30 @@ export function Shell() {
                 Ask Curio about the piece you are reading.
               </DrawerDescription>
               <div className="min-h-0 flex-1">{agentRail(() => setAskOpen(false))}</div>
+            </DrawerContent>
+          </Drawer>
+
+          {/* Past chats, on a phone: the Ask destination had no way back into an
+              old conversation, because the list is a desktop column. */}
+          <Drawer open={chatsOpen} onOpenChange={setChatsOpen}>
+            <DrawerContent className="h-[80dvh]">
+              <DrawerTitle className="sr-only">Past conversations</DrawerTitle>
+              <DrawerDescription className="sr-only">
+                Your conversations with Curio, newest first.
+              </DrawerDescription>
+              <div className="min-h-0 flex-1">
+                <ChatsPane
+                  selectedId={curioThreadId}
+                  onSelect={(id) => {
+                    setCurioThreadId(id);
+                    setChatsOpen(false);
+                  }}
+                  onNew={() => {
+                    setCurioThreadId(null);
+                    setChatsOpen(false);
+                  }}
+                />
+              </div>
             </DrawerContent>
           </Drawer>
         </div>
