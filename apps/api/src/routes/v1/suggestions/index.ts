@@ -16,7 +16,9 @@ const suggestionsRoute: FastifyPluginAsyncTypebox = async (fastify) => {
         summary: "Suggested questions",
         description:
           "Question chips derived from the reader's own topics and reading formats. " +
-          "No model call — cheap and always available.",
+          "Each chip is written from the library and checked by retrieval, then by a " +
+          "model that reads it against the passages it found. Cached; templates when no " +
+          "model is wired.",
         security: [{ bearerAuth: [] }],
         response: { ...commonErrors, 200: Type.Any() },
       },

@@ -16,8 +16,8 @@ import type { Scope } from "./scope";
  * title-echoes; a template ("what have I read about X") produces a door that
  * opens onto nothing when X is one document. So the questions are written for
  * this library — a model reads its formats, subjects and recent titles — and
- * then **checked**: a question that does not retrieve real material is dropped
- * before it is shown. A chip is a promise that there is something behind it.
+ * then **checked twice**: it must retrieve a passage, and a model must agree the
+ * passages support it. A chip is a promise that there is something behind it.
  *
  * The set is cached on the library, because it changes only when the reading
  * does. Without a model key the deterministic templates stand in, so the tab is
@@ -32,6 +32,10 @@ const MAP_DOCS = 60;
 /** Asked for beyond the cap, so a rejected question leaves no hole. */
 const ASKED = 18;
 const WANTED = 12;
+/** Passages handed to the truth check as the evidence behind a chip. */
+const EVIDENCE_PASSAGES = 3;
+/** Questions one truth-check call reads. */
+const CHECK_BATCH = 10;
 
 const SYSTEM = [
   "You write the questions a reader sees on their own reading library, before",
@@ -57,6 +61,40 @@ const SYSTEM = [
   "  'how to improve X', 'what is trending in X'.",
   "- Spread out: at most two questions may share a subject.",
 ].join("\n");
+
+/**
+ * The truth check. Retrieval only proves a chip has *a* home in the library; it
+ * says nothing about whether the chip is true, specific, or worth a doorway.
+ * So every survivor is read against the passages it retrieved and dropped when
+ * it states something the passages do not say, or when it is vague enough to
+ * mean anything. This is the stage that catches a chip that retrieves but says
+ * nothing.
+ */
+const CHECK_SYSTEM = [
+  "You check suggestion questions for a reader's own library before they",
+  "appear. Each question comes with the passages it retrieved.",
+  "",
+  "Drop the question when any of these is true:",
+  "- The passages do not say what the question states: a number, a name, a",
+  "  frequency, a claim.",
+  "- It is vague: no concrete subject, or a phrase that could mean anything.",
+  "- It reads like copy or marketing rather than a question.",
+  "- It asks who someone is, or asks for an audience, rather than about their",
+  "  work.",
+  "Keep it when the passages support a plain, specific question. A short",
+  "subject label is fine when it names a concrete subject the passages cover.",
+  "Answer for every question, in the order given, with a short reason.",
+].join("\n");
+
+const CheckSchema = z.object({
+  verdicts: z.array(
+    z.object({
+      question: z.string(),
+      verdict: z.enum(["keep", "drop"]),
+      reason: z.string(),
+    }),
+  ),
+});
 
 export async function suggestions(scope: Scope, limit = WANTED): Promise<string[]> {
   const [actions, subjects] = await Promise.all([actionChips(scope), subjectSuggestions(scope)]);
@@ -132,26 +170,74 @@ async function generate(scope: Scope): Promise<string[]> {
     prompt: `${SYSTEM}\n\nWrite ${ASKED} questions for this library.\n\n${map}`,
   });
 
-  const kept: string[] = [];
+  // First check, retrieval: a chip must pull a passage that is genuinely close.
+  // The passages are kept, because they are the evidence the truth check reads.
+  const candidates: { question: string; evidence: string }[] = [];
   const seen = new Set<string>();
   for (const raw of object.questions) {
     const question = raw.trim().replace(/\?+$/, "");
     const key = question.toLowerCase();
     if (!question || seen.has(key)) continue;
     seen.add(key);
-    if ((await topSimilarity(question, scope.libraryId)) < MIN_SIMILARITY) continue;
-    kept.push(question);
-    if (kept.length >= WANTED) break;
+    const hits = await topPassages(question, scope.libraryId);
+    if (!hits.length || hits[0]!.similarity < MIN_SIMILARITY) continue;
+    candidates.push({
+      question,
+      evidence: hits
+        .map((hit) => `${hit.title || "(untitled)"}: ${hit.content.slice(0, 240)}`)
+        .join("\n   "),
+    });
+    if (candidates.length >= ASKED) break;
+  }
+
+  return truthCheck(candidates);
+}
+
+/**
+ * Second check, truth and substance. Retrieval proves a chip has a home; this
+ * proves the home is good. A model reads each chip against the passages it
+ * pulled and drops anything vague, unsupported or misstated.
+ */
+async function truthCheck(
+  candidates: { question: string; evidence: string }[],
+): Promise<string[]> {
+  const kept: string[] = [];
+  for (let start = 0; start < candidates.length; start += CHECK_BATCH) {
+    const batch = candidates.slice(start, start + CHECK_BATCH);
+    const { object } = await generateObject({
+      model: pipelineModel(),
+      schema: CheckSchema,
+      system: CHECK_SYSTEM,
+      prompt: batch
+        .map(
+          (candidate, index) =>
+            `${index + 1}. ${candidate.question}\n   evidence: ${candidate.evidence}`,
+        )
+        .join("\n\n"),
+    });
+    // Match on the question. A verdict with no candidate is ignored; a
+    // candidate with no verdict is dropped, because silence is not a keep.
+    const verdicts = new Map(
+      object.verdicts.map((verdict) => [verdict.question.trim().toLowerCase(), verdict.verdict]),
+    );
+    for (const candidate of batch) {
+      if (verdicts.get(candidate.question.toLowerCase()) === "keep") kept.push(candidate.question);
+      if (kept.length >= WANTED) return kept;
+    }
   }
   return kept;
 }
 
-/** How close the nearest passage is to the question. The check, not a vibe. */
-async function topSimilarity(query: string, libraryId: number): Promise<number> {
+/** The nearest passages to the question, with how close each one is. */
+async function topPassages(
+  query: string,
+  libraryId: number,
+  limit = EVIDENCE_PASSAGES,
+): Promise<{ similarity: number; content: string; title: string }[]> {
   const vector = await embedOne(query);
   const distance = sql<number>`${cosineDistance(passages.embedding, vector)}`;
-  const [row] = await db
-    .select({ distance })
+  const rows = await db
+    .select({ distance, content: passages.content, title: documents.title })
     .from(passages)
     .innerJoin(documents, eq(documents.id, passages.documentId))
     .where(
@@ -162,8 +248,12 @@ async function topSimilarity(query: string, libraryId: number): Promise<number> 
       ),
     )
     .orderBy(asc(distance))
-    .limit(1);
-  return row ? 1 - row.distance : 0;
+    .limit(limit);
+  return rows.map((row) => ({
+    similarity: 1 - row.distance,
+    content: row.content,
+    title: row.title,
+  }));
 }
 
 async function readCache(scope: Scope): Promise<{ questions: string[]; at: number } | null> {
