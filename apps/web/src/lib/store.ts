@@ -55,7 +55,7 @@ function storedChat(): number | null {
 }
 
 export interface UiState {
-  /** Which rail destination is showing: library, search, highlights, topics, settings. */
+  /** Which rail destination is showing: today, library, search, highlights, topics, settings. */
   view: string;
   setView: Dispatch<SetStateAction<string>>;
 
@@ -97,7 +97,7 @@ export interface UiState {
 }
 
 export function useUiState(): UiState {
-  const [view, setView] = useState("library");
+  const [view, setView] = useState("today");
   const [selectedId, setSelectedId] = useState<number | null>(() =>
     typeof window === "undefined" ? null : storedDocument(),
   );

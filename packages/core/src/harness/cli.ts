@@ -11,6 +11,7 @@ import { db, closeDb } from "@curio/core/db/index";
 import { documents } from "@curio/core/db/schema";
 import { eq, sql } from "drizzle-orm";
 import { serveStdio } from "@curio/core/harness/mcp";
+import { buildPlan, deliverPlan, recipientFor, renderPlan, runScheduledPlans } from "@curio/core/services/plan";
 import { resolveScope } from "@curio/core/harness/scope";
 import { importDocuments, pendingDocuments } from "@curio/core/imports/ingest";
 import {
@@ -25,6 +26,8 @@ import type { ImportedDocument } from "@curio/core/imports/types";
  * The harness CLI. Every command runs the same code the app and MCP do.
  *
  *   curio mcp                     speak MCP over stdio
+ *   curio plan [--force] [--deliver]
+ *                                 write today's plan; --watch keeps writing it
  *   curio build [--limit 20]      read → understand → embed the pending queue
  *   curio search "query" [--exact]
  *   curio ask "question"          one answer through the real agent [--skill <name>]
@@ -109,6 +112,47 @@ function mark(read: string, label: string, passages: number, detail?: string): v
   console.log(`${glyph} ${label} · ${passages} passage(s)${detail ? ` · ${detail}` : ""}`);
 }
 
+/** How often the watch loop looks. The freshness check inside does the dedup. */
+const WATCH_INTERVAL_MS = 60 * 60 * 1000;
+
+/** Write today's plan and print it. The reader's agent, speaking first. */
+async function plan(force: boolean, deliver: boolean): Promise<void> {
+  const scope = await resolveScope();
+  const result = await buildPlan(scope, { force });
+  if (!result) {
+    console.log("Nothing to plan: no unread pieces and no highlights due.");
+    return;
+  }
+  console.log(renderPlan(result));
+  if (deliver) {
+    const sent = await deliverPlan(result, await recipientFor(scope)).catch(() => "none" as const);
+    console.log(
+      sent === "email"
+        ? "\n— emailed"
+        : "\n— not sent (needs a Resend key or connector, and an address)",
+    );
+  }
+}
+
+/**
+ * The scheduled run: one plan a day per reader, at the hour they chose. A Sprite
+ * service runs this; it never exits. The freshness check inside `runScheduledPlans`
+ * is what keeps it to one a day, however often the loop ticks.
+ */
+async function planWatch(deliver: boolean): Promise<void> {
+  for (;;) {
+    try {
+      const written = await runScheduledPlans(deliver);
+      if (written > 0) {
+        console.log(`[${new Date().toISOString()}] ${written} plan(s) written`);
+      }
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : error);
+    }
+    await new Promise((resolve) => setTimeout(resolve, WATCH_INTERVAL_MS));
+  }
+}
+
 async function main(): Promise<void> {
   const { command, positional, flags } = parseArgs(process.argv.slice(2));
 
@@ -119,6 +163,15 @@ async function main(): Promise<void> {
     }
     case "build": {
       await build(Number(flags.limit ?? 20), Boolean(flags.render));
+      return;
+    }
+    case "plan": {
+      if (flags.watch) {
+        await planWatch(Boolean(flags.deliver));
+        return;
+      }
+      await plan(Boolean(flags.force), Boolean(flags.deliver));
+      await closeDb();
       return;
     }
     case "search": {
@@ -192,6 +245,7 @@ async function main(): Promise<void> {
         [
           "curio <command>",
           "  mcp                 speak MCP over stdio",
+          "  plan [--force]      write today's plan [--deliver] [--watch]",
           "  build [--limit N]   read → understand → embed the pending queue",
           "  search <query>      hybrid search [--exact] [--kind] [--limit]",
           "  ask <question>      one answer through the real agent [--skill <name>]",

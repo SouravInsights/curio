@@ -70,50 +70,20 @@ skills/       the reading skills (markdown, portable)
 
 ## The essentials that remain
 
-### 1. The suggestion chips need the truth/substance check
+## Shipped since this doc was written
 
-**Where:** `packages/core/src/services/suggestions.ts`, the `generate` function.
+The three chip items below landed (commits `b77d35f`, `679fc10`, `5fbdef7`,
+`bd67e1b`), and `.env.local` now carries an `OPENROUTER_API_KEY`:
 
-**What:** every chip is checked by **retrieval** today (it must pull a passage
-within 0.35 cosine). That proves a chip has *a* home, not that it is *good*. The
-personal site's own note says retrieval alone "never caught vague, unsupported,
-or misstated chips".
+- the truth/substance check (`truthCheck` in `services/suggestions.ts`);
+- chips returned as `{ kind, question }[]` and mixed across the rows;
+- live counts on the action chips.
 
-**How:** after retrieval passes, add a second model call that reads each chip
-against the passages it retrieved and drops anything vague, unsupported or
-misstated. Reference implementation (a different data model, same idea):
-`/Users/souravinsights/Documents/Personal/souravinsights.com/apps/site/scripts/kb-suggestions.ts`,
-the `CheckSchema` / `SubstanceSchema` and the prompts around lines 307–370.
+### Local env: a model key
 
-**Acceptance:** a chip that retrieves but is vague does not appear.
-
-### 2. Group the chips by kind
-
-**Where:** `services/suggestions.ts` returns a flat `string[]`; `SuggestionRows`
-deals it round-robin into three lanes.
-
-**What:** the chips are now two kinds — **subjects** (from the library's map) and
-**actions** (the reading skills). A flat list can stack three subjects in one
-lane. The personal site grouped per category so the lanes had variety.
-
-**How:** either return `{ kind, question }[]` and have the web place them, or
-interleave deliberately so each lane gets a mix. The web surface is
-`apps/web/src/components/curio/SuggestionRows.tsx`.
-
-### 3. Live counts in the action chips
-
-**Where:** `actionChips()` in `services/suggestions.ts` already reads
-`libraryCounts` and `reviewStats`.
-
-**What:** "Triage my unread pile" could read "Triage 23 unread". A count is a
-reason to click.
-
-### 4. Local env: a model key
-
-The generation needs a model. `.env.local` has **no** `OPENROUTER_API_KEY`, so
-locally you see the **fallback** (templates + actions), not the model-written
-set. `SPRITES_GATEWAY_URL` does **not** work locally; the gateway only accepts
-calls that originate inside a Sprite.
+The generation needs a model. `.env.local` carries `OPENROUTER_API_KEY`.
+`SPRITES_GATEWAY_URL` does **not** work locally; the gateway only accepts calls
+that originate inside a Sprite.
 
 **To see the real set locally:** put an `OPENROUTER_API_KEY` in `.env.local`.
 Model config is read in `packages/core/src/kb/model.ts`, one file.
@@ -125,9 +95,11 @@ Model config is read in `packages/core/src/kb/model.ts`, one file.
   from the destination. Low priority.
 - **Spaced recall surface** — `Review` exists and works. `reading_events` records
   every grade. No streaks, no "due today" count in the nav.
-- **The reading plan** — a scheduled nudge that routes attention (what to read,
-  what is due for recall, what connects). Needs a Sprite service + cron. Never a
-  summary of unread text.
+- **The reading plan** — **built.** `services/plan.ts` writes one piece to read
+  and one highlight to remember onto `libraries.plan`, on a schedule
+  (`curio plan --watch`, a Sprite service). It routes attention and never
+  summarizes unread text. The Today destination, one tap from the rail;
+  delivered by email.
 - **Live ingestion** — RSS loop, newsletter-by-email, share sheet. Each is a
   parser + an `addDocument` call; see `docs/imports.md`.
 - **Artifacts** — `now-reading-page`, `highlight-graph`. Need reading progress

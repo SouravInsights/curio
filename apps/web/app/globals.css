@@ -119,6 +119,15 @@
     line-height: var(--leading-normal);
     text-wrap: pretty;
   }
+  /* The agent's own words, in the reading voice. A note, not chrome: the one
+     place outside the article where the reader reads a paragraph. */
+  .type-note {
+    font-family: var(--font-reading);
+    font-size: var(--text-reading-serif);
+    line-height: var(--leading-reading);
+    text-wrap: pretty;
+    color: hsl(var(--foreground));
+  }
   .type-caption {
     color: hsl(var(--muted-foreground));
     font-size: var(--text-base);

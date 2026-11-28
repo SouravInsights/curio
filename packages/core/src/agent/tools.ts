@@ -10,6 +10,7 @@ import {
 import { searchLibrary } from "@curio/core/services/search";
 import { addLink, saveNote } from "@curio/core/imports/ingest";
 import { getProfile, saveProfile } from "@curio/core/services/profile";
+import { buildPlan, renderPlan } from "@curio/core/services/plan";
 import {
   REVIEW_GRADES,
   gradeReview,
@@ -298,9 +299,28 @@ export const gradeReviewTool = (scope: Scope) =>
     execute: async ({ clientId, grade }) => await gradeReview(scope, clientId, grade),
   });
 
+/** The plan for today — the agent's own daily pick, readable on demand too. */
+export const planTool = (scope: Scope) =>
+  tool({
+    description:
+      "The plan for today: one unread piece worth reading, one of the reader's own " +
+      "highlights worth remembering, and the reason for each. Written on a schedule; " +
+      "call it when the reader asks what to read next or opens a session. Pass " +
+      "refresh true to write a new one now.",
+    inputSchema: z.object({ refresh: z.boolean().optional() }),
+    execute: async ({ refresh }) => {
+      const plan = await buildPlan(scope, { force: refresh });
+      if (!plan) {
+        return { plan: null, note: "Nothing to plan: no unread pieces and no highlights due." };
+      }
+      return { plan, text: renderPlan(plan) };
+    },
+  });
+
 /** The full set, scoped to one library. Fresh per call so a budget is per question. */
 export function curioTools(scope: Scope) {
   return {
+    plan_reading: planTool(scope),
     search_library: searchTool(scope),
     read_passage: readPassageTool(scope),
     list_library: listLibraryTool(scope),

@@ -31,6 +31,27 @@ flowchart TB
 
 One library. Three doors. Not a chatbot on a links page.
 
+## The agent speaks first
+
+Every other surface waits to be asked. The plan does not. Once a day the agent
+reads the library on its own and writes **one piece to read and one highlight to
+remember**, each with the reason this reader is getting it and the line to open
+at. It arrives by email, where a reader's newsletters already land, and it is the
+**Today** destination — one tap from the rail, on screen while you read the piece
+it points at.
+
+The rule is the product: the agent never reads for the reader. The plan routes
+attention — a reason to open a piece — and never summarizes an unread one.
+Finishing beats starting, so a piece left at 60% is the strongest pick there is.
+
+When it runs and where it goes are the reader's call: **Settings › Briefing**
+sets the hour in their own timezone, the address, and whether it runs at all.
+
+```bash
+curio plan                     # write today's plan and print it
+curio plan --watch --deliver   # what the Sprite service runs
+```
+
 ## What makes it reading-first
 
 Coding harnesses optimize for *edit → run → fix*. Curio optimizes for

@@ -153,6 +153,64 @@ export interface Suggestion {
   question: string;
 }
 
+/** The piece the agent picked to read today, and the line to open at. */
+export interface ReadingPlanRead {
+  documentId: number;
+  title: string;
+  url: string | null;
+  kind: string;
+  /** The reason to open it: the connection, the concrete handle, or why now. */
+  why: string;
+  minutes: number | null;
+  startLine: number | null;
+  /** How far in, when the pick is one the reader already started. */
+  progress: number | null;
+}
+
+/** The reader's own highlight the agent brought back. */
+export interface ReadingPlanRemember {
+  clientId: string;
+  documentId: number;
+  title: string;
+  quote: string;
+  why: string;
+  startLine: number | null;
+  endLine: number | null;
+}
+
+/**
+ * The agent's own pick for today, written on a schedule rather than asked for.
+ * The two halves are pointers, so the app can open the exact document and line.
+ */
+export interface ReadingPlan {
+  message: string;
+  read: ReadingPlanRead | null;
+  remember: ReadingPlanRemember | null;
+}
+
+/** The reader's controls for the briefing. */
+export interface PlanSettings {
+  enabled: boolean;
+  /** Local hour, 0-23, in `timezone`. */
+  hour: number;
+  /** IANA zone, e.g. Asia/Kolkata. */
+  timezone: string;
+  /** Overrides the account address. Null sends it to the account email. */
+  email: string | null;
+}
+
+/** Whether a write also put the plan in the reader's inbox. */
+export type PlanDelivery = "email" | "none";
+
+/** The plan, when it was written, and the reader's controls. */
+export interface ReadingPlanState {
+  plan: ReadingPlan | null;
+  at: string | null;
+  settings: PlanSettings;
+  /** Only on a write: where it went, if it went anywhere. */
+  delivery?: PlanDelivery;
+}
+
 /** One turn in a document's conversation. `parts` is the UIMessage part list. */
 export interface ThreadMessage {
   id: string;

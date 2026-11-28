@@ -8,6 +8,8 @@ import {
   type DocumentDetail,
   type LibraryItem,
   type Me,
+  type PlanSettings,
+  type ReadingPlanState,
   type ReviewCard,
   type ReviewGrade,
   type ReviewStats,
@@ -361,6 +363,36 @@ export function createCurioApi(options: ApiClientOptions) {
       list: (init?: ApiFetchInit) =>
         client.request<{ data: Suggestion[] }>("/api/v1/suggestions", init).then((r) => r.data),
     },
+
+    plan: {
+      /** Today's plan, as the scheduled run wrote it. No model call. */
+      get: (init?: ApiFetchInit) =>
+        client
+          .request<{ data: ReadingPlanState }>("/api/v1/plan", init)
+          .then((r) => r.data),
+
+      /** Write a new plan now. `deliver` also emails it. Costs a model call. */
+      refresh: (deliver = false, init?: ApiFetchInit) =>
+        client
+          .request<{ data: ReadingPlanState }>("/api/v1/plan", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ deliver }),
+            ...init,
+          })
+          .then((r) => r.data),
+
+      /** When the briefing runs, and where it goes. Unset fields are left alone. */
+      updateSettings: (patch: Partial<PlanSettings>, init?: ApiFetchInit) =>
+        client
+          .request<{ data: PlanSettings }>("/api/v1/plan/settings", {
+            method: "PATCH",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify(patch),
+            ...init,
+          })
+          .then((r) => r.data),
+    },
   };
 }
 
@@ -378,6 +410,12 @@ export type {
   DocumentDetail,
   LibraryItem,
   Me,
+  PlanDelivery,
+  PlanSettings,
+  ReadingPlan,
+  ReadingPlanRead,
+  ReadingPlanRemember,
+  ReadingPlanState,
   ReviewCard,
   ReviewGrade,
   ReviewStats,

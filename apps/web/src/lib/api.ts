@@ -9,6 +9,12 @@ import {
   type DocumentDetail,
   type LibraryItem,
   type Me,
+  type PlanDelivery,
+  type PlanSettings,
+  type ReadingPlan,
+  type ReadingPlanRead,
+  type ReadingPlanRemember,
+  type ReadingPlanState,
   type ReviewCard,
   type ReviewGrade,
   type ReviewStats,
@@ -29,6 +35,12 @@ export type {
   DocumentDetail,
   LibraryItem,
   Me,
+  PlanDelivery,
+  PlanSettings,
+  ReadingPlan,
+  ReadingPlanRead,
+  ReadingPlanRemember,
+  ReadingPlanState,
   ReviewCard,
   ReviewGrade,
   ReviewStats,
@@ -198,6 +210,17 @@ export const deleteThread = (id: number) => api.threads.remove(id);
 
 /** The ways into this reader's library. */
 export const listSuggestions = (): Promise<Suggestion[]> => api.suggestions.list();
+
+/** Today's reading plan, as the agent's scheduled run wrote it. No model call. */
+export const getPlan = (): Promise<ReadingPlanState> => api.plan.get();
+
+/** Write a new plan now. `deliver` also emails it. */
+export const refreshPlan = (deliver = false): Promise<ReadingPlanState> =>
+  api.plan.refresh(deliver);
+
+/** Change when the briefing runs, and where it goes. */
+export const updatePlanSettings = (patch: Partial<PlanSettings>): Promise<PlanSettings> =>
+  api.plan.updateSettings(patch);
 
 /**
  * Ask the agent. The endpoint streams a UIMessage response; this reads the text

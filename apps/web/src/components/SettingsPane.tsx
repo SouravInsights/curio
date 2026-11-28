@@ -2,11 +2,20 @@
 
 import { useEffect, useState } from "react";
 import { ArrowSquareOut, SignOut } from "@phosphor-icons/react";
-import { Button } from "@curio/ui/components/ui/button";
+import { Button } from "@curio/ui/components/button";
+import { Input } from "@curio/ui/components/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@curio/ui/components/select";
+import { Switch } from "@curio/ui/components/switch";
 import { Curio } from "@curio/ui/components/curio/mascot";
 import { SegmentedControl } from "@curio/ui/components/ui/segmented-control";
 import { isDark, setDark } from "@/lib/theme";
-import { useSignOut } from "@/lib/queries";
+import { usePlan, useRefreshPlan, useSignOut, useUpdatePlanSettings } from "@/lib/queries";
 import { TextSizeStepper } from "./TextSizeStepper";
 import type { Appearance } from "./ReaderAppearance";
 import type { Me } from "@/lib/api";
@@ -41,9 +50,61 @@ export function SettingsPane({
   const [dark, setDarkState] = useState(true);
   const [signedOut, setSignedOut] = useState(false);
 
+  const planState = usePlan();
+  const updateSettings = useUpdatePlanSettings();
+  const refreshPlan = useRefreshPlan();
+  const settings = planState.data?.settings;
+  const [email, setEmail] = useState("");
+  const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    setEmail(settings?.email ?? "");
+  }, [settings?.email]);
+
+  /**
+   * The hour is local, so the zone has to be too. A reader who has never touched
+   * the control is sitting on the server default, UTC, which is the wrong 7am
+   * almost everywhere; adopt the browser's zone once, silently.
+   */
+  useEffect(() => {
+    if (!settings || settings.timezone !== "UTC") return;
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (zone && zone !== "UTC") updateSettings.mutate({ timezone: zone });
+    // Once per visit is enough; the mutation flips the stored zone off "UTC".
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settings?.timezone]);
+
   useEffect(() => {
     setDarkState(isDark());
   }, []);
+
+  /**
+   * Write today's plan and email it.
+   *
+   * The wait is a model call, so the button says what it is doing, and the answer
+   * says where the plan went. Without it, "no email arrived" and "it was never
+   * sent" look exactly the same from here.
+   */
+  function sendNow() {
+    setStatus(null);
+    refreshPlan.mutate(true, {
+      onSuccess: (state) => {
+        const to = state.settings.email ?? user.email;
+        setStatus(
+          state.delivery === "email"
+            ? { ok: true, text: `Sent to ${to}.` }
+            : state.plan
+              ? { ok: false, text: "Written, but not sent. Email needs a Resend key or connector." }
+              : { ok: false, text: "Nothing to plan: no unread pieces and no highlights due." },
+        );
+      },
+      onError: (error) =>
+        setStatus({
+          ok: false,
+          text: error instanceof Error ? error.message : "Could not write the plan.",
+        }),
+    });
+  }
 
   function chooseTheme(next: boolean) {
     setDark(next);
@@ -94,6 +155,80 @@ export function SettingsPane({
               ]}
             />
           </Row>
+        </Section>
+
+        <Section title="Briefing">
+          <Row
+            label="Daily briefing"
+            description="One piece to read and one to remember, written for you each day."
+          >
+            <Switch
+              aria-label="Daily briefing"
+              checked={settings?.enabled ?? true}
+              disabled={!settings}
+              onCheckedChange={(enabled) => updateSettings.mutate({ enabled })}
+            />
+          </Row>
+          <Row label="Time" description="In your own timezone.">
+            <Select
+              value={String(settings?.hour ?? 7)}
+              disabled={!settings}
+              onValueChange={(value) =>
+                updateSettings.mutate({
+                  hour: Number(value),
+                  timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+                })
+              }
+            >
+              <SelectTrigger
+                aria-label="Briefing time"
+                className="h-7 w-[104px] flex-none rounded-[var(--radius-row)] border border-border bg-background px-2.5 text-[12.5px] font-medium tabular-nums text-foreground hover:bg-foreground/[0.03] focus:ring-offset-0 focus-visible:ring-2 focus-visible:ring-ring/40 [&>span]:line-clamp-none"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {HOURS.map((hour) => (
+                  <SelectItem key={hour} value={String(hour)}>
+                    {hourLabel(hour)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Row>
+          <Row label="Send to" description="Where the briefing is emailed.">
+            <Input
+              type="email"
+              inputMode="email"
+              aria-label="Briefing email address"
+              value={email}
+              placeholder={user.email}
+              onChange={(event) => setEmail(event.target.value)}
+              onBlur={() => {
+                const next = email.trim();
+                if (next !== (settings?.email ?? "")) updateSettings.mutate({ email: next || null });
+              }}
+              className="h-7 w-[180px] text-[12.5px]"
+            />
+          </Row>
+          <Row label="Send one now" description="Instead of waiting for tomorrow.">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!settings || refreshPlan.isPending}
+              onClick={sendNow}
+              className="flex-none"
+            >
+              {refreshPlan.isPending ? "Sending…" : "Send"}
+            </Button>
+          </Row>
+          {status ? (
+            <p
+              role="status"
+              className={`pb-3.5 type-caption ${status.ok ? "text-foreground" : "text-destructive"}`}
+            >
+              {status.text}
+            </p>
+          ) : null}
         </Section>
 
         <Section title="Appearance">
@@ -152,6 +287,16 @@ export function SettingsPane({
       </div>
     </div>
   );
+}
+
+/** The hours a briefing can run at, as the picker lists them. */
+const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
+
+/** 7 → "7:00 AM". The reader's hour, not a 24-hour clock. */
+function hourLabel(hour: number): string {
+  const suffix = hour < 12 ? "AM" : "PM";
+  const clock = hour % 12 === 0 ? 12 : hour % 12;
+  return `${clock}:00 ${suffix}`;
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {

@@ -23,6 +23,9 @@ flowchart LR
 | `BETTER_AUTH_URL` | app | The app's public base URL. |
 | `OPENROUTER_API_KEY` | unless gateway | A model key. |
 | `SPRITES_GATEWAY_URL` | on a Sprite | The OpenRouter connector gateway base. Replaces the key. |
+| `RESEND_API_KEY` | email, unless connector | Sends the briefing. Not needed on a Sprite that routes through the Resend connector. |
+| `SPRITES_EMAIL_URL` | on a Sprite | The Resend connector gateway base. Replaces the key. |
+| `CURIO_FROM_EMAIL` | optional | The sender. Defaults to Resend's `onboarding@resend.dev`. |
 | `EMBEDDING_DIM` | always | 1536 unless you re-embed everything. |
 | `PORT` | app | Default 8787. |
 | `CHROME_PATH` | optional | System Chrome for the JS-page render fallback. |
@@ -108,7 +111,13 @@ sprite exec -s curio-agent -- bash -lc "cd /srv/curio && sprite-env services cre
   --cmd /.sprite/bin/bun --args 'apps/api/src/server.ts' --dir /srv/curio \
   --http-port 8787 --env 'PORT=8787,API_HOST=0.0.0.0'"
 
-# 4. Public, so the web can reach it. The API still 401s without a session.
+# 4. The plan service: the agent's own daily job. One piece to read, one
+#    highlight to remember, emailed to each reader at the hour they set. No HTTP
+#    port — it is a loop, not an endpoint.
+sprite exec -s curio-agent -- bash -lc "cd /srv/curio && sprite-env services create curio-plan \
+  --cmd /.sprite/bin/bun --args 'run,cli,plan,--watch,--deliver' --dir /srv/curio"
+
+# 5. Public, so the web can reach it. The API still 401s without a session.
 sprite url update -s curio-agent --auth public
 ```
 
@@ -136,6 +145,22 @@ Sprite" rule are the same requirement seen twice.
 **The connector proxies embeddings too.** That was the one open question — the
 app needs `/v1/embeddings`, not just chat. Verified: a request through the
 gateway returns 1536 dimensions.
+
+### The second connector: email
+
+The plan leaves the app by email, so the reader gets it where their newsletters
+already land. Add a **Resend** connector and grant it to the Sprite, then set the
+gateway base:
+
+```
+SPRITES_EMAIL_URL=https://api.sprites.dev/v1/gateway/resend/<connection_id>
+```
+
+No Resend key enters the box, and no recipient is configured here: the address
+is the reader's own (their account email, or the override in **Settings ›
+Briefing**), so one deploy serves every reader. `services/email.ts` posts the
+same Resend shape either way; the connector only changes the base and the
+credential. Without the connector, a direct `RESEND_API_KEY` works the same.
 
 ### Verify
 

@@ -6,6 +6,7 @@ import {
   MagnifyingGlass,
   Question,
   Sparkle,
+  SunHorizon,
   Tag,
 } from "@phosphor-icons/react";
 import { Button } from "@curio/ui/components/button";
@@ -20,8 +21,9 @@ import { cn } from "@curio/ui/lib/utils";
  * destination that is a dead end is worse than no destination.
  */
 const ITEMS = [
-  { id: "search", label: "Search", Icon: MagnifyingGlass },
+  { id: "today", label: "Today", Icon: SunHorizon },
   { id: "library", label: "Library", Icon: Books },
+  { id: "search", label: "Search", Icon: MagnifyingGlass },
   { id: "curio", label: "Ask", Icon: Sparkle },
   { id: "highlights", label: "Highlights", Icon: Highlighter },
   { id: "review", label: "Review", Icon: Cards },

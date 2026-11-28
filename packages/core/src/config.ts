@@ -57,6 +57,17 @@ export const env = {
    * session. Unset falls back to the first library.
    */
   CURIO_LIBRARY_ID: str(process.env.CURIO_LIBRARY_ID),
+  /**
+   * Where the daily plan is emailed from. `CURIO_FROM_EMAIL` sets the sender.
+   *
+   * The recipient is the reader's own address — their account email, or the
+   * override they set in Settings. The way out is the Resend connector
+   * (`SPRITES_EMAIL_URL`, no key on the box) or a direct `RESEND_API_KEY`.
+   * Unset, the plan is still written and shown in the Today destination.
+   */
+  CURIO_FROM_EMAIL: str(process.env.CURIO_FROM_EMAIL),
+  SPRITES_EMAIL_URL: str(process.env.SPRITES_EMAIL_URL),
+  RESEND_API_KEY: str(process.env.RESEND_API_KEY),
   NODE_ENV: str(process.env.NODE_ENV) || "development",
 } as const;
 

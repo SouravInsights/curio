@@ -2,8 +2,9 @@
 
 The same library the app reads, exposed so **your other agents** — pi, Codex,
 Claude Code, Cursor — can read it and write to it mid-task. One set of tools,
-two transports: MCP and a CLI. Both call `agent/actions.ts`, the same code the
-in-app agent calls, so there is one retrieval path.
+two transports: MCP and a CLI. Both call the operations in
+`packages/core/src/services/`, the same code `agent/tools.ts` wraps for the
+in-app agent, so there is one retrieval path.
 
 ## Tools
 
@@ -22,6 +23,7 @@ in-app agent calls, so there is one retrieval path.
 | `save_document` | write | add a URL and read it |
 | `save_note` | write | write a note into the library as a document |
 | `save_persona` | write | replace the reader's profile |
+| `plan_reading` | read | today's plan: one to read, one to remember, each with the line |
 
 Every read returns citations as `{ documentId, startLine, endLine }`. A client
 that renders them can jump the reader to the exact line.

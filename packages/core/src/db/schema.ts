@@ -35,6 +35,41 @@ import {
 export * from "./auth-schema";
 import { user } from "./auth-schema";
 
+/**
+ * The reading plan: the agent's own daily pick, written on a schedule instead of
+ * asked for. One thing to read, one thing to remember, each with the reason this
+ * reader is getting it. The two halves are pointers, not prose, so the app can
+ * open the exact document and the exact mark.
+ */
+export interface ReadingPlan {
+  /** One or two sentences to the reader. The nudge, not a report. */
+  message: string;
+  read: {
+    documentId: number;
+    title: string;
+    url: string | null;
+    kind: string;
+    /** Why this one, for this reader. Specific, not praise. */
+    why: string;
+    /** Reading time from the stored word count, not from the model. */
+    minutes: number | null;
+    /** The line to open at, so the nudge lands on the sentence that matters. */
+    startLine: number | null;
+    /** How far in, when the pick is one they already started. */
+    progress: number | null;
+  } | null;
+  remember: {
+    clientId: string;
+    documentId: number;
+    title: string;
+    quote: string;
+    /** Why it matters now, for this reader. */
+    why: string;
+    startLine: number | null;
+    endLine: number | null;
+  } | null;
+}
+
 /** A user's library. One per user today; the row keeps the door open for more. */
 export const libraries = pgTable(
   "libraries",
@@ -59,6 +94,24 @@ export const libraries = pgTable(
      */
     suggestions: text("suggestions").array(),
     suggestionsUpdatedAt: timestamp("suggestions_updated_at", { withTimezone: true }),
+    /**
+     * The daily plan, and when it was written. Null until the first run. A plan
+     * is stale after a day, so the scheduled job regenerates rather than piling
+     * up: today's pick replaces yesterday's.
+     */
+    plan: jsonb("plan").$type<ReadingPlan>(),
+    planAt: timestamp("plan_at", { withTimezone: true }),
+    /**
+     * The briefing's controls, per reader.
+     *
+     * `planHour` is a local hour (0-23) in `planTimezone` (IANA), because "7am"
+     * means the reader's 7am, not the server's. `planEmail` overrides the
+     * address they signed up with; unset, the briefing goes to that one.
+     */
+    planEnabled: boolean("plan_enabled").notNull().default(true),
+    planHour: smallint("plan_hour").notNull().default(7),
+    planTimezone: text("plan_timezone").notNull().default("UTC"),
+    planEmail: text("plan_email"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [unique("libraries_user_unique").on(table.userId)],

@@ -12,6 +12,7 @@ import {
 import { searchLibrary } from "@curio/core/services/search";
 import { addLink, saveNote } from "@curio/core/imports/ingest";
 import { getProfile, saveProfile } from "@curio/core/services/profile";
+import { buildPlan, renderPlan } from "@curio/core/services/plan";
 import {
   REVIEW_GRADES,
   gradeReview,
@@ -301,6 +302,28 @@ export function createCurioServer(scope: Scope): McpServer {
       inputSchema: { content: z.string().describe("The full profile, as markdown") },
     },
     async ({ content }) => ({ content: text(await saveProfile(scope, content)) }),
+  );
+
+  register(
+    server,
+    "plan_reading",
+    {
+      title: "Today's reading plan",
+      description:
+        "One unread piece worth reading today and one of the reader's own highlights " +
+        "worth remembering, each with the reason. Written on a schedule by the agent; " +
+        "pass refresh true to write a new one now.",
+      inputSchema: { refresh: z.boolean().optional() },
+    },
+    async ({ refresh }) => {
+      const plan = await buildPlan(scope, { force: refresh });
+      if (!plan) {
+        return {
+          content: text("Nothing to plan: no unread pieces and no highlights due for recall."),
+        };
+      }
+      return { content: text(renderPlan(plan)) };
+    },
   );
 
   register(

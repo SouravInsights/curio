@@ -2,7 +2,7 @@
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as api from "@/lib/api";
-import type { Me, ReviewGrade } from "@/lib/api";
+import type { Me, PlanSettings, ReadingPlanState, ReviewGrade } from "@/lib/api";
 import { clearSnapshots, useSnapshottedQuery } from "@/lib/snapshot";
 
 /**
@@ -26,6 +26,7 @@ export const keys = {
   thread: (documentId: number) => ["thread", documentId] as const,
   threads: ["threads"] as const,
   suggestions: ["suggestions"] as const,
+  plan: ["plan"] as const,
 };
 
 /** Where the last-known identity is kept, so a cold start offline still renders. */
@@ -158,6 +159,42 @@ export function useSuggestions(enabled = true) {
   return useSnapshottedQuery(keys.suggestions, () => api.listSuggestions(), {
     enabled,
     staleTime: 5 * 60_000,
+  });
+}
+
+/**
+ * Today's plan: the agent's own pick, written on a schedule. Read from the
+ * server, never generated on open — opening the app costs no model call.
+ */
+export function usePlan(enabled = true) {
+  return useSnapshottedQuery(keys.plan, () => api.getPlan(), {
+    enabled,
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** Write a new plan now, for a reader who wants today's pick to change. */
+export function useRefreshPlan() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (deliver: boolean) => api.refreshPlan(deliver),
+    onSuccess: (state) => client.setQueryData(keys.plan, state),
+  });
+}
+
+/**
+ * Change the briefing's controls. The settings live inside the plan payload, so
+ * the answer replaces it rather than invalidating — the plan itself has not
+ * changed.
+ */
+export function useUpdatePlanSettings() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (patch: Partial<PlanSettings>) => api.updatePlanSettings(patch),
+    onSuccess: (settings) =>
+      client.setQueryData(keys.plan, (prev: ReadingPlanState | undefined) =>
+        prev ? { ...prev, settings } : { plan: null, at: null, settings },
+      ),
   });
 }
 

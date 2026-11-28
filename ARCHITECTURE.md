@@ -17,7 +17,7 @@ flowchart TB
         HARNESS["Harness: MCP + CLI (bearer auth)"]
     end
     subgraph CORE["Core (no host, no vendor)"]
-        ACTIONS["agent/actions — the one set of operations"]
+        ACTIONS["services — the one set of operations"]
         KB["kb — pipeline + retrieval"]
     end
     DB[("Postgres<br/>documents · passages · annotations<br/>pgvector + tsvector")]
@@ -126,11 +126,32 @@ can open.
 | `save_document` · `save_note` | add a link, or write a note into the library |
 | `list_topics` | topics with counts |
 | `get_persona` · `save_persona` | the reader's profile |
+| `plan_reading` | today's plan: one to read, one to remember |
 | `use_skill` | load a reading playbook |
 
 The agent may only cite what a tool returned — the UI renders citations from tool
 output, never by scanning the model's prose. That is a structural guarantee, not
 a prompt request.
+
+### The agent speaks first
+
+Every other tool waits to be called. `plan_reading` does not: a Sprite service
+runs it once a day, and it writes **one piece to read and one highlight to
+remember** onto the library row, each with the reason and the line to open at.
+It is the **Today** destination: a sidebar pane like Review, so it is one tap
+away whether or not something is open, and it stays on screen while the piece it
+points at is read in the column beside it. Email carries the same plan to a
+phone. The controls live on the library row (`planEnabled`, `planHour`,
+`planTimezone`, `planEmail`) and are the reader's to set in **Settings ›
+Briefing**, so one deploy serves every reader at their own hour in their own
+zone.
+
+The rule is the one that shapes the whole agent: it never reads for the reader.
+The plan routes attention and never summarizes an unread piece, which is why a
+pick carries a document id and a line rather than a description. `services/plan.ts`
+prepares the ground (the unread pile with lead passages, what was just finished,
+the marks due) and verifies the choice; a pick that names a document the reader
+does not have is dropped.
 
 ### Reading skills
 

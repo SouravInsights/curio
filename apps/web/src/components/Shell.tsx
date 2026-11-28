@@ -24,6 +24,7 @@ import {
   MagnifyingGlass,
   SidebarSimple,
   Sparkle,
+  SunHorizon,
   Warning,
   X,
 } from "@phosphor-icons/react";
@@ -41,6 +42,7 @@ import { HighlightsPane } from "./HighlightsPane";
 import { ReviewPane } from "./ReviewPane";
 import { ChatsPane } from "./curio/ChatsPane";
 import { CurioChat } from "./curio/CurioChat";
+import { PlanToday } from "./curio/PlanToday";
 import { TopicsPane } from "./TopicsPane";
 import { SettingsPane } from "./SettingsPane";
 import { ShortcutsDialog } from "./ShortcutsDialog";
@@ -436,6 +438,12 @@ export function Shell() {
     openSource(source);
   }
 
+  /** A pick on the Today view: the briefing did its job, so open the piece. */
+  function openFromPlan(source: AgentSource) {
+    setView("library");
+    openSource(source);
+  }
+
   // Progress writes are cheap but frequent; coalesce a burst of scroll into one
   // local write + patch, and let the first scroll mark an unread piece "reading".
   const progressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -525,7 +533,12 @@ export function Shell() {
         selectedId={selectedId}
         state={state}
         onState={setState}
-        onSelect={setSelectedId}
+        onSelect={(id) => {
+          // Picking from the pile while the briefing is up means the briefing is
+          // done: go to where the document opens.
+          if (isToday) setView("library");
+          setSelectedId(id);
+        }}
         query={query}
         onQuery={setQuery}
         onOpenPalette={() => setPaletteOpen(true)}
@@ -609,6 +622,8 @@ export function Shell() {
                   />
                 </div>
               </div>
+            ) : view === "today" ? (
+              <PlanToday onOpen={openFromPlan} />
             ) : reading ? (
               <div className="flex h-full min-h-0 flex-col">
                 <MobileReaderHeader
@@ -652,6 +667,15 @@ export function Shell() {
           </div>
 
           <nav className="flex shrink-0 items-stretch border-t border-border bg-sidebar pb-[max(0.25rem,env(safe-area-inset-bottom,0px))]">
+            <MobileTab
+              icon={<SunHorizon className="h-5 w-5" />}
+              label="Today"
+              active={!reading && view === "today"}
+              onClick={() => {
+                setSelectedId(null);
+                chooseView("today");
+              }}
+            />
             <MobileTab
               icon={<Books className="h-5 w-5" />}
               label="Library"
@@ -768,6 +792,7 @@ export function Shell() {
 
   const isSettings = view === "settings";
   const isCurio = view === "curio";
+  const isToday = view === "today";
 
   /*
    * Panel sizes are percentages of the group, so one fixed default is only
@@ -845,7 +870,7 @@ export function Shell() {
                 </div>
 
                 <div className="flex items-center gap-2">
-                  {!isSettings && !isCurio ? (
+                  {!isSettings && !isCurio && !isToday ? (
                     <ReaderToolbar
                       doc={doc}
                       onArchive={handleArchive}
@@ -863,7 +888,7 @@ export function Shell() {
                       the only control that gets a divider: a panel toggle is a
                       different kind of thing from the document actions beside
                       it, and those actions are all peers. */}
-                  {!isSettings && !isCurio ? (
+                  {!isSettings && !isCurio && !isToday ? (
                     <>
                       {doc ? (
                         <span aria-hidden="true" className="h-4 w-px bg-border" />
@@ -903,6 +928,8 @@ export function Shell() {
                     onThreadCreated={setCurioThreadId}
                     onOpenSource={openFromChat}
                   />
+                ) : isToday ? (
+                  <PlanToday onOpen={openFromPlan} />
                 ) : (
                   <ReaderPane
                     doc={doc}

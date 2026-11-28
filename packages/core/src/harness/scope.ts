@@ -1,5 +1,6 @@
 import { db } from "@curio/core/db/index";
 import { libraries } from "@curio/core/db/schema";
+import { asc } from "drizzle-orm";
 import { env } from "@curio/core/config";
 import type { Scope } from "@curio/core/services/scope";
 
@@ -16,7 +17,14 @@ export async function resolveScope(explicitId?: number): Promise<Scope> {
   const fromEnv = Number(env.CURIO_LIBRARY_ID);
   if (Number.isInteger(fromEnv) && fromEnv > 0) return { libraryId: fromEnv };
 
-  const [first] = await db.select({ id: libraries.id }).from(libraries).limit(1);
+  // Ordered, so the fallback is the same library every run. Without it the
+  // first row is whatever Postgres returns, and a scheduled job can write to
+  // one library while the app reads another.
+  const [first] = await db
+    .select({ id: libraries.id })
+    .from(libraries)
+    .orderBy(asc(libraries.id))
+    .limit(1);
   if (!first) {
     throw new Error("No library yet. Create a user + library, or set CURIO_LIBRARY_ID.");
   }
