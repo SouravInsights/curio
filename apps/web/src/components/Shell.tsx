@@ -213,6 +213,20 @@ export function Shell() {
     window.history.replaceState({}, "", window.location.pathname);
   }, []);
 
+  // Opening a document is a navigation, so the system back gesture (and the
+  // in-app back button) returns to the library instead of closing the installed
+  // app. One entry per open document; `popstate` closes it.
+  useEffect(() => {
+    if (selectedId == null) return;
+    window.history.pushState({ curioDoc: selectedId }, "");
+  }, [selectedId]);
+
+  useEffect(() => {
+    const onPop = () => setSelectedId(null);
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [setSelectedId]);
+
   /**
    * Jumping to a mark. The highlight engine rebuilds the mark DOM after the
    * article mounts, so the target is not there on the first frame; this retries
@@ -588,7 +602,7 @@ export function Shell() {
               <div className="flex h-full min-h-0 flex-col">
                 <MobileReaderHeader
                   doc={doc}
-                  onBack={() => setSelectedId(null)}
+                  onBack={() => window.history.back()}
                   onArchive={handleArchive}
                   onUnarchive={handleUnarchive}
                   onMarkRead={handleMarkRead}
