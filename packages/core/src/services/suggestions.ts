@@ -126,9 +126,16 @@ async function actionChips(scope: Scope): Promise<Suggestion[]> {
   const [counts, review] = await Promise.all([libraryCounts(scope), reviewStats(scope)]);
   const chips: Suggestion[] = [];
   const add = (question: string) => chips.push({ kind: "action", question });
-  if (counts.unread > 0) add("What should I read next", "Triage my unread pile");
-  if (review.total > 0) add("Quiz me on what I highlighted");
-  if (counts.read > 0) add("Recap what I have read lately");
+  if (counts.unread > 0) {
+    add("What should I read next");
+    // The count is the reason to click: a pile with a number on it is a pile
+    // the reader can imagine finishing.
+    add(`Triage ${counts.unread} unread`);
+  }
+  if (review.total > 0) {
+    add(`Quiz me on ${review.total} highlight${review.total === 1 ? "" : "s"}`);
+  }
+  if (counts.read > 0) add(`Recap my ${counts.read} recent reads`);
   if (counts.all >= 4) add("What do the things I have read disagree about");
   if (counts.all >= 8) add("Surprise me with something in my library");
   return chips;
