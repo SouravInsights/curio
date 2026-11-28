@@ -152,14 +152,23 @@ export function Highlight({
   }, []);
 
   /*
-   * Paragraph registry: every <p> in the article gets ko-rning off (so a run
-   * split into characters sets at exactly the width it had as plain text) and
-   * an absolutely positioned layer behind its text for the bars.
+   * Paragraph registry: every text block in the article gets ko-rning off (so a
+   * run split into characters sets at exactly the width it had as plain text)
+   * and an absolutely positioned layer behind its text for the bars. A block is
+   * not only `p` — a list item, a heading, a quote or a table cell holds text a
+   * reader can mark too, and a selection there must find a home.
    */
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
-    paras.current = Array.from(container.querySelectorAll<HTMLElement>("p"));
+    const blocks = Array.from(
+      container.querySelectorAll<HTMLElement>(
+        "p, li, blockquote, h1, h2, h3, h4, h5, h6, pre, td, th, figcaption, dd",
+      ),
+    );
+    // Keep the leaves. A loose list renders `<li><p>`; if both were kept the
+    // same text would be counted twice and every offset after it would drift.
+    paras.current = blocks.filter((el) => !blocks.some((other) => other !== el && el.contains(other)));
     layers.current = paras.current.map((p) => {
       p.classList.add("relative", "isolate");
       p.style.fontKerning = "none";
