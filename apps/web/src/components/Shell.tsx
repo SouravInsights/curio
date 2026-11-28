@@ -572,7 +572,7 @@ export function Shell() {
               settings
             ) : view === "curio" ? (
               <div className="flex h-full min-h-0 flex-col">
-                <header className="header-bar flex shrink-0 items-center justify-between gap-2 border-b border-border px-3">
+                <header className="header-bar flex shrink-0 items-center justify-between gap-2 border-b border-border bg-sidebar px-3">
                   <h1 className="type-heading truncate">Ask Curio</h1>
                 </header>
                 <div className="min-h-0 flex-1">

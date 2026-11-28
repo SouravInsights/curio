@@ -1,3 +1,5 @@
+import { PWA } from "./pwa";
+
 /**
  * The theme lives on `<html>`'s class list — the same switch the design system's
  * tokens flip on. `app/layout.tsx` sets it before paint; this reads and flips it.
@@ -35,6 +37,10 @@ export function applyTheme(theme: Theme): void {
   const root = document.documentElement;
   root.classList.toggle("dark", theme === "dark");
   root.style.colorScheme = theme;
+  // The status and navigation bars follow the chrome, so they meet the list,
+  // the panes and the nav with no seam.
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", theme === "dark" ? PWA.chrome.dark : PWA.chrome.light);
 }
 
 export function setDark(dark: boolean): void {

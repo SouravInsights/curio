@@ -535,7 +535,7 @@ export function MobileReaderHeader({
   const archived = doc.readState === "archived";
 
   return (
-    <header className="header-bar flex shrink-0 items-center gap-1 border-b border-border px-2">
+    <header className="header-bar flex shrink-0 items-center gap-1 border-b border-border bg-sidebar px-2">
       <Button
         variant="ghost"
         size="icon"

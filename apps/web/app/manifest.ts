@@ -23,7 +23,7 @@ export default function manifest(): MetadataRoute.Manifest {
     display: "standalone",
     display_override: ["standalone", "minimal-ui"],
     background_color: PWA.dark,
-    theme_color: PWA.dark,
+    theme_color: PWA.chrome.dark,
     categories: ["news", "productivity", "books"],
     icons: [
       { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },

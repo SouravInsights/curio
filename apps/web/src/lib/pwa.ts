@@ -22,6 +22,15 @@ export const PWA = {
   light: "#ffffff",
   /** The dark `--background` surface. Also the install chrome, which cannot switch. */
   dark: "#19191b",
+  /**
+   * The chrome surface — the list, the panes and the bottom nav. The system
+   * status and navigation bars use this, not the page, so the bars meet the
+   * app's own chrome with no seam. `--sidebar-background`, light and dark.
+   */
+  chrome: {
+    light: "#f4f4f6",
+    dark: "#141415",
+  },
 } as const;
 
 export type SplashTheme = "light" | "dark";

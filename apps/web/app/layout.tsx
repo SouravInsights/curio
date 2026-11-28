@@ -18,10 +18,9 @@ export const viewport: Viewport = {
   viewportFit: "cover",
   interactiveWidget: "resizes-content",
   colorScheme: "light dark",
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: PWA.light },
-    { media: "(prefers-color-scheme: dark)", color: PWA.dark },
-  ],
+  // The chrome colour, not the page: the status and navigation bars must meet
+  // the list, the panes and the nav. The inline theme script keeps it in step.
+  themeColor: PWA.chrome.dark,
 };
 
 export const metadata: Metadata = {
@@ -48,7 +47,7 @@ export const metadata: Metadata = {
  * wrong surface. Dark is the default: this is a reading app and the reference is
  * a dark reader.
  */
-const themeScript = `try{var t=localStorage.getItem("curio-theme");var d=t?t==="dark":true;var e=document.documentElement;e.classList.toggle("dark",d);e.style.colorScheme=d?"dark":"light";}catch(err){document.documentElement.classList.add("dark");}`;
+const themeScript = `try{var t=localStorage.getItem("curio-theme");var d=t?t==="dark":true;var e=document.documentElement;e.classList.toggle("dark",d);e.style.colorScheme=d?"dark":"light";var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",d?"${PWA.chrome.dark}":"${PWA.chrome.light}");}catch(err){document.documentElement.classList.add("dark");}`;
 
 /**
  * Dev only. A service worker left by an earlier production run serves
