@@ -37,18 +37,18 @@
   --accent-foreground: 240 3% 11%;
   --destructive: 0 67% 55%;
   --destructive-foreground: 0 0% 100%;
-  --border: 60 6% 89%;
-  --input: 60 6% 89%;
+  --border: 240 6% 89%;
+  --input: 240 6% 89%;
   --ring: 223 100% 59%;
   --radius: 0.5rem;
 
-  --sidebar-background: 60 11% 96%;
+  --sidebar-background: 240 11% 96%;
   --sidebar-foreground: 240 3% 11%;
   --sidebar-primary: 240 3% 11%;
   --sidebar-primary-foreground: 0 0% 100%;
   --sidebar-accent: 0 0% 94%;
   --sidebar-accent-foreground: 240 3% 11%;
-  --sidebar-border: 60 6% 89%;
+  --sidebar-border: 240 6% 89%;
   --sidebar-ring: 223 100% 59%;
 
   /* Raw colour values, not HSL triplets: they are alphas and one-off hues. */
