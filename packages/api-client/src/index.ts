@@ -12,6 +12,7 @@ import {
   type ReviewGrade,
   type ReviewStats,
   type SearchHit,
+  type Suggestion,
   type SyncMutation,
   type ThreadMessage,
   type ThreadSummary,
@@ -358,7 +359,7 @@ export function createCurioApi(options: ApiClientOptions) {
     suggestions: {
       /** Question chips derived from the reader's own library. */
       list: (init?: ApiFetchInit) =>
-        client.request<{ data: string[] }>("/api/v1/suggestions", init).then((r) => r.data),
+        client.request<{ data: Suggestion[] }>("/api/v1/suggestions", init).then((r) => r.data),
     },
   };
 }
@@ -381,6 +382,7 @@ export type {
   ReviewGrade,
   ReviewStats,
   SearchHit,
+  Suggestion,
   SyncMutation,
   ThreadMessage,
   ThreadSummary,

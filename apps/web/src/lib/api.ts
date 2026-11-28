@@ -13,6 +13,7 @@ import {
   type ReviewGrade,
   type ReviewStats,
   type SearchHit,
+  type Suggestion,
   type SyncMutation,
   type ThreadMessage,
   type ThreadSummary,
@@ -32,6 +33,7 @@ export type {
   ReviewGrade,
   ReviewStats,
   SearchHit,
+  Suggestion,
   SyncMutation,
   ThreadMessage,
   ThreadSummary,
@@ -195,7 +197,7 @@ export const getThreadById = (id: number) => api.threads.get(id);
 export const deleteThread = (id: number) => api.threads.remove(id);
 
 /** The ways into this reader's library. */
-export const listSuggestions = (): Promise<string[]> => api.suggestions.list();
+export const listSuggestions = (): Promise<Suggestion[]> => api.suggestions.list();
 
 /**
  * Ask the agent. The endpoint streams a UIMessage response; this reads the text

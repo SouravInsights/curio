@@ -24,6 +24,18 @@ import type { Scope } from "./scope";
  * never empty.
  */
 
+/**
+ * A chip is one of two kinds. An **action** comes from the reading skills, a
+ * door the reader opens now. A **subject** comes from the library's own map, a
+ * thread to pull. The web places them so a row is never three subjects deep.
+ */
+export type SuggestionKind = "action" | "subject";
+
+export interface Suggestion {
+  kind: SuggestionKind;
+  question: string;
+}
+
 const FRESH_MS = 24 * 60 * 60 * 1000;
 /** A question must pull a passage at least this close to be worth showing. */
 const MIN_SIMILARITY = 0.35;
@@ -96,10 +108,10 @@ const CheckSchema = z.object({
   ),
 });
 
-export async function suggestions(scope: Scope, limit = WANTED): Promise<string[]> {
+export async function suggestions(scope: Scope, limit = WANTED): Promise<Suggestion[]> {
   const [actions, subjects] = await Promise.all([actionChips(scope), subjectSuggestions(scope)]);
-  // Actions first: they are the shortest path to using the app. The lanes deal
-  // them round-robin, so the two kinds mix across the rows rather than stacking.
+  // Actions first: they are the shortest path to using the app. The web places
+  // the two kinds, so the rows mix rather than stacking subjects.
   return [...actions, ...subjects].slice(0, limit);
 }
 
@@ -110,29 +122,33 @@ export async function suggestions(scope: Scope, limit = WANTED): Promise<string[
  * personal site did not have, because its collection was for visitors; here the
  * reader can act on their own library.
  */
-async function actionChips(scope: Scope): Promise<string[]> {
+async function actionChips(scope: Scope): Promise<Suggestion[]> {
   const [counts, review] = await Promise.all([libraryCounts(scope), reviewStats(scope)]);
-  const chips: string[] = [];
-  if (counts.unread > 0) chips.push("What should I read next", "Triage my unread pile");
-  if (review.total > 0) chips.push("Quiz me on what I highlighted");
-  if (counts.read > 0) chips.push("Recap what I have read lately");
-  if (counts.all >= 4) chips.push("What do the things I have read disagree about");
-  if (counts.all >= 8) chips.push("Surprise me with something in my library");
+  const chips: Suggestion[] = [];
+  const add = (question: string) => chips.push({ kind: "action", question });
+  if (counts.unread > 0) add("What should I read next", "Triage my unread pile");
+  if (review.total > 0) add("Quiz me on what I highlighted");
+  if (counts.read > 0) add("Recap what I have read lately");
+  if (counts.all >= 4) add("What do the things I have read disagree about");
+  if (counts.all >= 8) add("Surprise me with something in my library");
   return chips;
 }
 
 /** The questions written for the library itself, cached; templates without a key. */
-async function subjectSuggestions(scope: Scope): Promise<string[]> {
+async function subjectSuggestions(scope: Scope): Promise<Suggestion[]> {
   const cached = await readCache(scope);
-  if (cached && Date.now() - cached.at < FRESH_MS) return cached.questions;
+  if (cached && Date.now() - cached.at < FRESH_MS) return asSubjects(cached.questions);
 
   const generated = await generate(scope).catch(() => null);
   if (generated?.length) {
     await writeCache(scope, generated).catch(() => undefined);
-    return generated;
+    return asSubjects(generated);
   }
-  return fallback(scope);
+  return asSubjects(await fallback(scope));
 }
+
+const asSubjects = (questions: string[]): Suggestion[] =>
+  questions.map((question) => ({ kind: "subject", question }));
 
 /** The map of the library, then the model, then a check on every question. */
 async function generate(scope: Scope): Promise<string[]> {

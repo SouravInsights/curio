@@ -2,6 +2,23 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useChipDrift } from "./useChipDrift";
+import type { Suggestion } from "@curio/api-client";
+
+/**
+ * Two kinds arrive from the service: actions (the reading skills) and subjects
+ * (the library's map). Alternated before dealing, so no lane can fill with one
+ * kind; the round-robin below then spreads each kind across the rows.
+ */
+function interleaveByKind(suggestions: Suggestion[]): Suggestion[] {
+  const actions = suggestions.filter((suggestion) => suggestion.kind === "action");
+  const subjects = suggestions.filter((suggestion) => suggestion.kind === "subject");
+  const mixed: Suggestion[] = [];
+  for (let index = 0; index < Math.max(actions.length, subjects.length); index++) {
+    if (actions[index]) mixed.push(actions[index]!);
+    if (subjects[index]) mixed.push(subjects[index]!);
+  }
+  return mixed;
+}
 
 /** A media query, read on the client. */
 function useMediaQuery(query: string): boolean {
@@ -33,15 +50,16 @@ export function SuggestionRows({
   disabled,
   lanes = 3,
 }: {
-  suggestions: string[];
+  suggestions: Suggestion[];
   onPick: (suggestion: string) => void;
   disabled?: boolean;
   lanes?: number;
 }) {
-  // Dealt round-robin, so every lane stays a mix instead of each lane becoming
-  // one kind of question.
+  // Interleaved by kind, then dealt round-robin, so every lane stays a mix
+  // instead of each lane becoming one kind of question.
+  const ordered = interleaveByKind(suggestions);
   const dealt = Array.from({ length: lanes }, (_, lane) =>
-    suggestions.filter((_, index) => index % lanes === lane),
+    ordered.filter((_, index) => index % lanes === lane),
   );
 
   return (
@@ -65,7 +83,7 @@ function ChipLane({
   onPick,
   disabled,
 }: {
-  chips: string[];
+  chips: Suggestion[];
   direction: 1 | -1;
   onPick: (suggestion: string) => void;
   disabled?: boolean;
@@ -94,14 +112,14 @@ function ChipLane({
           <div key={set} aria-hidden={set === 1} className="flex flex-nowrap items-center gap-2 pr-2">
             {chips.map((chip) => (
               <button
-                key={chip}
+                key={chip.question}
                 type="button"
-                onClick={() => onPick(chip)}
+                onClick={() => onPick(chip.question)}
                 disabled={disabled}
                 tabIndex={set === 1 ? -1 : undefined}
                 className="shrink-0 whitespace-nowrap rounded-[var(--radius-pill)] border border-border px-3 py-1.5 type-caption text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-50"
               >
-                {chip}
+                {chip.question}
               </button>
             ))}
           </div>

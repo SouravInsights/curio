@@ -147,6 +147,12 @@ export interface ReviewStats {
 
 export type ReviewGrade = "again" | "hard" | "good" | "easy";
 
+/** One way into the library on the Ask tab. `action` is a skill; `subject` is the library's map. */
+export interface Suggestion {
+  kind: "action" | "subject";
+  question: string;
+}
+
 /** One turn in a document's conversation. `parts` is the UIMessage part list. */
 export interface ThreadMessage {
   id: string;
