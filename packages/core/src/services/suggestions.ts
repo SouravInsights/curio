@@ -3,8 +3,9 @@ import { z } from "zod";
 import { db } from "@curio/core/db/index";
 import { documents, libraries, passages } from "@curio/core/db/schema";
 import { generateObject } from "@curio/core/observability";
-import { embedOne } from "../kb/embed";
+import { embedTexts } from "../kb/embed";
 import { pipelineModel } from "../kb/model";
+import { readingSkills } from "../agent/skills";
 import { libraryCounts, listKinds, listTopics } from "./library";
 import { reviewStats } from "./reviews";
 import type { Scope } from "./scope";
@@ -116,28 +117,26 @@ export async function suggestions(scope: Scope, limit = WANTED): Promise<Suggest
 }
 
 /**
- * The things the reader can ask Curio to do — the reading skills, surfaced.
- * Conditional on the library having the material: never offer to quiz a reader
- * with no highlights, or to triage a pile that is empty. This is the half the
- * personal site did not have, because its collection was for visitors; here the
- * reader can act on their own library.
+ * The things the reader can ask Curio to do. Each chip is bound to a skill
+ * that ships on disk, so the tab can never offer a job the agent has no
+ * playbook for. The gate reads the library, so it can never offer a job the
+ * library cannot fill, and the wording carries the live count: a pile with a
+ * number on it is a pile the reader can imagine finishing.
  */
 async function actionChips(scope: Scope): Promise<Suggestion[]> {
   const [counts, review] = await Promise.all([libraryCounts(scope), reviewStats(scope)]);
+  const installed = new Set(readingSkills().map((skill) => skill.name));
   const chips: Suggestion[] = [];
-  const add = (question: string) => chips.push({ kind: "action", question });
-  if (counts.unread > 0) {
-    add("What should I read next");
-    // The count is the reason to click: a pile with a number on it is a pile
-    // the reader can imagine finishing.
-    add(`Triage ${counts.unread} unread`);
-  }
+  const add = (skill: string, question: string) => {
+    if (installed.has(skill)) chips.push({ kind: "action", question });
+  };
+  if (counts.unread > 0) add("triage", `Triage ${counts.unread} unread`);
   if (review.total > 0) {
-    add(`Quiz me on ${review.total} highlight${review.total === 1 ? "" : "s"}`);
+    add("quiz", `Quiz me on ${review.total} highlight${review.total === 1 ? "" : "s"}`);
   }
-  if (counts.read > 0) add(`Recap my ${counts.read} recent reads`);
-  if (counts.all >= 4) add("What do the things I have read disagree about");
-  if (counts.all >= 8) add("Surprise me with something in my library");
+  if (counts.read > 0) add("reader-recap", `Recap my ${counts.read} recent reads`);
+  if (counts.all >= 4) add("connect", "What do the things I have read disagree about");
+  if (counts.all >= 8) add("surprise-me", "Surprise me with something in my library");
   return chips;
 }
 
@@ -193,19 +192,28 @@ async function generate(scope: Scope): Promise<string[]> {
     prompt: `${SYSTEM}\n\nWrite ${ASKED} questions for this library.\n\n${map}`,
   });
 
-  // First check, retrieval: a chip must pull a passage that is genuinely close.
-  // The passages are kept, because they are the evidence the truth check reads.
-  const candidates: { question: string; evidence: string }[] = [];
+  // Embed every candidate in one call. A query embedding is a network round
+  // trip; one per candidate made this path slow.
+  const questions: string[] = [];
   const seen = new Set<string>();
   for (const raw of object.questions) {
     const question = raw.trim().replace(/\?+$/, "");
     const key = question.toLowerCase();
     if (!question || seen.has(key)) continue;
     seen.add(key);
-    const hits = await topPassages(question, scope.libraryId);
+    questions.push(question);
+  }
+  if (!questions.length) return [];
+  const vectors = await embedTexts(questions);
+
+  // First check, retrieval: a chip must pull a passage that is genuinely close.
+  // The passages are kept, because they are the evidence the truth check reads.
+  const candidates: { question: string; evidence: string }[] = [];
+  for (let index = 0; index < questions.length; index++) {
+    const hits = await topPassages(vectors[index]!, scope.libraryId);
     if (!hits.length || hits[0]!.similarity < MIN_SIMILARITY) continue;
     candidates.push({
-      question,
+      question: questions[index]!,
       evidence: hits
         .map((hit) => `${hit.title || "(untitled)"}: ${hit.content.slice(0, 240)}`)
         .join("\n   "),
@@ -251,13 +259,12 @@ async function truthCheck(
   return kept;
 }
 
-/** The nearest passages to the question, with how close each one is. */
+/** The nearest passages to a question vector, with how close each one is. */
 async function topPassages(
-  query: string,
+  vector: number[],
   libraryId: number,
   limit = EVIDENCE_PASSAGES,
 ): Promise<{ similarity: number; content: string; title: string }[]> {
-  const vector = await embedOne(query);
   const distance = sql<number>`${cosineDistance(passages.embedding, vector)}`;
   const rows = await db
     .select({ distance, content: passages.content, title: documents.title })
