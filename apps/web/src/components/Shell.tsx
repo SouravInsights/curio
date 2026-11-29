@@ -419,6 +419,17 @@ export function Shell() {
         target?.isContentEditable === true;
       if (typing) return;
 
+      const mod = event.metaKey || event.ctrlKey;
+      const key = event.key.toLowerCase();
+
+      // While the shortcuts sheet is up, no action key may fire beneath it —
+      // an S that stars a document you cannot see is a lie, not a shortcut.
+      // `?` toggles the sheet closed; Radix owns Escape.
+      if (shortcutsOpen) {
+        if (!mod && key === "?") setShortcutsOpen(false);
+        return;
+      }
+
       // Escape leaves the library's picker before anything else claims it.
       if (event.key === "Escape" && selectMode) {
         event.preventDefault();
@@ -426,18 +437,15 @@ export function Shell() {
         return;
       }
 
-      const mod = event.metaKey || event.ctrlKey;
-      const key = event.key.toLowerCase();
       const match = SHORTCUTS.find(
-        (shortcut) => Boolean(shortcut.mod) === mod && shortcut.key === key,
+        (shortcut) =>
+          Boolean(shortcut.mod) === mod && (shortcut.key === key || shortcut.alt?.includes(key)),
       );
-      // `/` is the reader's search key; it opens the palette, same as ⌘K.
-      const slash = !mod && key === "/";
-      if (!match && !slash) return;
-      if (match?.needsDocument && selectedId === null) return;
+      if (!match) return;
+      if (match.needsDocument && selectedId === null) return;
 
       event.preventDefault();
-      switch (match?.id ?? "palette") {
+      switch (match.id) {
         case "palette":
           setPaletteOpen((open) => !open);
           break;
@@ -455,6 +463,26 @@ export function Shell() {
         case "help":
           setShortcutsOpen(true);
           break;
+        case "next":
+        case "previous": {
+          // Paging the pile, from the article or from the list alike. Focus
+          // stays where the key landed — the reader keeps its scroll keys; the
+          // list's own effect keeps the slab in view. Picks are a picker
+          // concern, and other views own no pile to page.
+          if (selectMode || items.length === 0) break;
+          if (view !== "library" && view !== "search") break;
+          const row = items.findIndex((item) => item.id === selectedId);
+          const step = key === "j" ? 1 : -1;
+          const to =
+            row === -1
+              ? step === 1
+                ? 0
+                : items.length - 1
+              : Math.max(0, Math.min(items.length - 1, row + step));
+          const item = items[to];
+          if (item && item.id !== selectedId) setSelectedId(item.id);
+          break;
+        }
         case "archive":
           handleArchive();
           break;
@@ -476,7 +504,7 @@ export function Shell() {
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [selectedId, doc, items, focus, askOpen, selectMode]);
+  }, [selectedId, doc, items, focus, askOpen, selectMode, shortcutsOpen, view]);
 
   async function handleAddLink(url: string) {
     setAddError(null);
@@ -733,6 +761,15 @@ export function Shell() {
         onOpenPalette={() => setPaletteOpen(true)}
         onPrefetch={prefetch}
         mode={view === "search" ? "search" : "library"}
+        // The deep tier only: the pile's defocus holds while the reader is on
+        // screen beside it. Mobile shows list or reader, never both, so a
+        // visible list there is always the surface. The resting quiet is the
+        // list's own business and needs no gate.
+        //
+        // Keyed to the selection, never to `doc`: the document flips to null
+        // for a beat while the next piece resolves from the store, and a
+        // spotlight that breathes on every click is a flash, not a state.
+        spotlight={!isMobile && selectedId !== null}
         searching={searching}
         loading={listLoading}
         pendingUrl={pendingUrl}

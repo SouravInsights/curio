@@ -15,6 +15,8 @@
 export type ShortcutId =
   | "palette"
   | "ask"
+  | "next"
+  | "previous"
   | "open"
   | "star"
   | "read"
@@ -37,6 +39,10 @@ export interface Shortcut {
   keys: string;
   /** The `KeyboardEvent.key` value, lowercase. */
   key: string;
+  /** Other keys bound to the same action (`/` for ⌘K, ↓ for J). A surface that
+      shows one key shows this one; the sheet shows them all. Nothing here may
+      exist without a binding — that is the list's one law, both ways. */
+  alt?: string[];
   mod?: boolean;
   /** A leading key for a two-key sequence, e.g. `g` in `G L`. */
   prefix?: string;
@@ -46,9 +52,13 @@ export interface Shortcut {
 }
 
 export const SHORTCUTS: Shortcut[] = [
-  { id: "palette", label: "Search or run a command", keys: "⌘K", key: "k", mod: true, group: "General" },
+  { id: "palette", label: "Search or run a command", keys: "⌘K", key: "k", mod: true, alt: ["/"], group: "General" },
   { id: "help", label: "Keyboard shortcuts", keys: "?", key: "?", group: "General" },
   { id: "ask", label: "Ask Curio", keys: "A", key: "a", group: "Document" },
+  // j/k page the pile from anywhere — Gmail's pair, and the one a reader's
+  // hand learns in a minute. Arrows work too, inside the list.
+  { id: "next", label: "Next piece", keys: "J", key: "j", alt: ["↓"], group: "Document" },
+  { id: "previous", label: "Previous piece", keys: "K", key: "k", alt: ["↑"], group: "Document" },
   { id: "open", label: "Open the original", keys: "O", key: "o", group: "Document", needsDocument: true },
   { id: "star", label: "Star or unstar", keys: "S", key: "s", group: "Document", needsDocument: true },
   { id: "read", label: "Mark read or unread", keys: "M", key: "m", group: "Document", needsDocument: true },

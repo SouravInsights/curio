@@ -20,7 +20,9 @@ const DialogOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      "fixed inset-0 z-[var(--z-modal)] bg-black/80 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
+      // A veil, not a wall: 80% black turns a light page into a cellar. The
+      // blur is the dim's other half — content softens before it darkens.
+      "fixed inset-0 z-[var(--z-modal)] bg-black/45 backdrop-blur-[3px] data-[state=open]:animate-[dialog-overlay-in_180ms_ease-out_both] data-[state=closed]:animate-[dialog-overlay-out_140ms_ease-in_both] dark:bg-black/60",
       className,
     )}
     {...props}
@@ -37,7 +39,10 @@ const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        "fixed left-[50%] top-[50%] z-[var(--z-modal)] grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 rounded-[var(--radius-panel)] bg-popover p-6 text-popover-foreground shadow-panel duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%]",
+        // The motion lives in keyframes (tokens.css): the translate-* classes
+        // set the resting centre, the animation owns every frame between —
+        // split ownership is what made the old slide+zoom drift diagonally.
+        "fixed left-[50%] top-[50%] z-[var(--z-modal)] grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 rounded-[var(--radius-panel)] bg-popover p-6 text-popover-foreground shadow-panel data-[state=open]:animate-[dialog-in_200ms_var(--ease-enter)_both] data-[state=closed]:animate-[dialog-out_150ms_ease-in_both]",
         className,
       )}
       {...props}

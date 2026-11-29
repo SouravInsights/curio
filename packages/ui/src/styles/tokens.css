@@ -173,6 +173,11 @@
   --shadow-sheet: 0.5px 0.5px 0 0 #00000014, 18px 0 28px -18px #00000029,
     10px 18px 28px -18px #0000001f;
   --shadow-float: 0 2px 8px #00000014;
+  /*
+   * The lit row: a page lifted out of the pile. Occlusion on both faces, no
+   * ring — the neighbouring hairlines are its edge, so it casts light only.
+   */
+  --shadow-lift: 0 -6px 14px -12px #00000017, 0 12px 24px -14px #0000002e;
 
   /* ── layers: one scale, so a menu and a popover never argue ──────────── */
   --z-drop: 50;
@@ -267,4 +272,41 @@
   --shadow-sheet: 0.5px 0.5px 0 0 #ffffff14, 18px 0 32px -18px #00000099,
     14px 18px 32px -18px #00000080;
   --shadow-float: 0 12px 40px #00000080, 0 2px 6px #0000004d;
+  --shadow-lift: 0 -6px 14px -10px #00000059, 0 14px 28px -12px #0000008c;
+}
+
+/*
+ * Dialog motion. The panel arrives from slightly below at 96.5% scale — a
+ * paper being set down, not a window spawning — and leaves by lifting a hair
+ * and fading faster. The scrim only ever fades.
+ *
+ * The keyframes carry the −50%,−50% centring themselves: tailwind's
+ * `translate-*` utilities and an animation's transform do not compose, and a
+ * frame owned by the wrong one is the diagonal drift you feel on open.
+ */
+@keyframes dialog-overlay-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes dialog-overlay-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 8px)) scale(0.965);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+@keyframes dialog-out {
+  to {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% - 4px)) scale(0.985);
+  }
 }

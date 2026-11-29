@@ -63,6 +63,7 @@ const config = {
       },
       /* The elevation tokens, as `box-shadow` utilities. */
       boxShadow: {
+        lift: "var(--shadow-lift)",
         card: "var(--shadow-card)",
         tip: "var(--shadow-tip)",
         popover: "var(--shadow-popover)",

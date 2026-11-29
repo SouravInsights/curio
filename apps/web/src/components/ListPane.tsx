@@ -9,6 +9,7 @@ import {
   Star,
   X,
 } from "@phosphor-icons/react";
+import { useEffect, useRef, type KeyboardEvent } from "react";
 import type { LibraryCounts, LibraryItem } from "@/lib/api";
 import { Button } from "@curio/ui/components/ui/button";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@curio/ui/components/ui/hover-card";
@@ -113,9 +114,53 @@ function Favicon({ item }: { item: LibraryItem }) {
  * they cannot drift. Flat with a hairline, not a rounded card: a long list reads
  * as a list when every row starts on the same line and ends on the same rule,
  * and it is the hairline that does that — not dimming anything.
+ *
+ * Flat, until one row is open: then it alone leaves the pile. It wears the
+ * reading surface, the seam hairlines around it go so nothing cuts the page,
+ * and the lift is cast light only — a hairline ring on a flat row reads as a
+ * spreadsheet selection, not as paper.
+ *
+ * Hover and seams snap at 150ms. The slab's own changes run slower and as a
+ * unit: the paper's background and its lift arrive together at 200–250ms —
+ * light arriving should be seen; it must never pop before its shadow exists,
+ * and default `ease` on the shadow keeps leaving as calm as arriving.
  */
 export const ROW =
-  "relative flex w-full flex-col justify-center gap-1 border-b border-border/35 px-3 py-3 text-left transition-colors last:border-b-0";
+  "relative flex w-full flex-col justify-center gap-1 border-b border-border/35 px-3 py-3 text-left last:border-b-0 transition-[color_150ms,background-color_200ms_ease-out,border-color_150ms,box-shadow_250ms]";
+
+/**
+ * The quiet. Once a piece is open the rest of the pile steps back to 70% —
+ * dimmed, never blurred — so the list always has a here and an elsewhere.
+ * Pointing at a row, or tabbing to it, hands that one its full light back.
+ */
+const QUIET =
+  "opacity-70 delay-150 hover:opacity-100 hover:duration-200 hover:delay-0 group-focus-visible/row:opacity-100 group-focus-visible/row:duration-200 group-focus-visible/row:delay-0";
+
+/**
+ * The defocus — the quiet, deepened for the one context where the list is
+ * not the surface: a document is open beside it. Softer and blurred, never
+ * hidden, because then the page is where the eyes should be. Attention beats
+ * it wholesale: pointer or focus anywhere in the pane lifts the blur and
+ * every row returns to merely quiet, and the one under the pointer or the
+ * cursor key comes back to full. Re-dimming waits 150ms so a cursor crossing
+ * the pane on its way elsewhere never flashes the pile. The stacked variants
+ * (`group-hover/list:hover:`) exist because pointing implies the pane is
+ * hovered — the two-class selector is what lets the pointed row outrank the
+ * pane's blanket restore.
+ */
+const DEFOCUSED =
+  "opacity-60 blur-[1px] delay-150 " +
+  "group-hover/list:opacity-70 group-hover/list:blur-[0px] group-hover/list:duration-200 group-hover/list:delay-0 " +
+  "group-hover/list:hover:opacity-100 " +
+  "group-focus-within/list:opacity-70 group-focus-within/list:blur-[0px] group-focus-within/list:duration-200 group-focus-within/list:delay-0 " +
+  "group-focus-within/list:group-focus-visible/row:opacity-100 group-focus-within/list:group-focus-visible/row:blur-[0px]";
+
+/** The progress line follows the same tiers minus the blur: a 2px rule only
+ *  smears. */
+const QUIET_PROGRESS =
+  "opacity-70 delay-150 hover:opacity-100 hover:duration-200 hover:delay-0 group-focus-visible/row:opacity-100 group-focus-visible/row:duration-200 group-focus-visible/row:delay-0";
+const DEFOCUSED_PROGRESS =
+  "opacity-60 delay-150 group-hover/list:opacity-70 group-hover/list:duration-200 group-hover/list:delay-0 group-hover/list:hover:opacity-100 group-focus-within/list:opacity-70 group-focus-within/list:duration-200 group-focus-within/list:delay-0 group-focus-within/list:group-focus-visible/row:opacity-100";
 
 const FILTERS: { id: string | undefined; label: string; key: keyof LibraryCounts }[] = [
   { id: undefined, label: "All", key: "all" },
@@ -148,6 +193,7 @@ export function ListPane({
   onToggleSelect,
   onPublishSelected,
   mode = "library",
+  spotlight = false,
   searching = false,
   loading = false,
   pendingUrl = null,
@@ -182,6 +228,11 @@ export function ListPane({
   onPublishSelected?: () => void;
   /** `search` replaces the list with a search surface, rather than a field parked above it. */
   mode?: "library" | "search";
+  /** True only while a document is open next to the list — the one state in
+      which the pile's resting quiet deepens into a defocus. The quiet itself
+      is not gated: a list with an open piece always has a here and an
+      elsewhere, on any screen. */
+  spotlight?: boolean;
   searching?: boolean;
   /** First paint: no cached rows yet. */
   loading?: boolean;
@@ -191,9 +242,51 @@ export function ListPane({
   skeletonCount?: number;
 }) {
   const active = FILTERS.find((f) => f.id === state) ?? FILTERS[0]!;
+  const asideRef = useRef<HTMLElement>(null);
+
+  // The slab is what the keys move, so it is what the eye must be able to
+  // follow: keep it in the port on any selection change. If focus is anywhere
+  // in the pane it follows the slab too, so what the keyboard did last is
+  // where the keyboard acts next — but a selection made from the reader (j/k)
+  // never steals the article's focus.
+  useEffect(() => {
+    if (selectMode || selectedId === null) return;
+    const row = asideRef.current?.querySelector<HTMLButtonElement>(
+      `[data-row-id="${selectedId}"]`,
+    );
+    if (!row) return;
+    row.scrollIntoView({ block: "nearest" });
+    if (asideRef.current?.contains(document.activeElement)) {
+      row.focus({ preventScroll: true });
+    }
+  }, [selectedId, selectMode]);
+
+  // Arrow keys are the pile's own: they page the open piece from inside the
+  // list. They live here and not in Shell because anywhere outside the list
+  // an arrow already has a job — it scrolls what you are reading. Letters
+  // (j/k) are Shell's for the same reason: they work where arrows may not.
+  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (selectMode) return;
+    const el = event.target as HTMLElement;
+    if (el.closest("input, textarea, [contenteditable='true']")) return;
+    const last = items.length - 1;
+    let to: number;
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      const row = items.findIndex((item) => item.id === selectedId);
+      to = row === -1 ? (step === 1 ? 0 : last) : Math.max(0, Math.min(last, row + step));
+    } else if (event.key === "Home") to = 0;
+    else if (event.key === "End") to = last;
+    else return;
+    // Claim the key even at the ends: a clamped arrow stays put rather than
+    // rubber-scrolling the list.
+    event.preventDefault();
+    const item = items[to];
+    if (item && item.id !== selectedId) onSelect(item.id);
+  };
 
   return (
-    <aside className="flex h-full min-w-0 flex-col bg-sidebar">
+    <aside ref={asideRef} onKeyDown={onKeyDown} className="group/list flex h-full min-w-0 flex-col bg-sidebar">
       {mode === "search" ? (
         <div className="header-bar flex shrink-0 items-center gap-2 border-b border-border px-3">
           <div className="relative flex-1">
@@ -347,7 +440,7 @@ export function ListPane({
                 </p>
               )
             ) : (
-              items.map((item) => {
+              items.map((item, i) => {
                 // The place in the reading order, or 0 when not picked. In select
                 // mode this is the only thing that says "chosen" — the same
                 // numbered badge the composer uses, so the two agree.
@@ -357,6 +450,20 @@ export function ListPane({
                 // not read, so the unread pile is what the eye should land on;
                 // a wall of equally bright titles says nothing about either.
                 const read = item.readState === "read";
+                const selected = !selectMode && item.id === selectedId;
+                // The pile is never a wall of equal titles once a piece is
+                // open: the other rows stay quiet — a step back — and pointing
+                // at one hands it full light. While the reader beside the list
+                // is on screen, the quiet deepens into a defocus, because then
+                // the page is where the eyes should be. Library only: in
+                // search you are scanning results, and in select mode every
+                // row is an equal candidate.
+                const quiet = mode === "library" && selectedId !== null && !selected && !selectMode;
+                const defocused = quiet && spotlight;
+                // The hairline resting on a lit page reads as a crack, so the
+                // rule above the page and the page's own go while it is up.
+                const beforeSelected =
+                  mode === "library" && !selectMode && items[i + 1]?.id === selectedId;
                 return (
                   // The preview is a HoverCard: Radix owns the delay and the
                   // positioning, and the panel is portaled so the list's scroll
@@ -375,49 +482,82 @@ export function ListPane({
                         onFocus={() => !selectMode && onPrefetch(item.id)}
                         aria-current={!selectMode && item.id === selectedId}
                         aria-pressed={selectMode ? picked : undefined}
+                        data-row-id={item.id}
+                        // One Tab stop for the whole pile: the slab, or the
+                        // first row while nothing is open. Moving between rows
+                        // is the arrows' job; the picker keeps native tabbing
+                        // because there every row is a decision.
+                        tabIndex={
+                          selectMode
+                            ? undefined
+                            : item.id === selectedId || (selectedId === null && i === 0)
+                              ? 0
+                              : -1
+                        }
                         className={cn(
                           ROW,
-                          "hover:bg-foreground/[0.03]",
-                          !selectMode && item.id === selectedId && "bg-foreground/5",
+                          // The wash is for rows that can still be picked. On
+                          // the slab itself it would grey the paper while you
+                          // hover and brighten it when you leave — a flash
+                          // after every click. The open piece needs no hover
+                          // affordance; it is already where you are.
+                          !selected && "hover:bg-foreground/[0.03]",
+                          (selected || beforeSelected) && "border-transparent",
+                          // `shadow-lift`, not `shadow-[var(…)]`: the bracket
+                          // form parses as a shadow colour and renders nothing,
+                          // which is why the tokens become scale utilities.
+                          selected && "isolate bg-background shadow-lift",
                           picked && "bg-foreground/[0.06]",
                         )}
                       >
-                        <span className="flex w-full items-center gap-2.5">
-                          <Favicon item={item} />
-                          {item.favorite ? (
-                            <Star
-                              weight="fill"
-                              aria-label="Starred"
-                              className="h-3.5 w-3.5 flex-none text-[var(--favorite)]"
-                            />
-                          ) : null}
-                          <span
-                            className={cn(
-                              "type-body fade-truncate min-w-0 flex-1",
-                              read ? "text-muted-foreground" : "text-foreground",
-                            )}
-                          >
-                            {item.title || item.url || "Untitled"}
-                          </span>
-                          {selectMode ? (
+                        {/* The quiet lives on the contents, not the row: text
+                            and marks soften or blur, the ruling keeps its edge. */}
+                        <span
+                          className={cn(
+                            "flex w-full flex-col justify-center gap-1 transition-[opacity,filter] duration-250",
+                            defocused ? DEFOCUSED : quiet && QUIET,
+                          )}
+                        >
+                          <span className="flex w-full items-center gap-2.5">
+                            <Favicon item={item} />
+                            {item.favorite ? (
+                              <Star
+                                weight="fill"
+                                aria-label="Starred"
+                                className="h-3.5 w-3.5 flex-none text-[var(--favorite)]"
+                              />
+                            ) : null}
                             <span
                               className={cn(
-                                "grid h-5 w-5 flex-none place-items-center rounded-full text-[11px] font-semibold tabular-nums transition-colors",
-                                picked
-                                  ? "bg-foreground text-background"
-                                  : "border border-border text-faint-foreground",
+                                "type-body fade-truncate min-w-0 flex-1",
+                                read ? "text-muted-foreground" : "text-foreground",
                               )}
                             >
-                              {picked ? order : <Plus className="h-3 w-3" weight="bold" />}
+                              {item.title || item.url || "Untitled"}
                             </span>
-                          ) : null}
+                            {selectMode ? (
+                              <span
+                                className={cn(
+                                  "grid h-5 w-5 flex-none place-items-center rounded-full text-[11px] font-semibold tabular-nums transition-colors",
+                                  picked
+                                    ? "bg-foreground text-background"
+                                    : "border border-border text-faint-foreground",
+                                )}
+                              >
+                                {picked ? order : <Plus className="h-3 w-3" weight="bold" />}
+                              </span>
+                            ) : null}
+                          </span>
+                          <MetaLine item={item} />
                         </span>
-                        <MetaLine item={item} />
                         {/* How far in, at a glance — momentum, and a reason to resume. */}
                         {item.readProgress > 0 && item.readProgress < 100 ? (
                           <span
                             aria-hidden="true"
-                            className="absolute inset-x-3 bottom-2 h-[2px] overflow-hidden rounded-full bg-foreground/[0.08]"
+                            className={cn(
+                              "absolute inset-x-3 bottom-2 h-[2px] overflow-hidden rounded-full bg-foreground/[0.08] transition-opacity duration-250",
+                              defocused ? DEFOCUSED_PROGRESS : quiet && QUIET_PROGRESS,
+                            )}
                           >
                             <span
                               className="block h-full rounded-full bg-green-600/70 dark:bg-green-500/70"

@@ -36,13 +36,24 @@ shows its own edge.
 | `--shadow-card` | a raised card |
 | `--shadow-sheet` | a sheet |
 | `--shadow-float` | toast |
+| `--shadow-lift` | the open row, lifted off the list |
 
 They are consumed through the `boxShadow` scale (`shadow-tip`, …), never as
 `shadow-[var(--shadow-tip)]` — Tailwind parses that as a shadow *colour* and
 renders nothing.
 
 A floating surface has no border and no 1px ring. A border is right only for a
-panel that is part of the page.
+panel that is part of the page. `--shadow-lift` is the stated exception: one
+blur per face, no hairline, because the row's edges are the list's own
+ruling — putting a ring on it reads as a spreadsheet selection, not as paper.
+
+## Dialog motion
+
+The scrim only fades. The panel arrives from 8px below at 96.5% scale, 200ms
+on `--ease-enter`; it leaves by lifting 4px at 98.5% scale, 150ms. The
+keyframes carry the centring translate themselves: utility translates and an
+animation's transform do not compose, and the frame owned by the wrong one is
+the diagonal drift you can feel on open.
 
 ## Type
 
