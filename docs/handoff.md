@@ -19,6 +19,12 @@ with the reader's eyes on the page. Concretely, the test for any feature:
 Citations, triage pitches, quizzes, connections, recaps: into. A summary of an
 unread article, an agent that reads the backlog overnight: around. Cut those.
 
+## Where the submission stands
+
+Hacksgiving closes at midnight PST on 29 November. What is left for it, in the
+order it should be done, is in [`plans/hacksgiving.md`](plans/hacksgiving.md).
+The code is ready; the artifacts are not.
+
 ## Where things live
 
 ```
@@ -67,8 +73,6 @@ skills/       the reading skills (markdown, portable)
 | `1aabfb3` | The agent is a destination, not a `/curio` page |
 | `f821cdc` | Review excludes archived; grades show their interval |
 | `9c12790` | List rows 56px, two lines, `header-bar`, fade-truncate |
-
-## The essentials that remain
 
 ## Shipped since this doc was written
 
