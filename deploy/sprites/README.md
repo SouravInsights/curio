@@ -13,6 +13,18 @@ bash deploy/sprites/boot.sh
 bash deploy/sprites/check.sh
 ```
 
+After the first boot, a change is one command, run from anywhere with the
+`sprite` CLI:
+
+```bash
+bash deploy/sprites/deploy.sh        # checkpoint → git pull → boot → check
+```
+
+The checkpoint comes first on purpose: the agent's home is one machine, and
+`sprite restore <id>` puts back the whole of it — services, checkout, env —
+if a deploy goes bad. `boot.sh` and `check.sh` run on the box; only the
+operator can checkpoint it.
+
 ## The connectors
 
 Four connectors, one rule: the credential lives at the gateway and never enters

@@ -102,6 +102,12 @@ started by hand is gone. `sprite-env services create --http-port` hands the
 process to the runtime, which starts it at boot, restarts it on crash, and wakes
 the Sprite when a request arrives.
 
+**A checkpoint before a change.** The agent's home is one machine, so the
+deploy saves it first: `deploy/sprites/deploy.sh` runs `sprite checkpoint
+create`, then pull → boot → check on the box. A bad deploy is one
+`sprite restore <id>` from the agent as it worked — the Sprite property the
+rest of this file leans on.
+
 ```bash
 # 1. Create the Sprite and put the code on it.
 sprite create curio-agent
