@@ -1,19 +1,22 @@
 import { env } from "@curio/core/config";
 
 /**
- * Email — the plan's way out of the app.
+ * Mail — the agent's voice, in and out.
  *
- * A reading agent's reader already lives in their inbox: that is where the
- * newsletters arrive. So the plan goes back the same way, instead of into a
- * work tool nobody opens on a Sunday.
+ * Two transports, chosen by env, not code. Both keep their credential off the
+ * box when they come through a Sprites connector:
  *
- * One POST, two homes, chosen by env, not code:
+ *   agentmail : the agent's own inbox (`CURIO_INBOX`). Preferred for anything
+ *               the reader might answer — a reply lands in the mailbox the
+ *               inbox service already reads. The whole conversation lives
+ *               under one identity.
+ *   resend    : the fallback, and the future home for account mail (verify,
+ *               reset) — that must never come from the agent's address.
  *
- *   connector : SPRITES_EMAIL_URL is the Resend gateway base. No key on the box.
- *   direct    : RESEND_API_KEY, posted to Resend itself.
- *
- * Both speak the same Resend shape (`POST /emails`), so the only difference is
- * the base and the credential.
+ * Each transport is a gateway base (`SPRITES_AGENTMAIL_URL`,
+ * `SPRITES_EMAIL_URL`) or a direct key (`AGENTMAIL_API_KEY`,
+ * `RESEND_API_KEY`). `agentmailFetch` is shared with the inbox service, which
+ * reads the same mailbox this file sends from.
  */
 
 export interface Email {
@@ -23,13 +26,63 @@ export interface Email {
   html: string;
 }
 
-/** Whether email can be sent at all — a way to reach the API. */
-export function emailConfigured(): boolean {
-  return Boolean(env.SPRITES_EMAIL_URL || env.RESEND_API_KEY);
+interface Home {
+  base: string;
+  key: string;
 }
 
-/** Send one email. Returns false when it is not configured or the API refuses. */
+function agentmailHome(): Home | null {
+  if (env.SPRITES_AGENTMAIL_URL) {
+    return { base: env.SPRITES_AGENTMAIL_URL.replace(/\/+$/, ""), key: "sprites-gateway" };
+  }
+  if (env.AGENTMAIL_API_KEY) {
+    return { base: "https://api.agentmail.to", key: env.AGENTMAIL_API_KEY };
+  }
+  return null;
+}
+
+/** Whether the agent's own mailbox can be reached — an address and a way to it. */
+export function agentmailConfigured(): boolean {
+  return Boolean(agentmailHome() && env.CURIO_INBOX);
+}
+
+/** One request against the AgentMail API, through whichever home is set. */
+export async function agentmailFetch<T>(
+  path: string,
+  init: { method?: string; body?: unknown } = {},
+): Promise<T | null> {
+  const home = agentmailHome();
+  if (!home) return null;
+  const res = await fetch(`${home.base}/v0${path}`, {
+    method: init.method ?? "GET",
+    headers: {
+      authorization: `Bearer ${home.key}`,
+      ...(init.body ? { "content-type": "application/json" } : {}),
+    },
+    ...(init.body ? { body: JSON.stringify(init.body) } : {}),
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!res.ok) throw new Error(`agentmail ${path} → http ${res.status}`);
+  return (await res.json()) as T;
+}
+
+/** Whether any mail can leave at all — a way to reach one of the transports. */
+export function emailConfigured(): boolean {
+  return agentmailConfigured() || Boolean(env.SPRITES_EMAIL_URL || env.RESEND_API_KEY);
+}
+
+/** Send one email. The agent's address when it has one; Resend otherwise. */
 export async function sendEmail(email: Email): Promise<boolean> {
+  if (agentmailConfigured()) {
+    // The free tier appends a "Sent via AgentMail" footer — honest, and it
+    // names the partner. The `from` is the inbox itself; nothing to set.
+    await agentmailFetch(`/inboxes/${encodeURIComponent(env.CURIO_INBOX)}/messages/send`, {
+      method: "POST",
+      body: { to: email.to, subject: email.subject, text: email.text, html: email.html },
+    });
+    return true;
+  }
+
   const viaConnector = Boolean(env.SPRITES_EMAIL_URL);
   const key = viaConnector ? "sprites-gateway" : env.RESEND_API_KEY;
   if (!key) return false;
@@ -47,6 +100,20 @@ export async function sendEmail(email: Email): Promise<boolean> {
     }),
   });
   return response.ok;
+}
+
+/**
+ * Answer a message that arrived at the agent's address. Threads onto the
+ * original, sent from the inbox itself. Only AgentMail can play this part —
+ * it is the transport that owns a mailbox.
+ */
+export async function replyEmail(messageId: string, text: string): Promise<boolean> {
+  if (!agentmailConfigured()) return false;
+  await agentmailFetch(
+    `/inboxes/${encodeURIComponent(env.CURIO_INBOX)}/messages/${encodeURIComponent(messageId)}/reply`,
+    { method: "POST", body: { text } },
+  );
+  return true;
 }
 
 /** Escape the four characters that would break out of text or an attribute. */

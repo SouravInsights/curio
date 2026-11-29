@@ -69,9 +69,11 @@ export const env = {
   SPRITES_EMAIL_URL: str(process.env.SPRITES_EMAIL_URL),
   RESEND_API_KEY: str(process.env.RESEND_API_KEY),
   /**
-   * The agent's own inbox, the way newsletters and forwards come in. AgentMail:
-   * `CURIO_INBOX` is the inbox address; the way in is the AgentMail connector
-   * (`SPRITES_AGENTMAIL_URL`, no key on the box) or a direct `AGENTMAIL_API_KEY`.
+   * The agent's own inbox — the way newsletters and the reader's mail come in,
+   * and the way the briefing goes back out (a reply lands here). AgentMail:
+   * `CURIO_INBOX` is the inbox address; the transport is the AgentMail
+   * connector (`SPRITES_AGENTMAIL_URL`, no key on the box) or a direct
+   * `AGENTMAIL_API_KEY`.
    */
   CURIO_INBOX: str(process.env.CURIO_INBOX),
   SPRITES_AGENTMAIL_URL: str(process.env.SPRITES_AGENTMAIL_URL),

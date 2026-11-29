@@ -187,11 +187,25 @@ CURIO_INBOX=curio@agentmail.to
 ```
 
 `curio inbox --watch` is the loop: every 15 minutes it lists the mailbox, files
-each new message as a newsletter through the same `read` seam a web page takes,
+each new issue as a newsletter through the same `read` seam a web page takes,
 and lets the database's unique `(library, external_id)` make re-polls no-ops.
 Newsletters are subscribed to this address; the reader never exports or
 forwards anything. A direct `AGENTMAIL_API_KEY` works the same off-Sprite —
 `services/inbox.ts` reads the env, like the other two.
+
+The mailbox is also the way *out*: once AgentMail is configured, the briefing
+goes out from the agent's own address (`services/email.ts` prefers it over
+Resend), so a reply to the 7am email lands in the very mailbox the loop reads.
+Mail from the reader's own address is answered by the same agent loop the app
+runs — a question with library citations, as a threaded reply; the exchange is
+filed as a note. A `Fwd:` subject is filed as reading instead. Mail that Agent
+Armor flags for review is held: never filed, never answered. Any AgentMail key
+for this needs only send + read, scoped to the one inbox; the free tier adds a
+"Sent via AgentMail" footer, which the demo can live with.
+
+With the briefing on the agent's address, Resend's seat changes: it is the
+fallback transport off-Sprite, and the future home for account mail (verify,
+reset) — which must never be sent in the agent's voice. Keep both connectors.
 
 ### The fourth connector: the scout
 
@@ -229,8 +243,8 @@ curl -s -X POST https://curio-agent-boyyn.sprites.app/api/v1/documents \
 | `curio-agent` (Sprite) | the API **and the agent** — one process, one port — plus two loops: `curio-plan` (the daily pick) and `curio-inbox` (the agent's mailbox) |
 | Neon | documents, passages, annotations |
 | Sprites gateway → OpenRouter | model calls, no key on the box |
-| Sprites gateway → Resend | the briefing, out |
-| Sprites gateway → AgentMail | newsletters and forwards, into `curio@agentmail.to` |
+| Sprites gateway → AgentMail | the agent's mailbox: newsletters in, the briefing out, reader mail answered |
+| Sprites gateway → Resend | fallback transport + future account mail |
 | Sprites gateway → Firecrawl | web search for the scout |
 
 The browser only ever talks to the web's domain; the web proxies `/api/*` to the

@@ -160,7 +160,9 @@ async function inbox(watch: boolean): Promise<void> {
       for (const item of result.added) {
         console.log(`✓ ${item.title} · from ${item.from} · document ${item.documentId}`);
       }
-      if (result.added.length === 0 && result.skipped === 0) {
+      if (result.answered > 0) console.log(`✉ answered ${result.answered} reader mail(s)`);
+      if (result.held > 0) console.log(`⛔ held ${result.held} flagged mail(s)`);
+      if (result.added.length === 0 && result.answered === 0 && result.skipped === 0) {
         console.log(`[${new Date().toISOString()}] nothing new (${result.existing} already filed)`);
       }
     } catch (error) {
