@@ -48,9 +48,9 @@ else
 fi
 
 # The inbox service: the agent's own mailbox. It polls the AgentMail inbox every
-# 15 minutes and files each new issue into the library. Dedupe is the database's,
-# so a poll that re-sees the same mail files nothing twice. Needs CURIO_INBOX
-# plus the AgentMail connector (or a direct AGENTMAIL_API_KEY) in .env.
+# few minutes, files each new issue, and answers the reader's own mail. Dedupe
+# is the database's, so a poll that re-sees the same mail files nothing twice.
+# Needs CURIO_INBOX plus the AgentMail connector (or a direct AGENTMAIL_API_KEY).
 echo "registering the inbox service…"
 if sprite-env services get curio-inbox >/dev/null 2>&1; then
   sprite-env services restart curio-inbox

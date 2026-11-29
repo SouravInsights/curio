@@ -192,9 +192,11 @@ SPRITES_AGENTMAIL_URL=https://api.sprites.dev/v1/gateway/agentmail/<connection_i
 CURIO_INBOX=curio@agentmail.to
 ```
 
-`curio inbox --watch` is the loop: every 15 minutes it lists the mailbox, files
-each new issue as a newsletter through the same `read` seam a web page takes,
-and lets the database's unique `(library, external_id)` make re-polls no-ops.
+`curio inbox --watch` is the loop: every few minutes it lists the mailbox,
+files each new issue as a newsletter through the same `read` seam a web page
+takes, and lets the database's unique `(library, external_id)` make re-polls
+no-ops. Mail from the reader's own address is answered first — conversation
+outranks filing, so a reply lands in minutes, not behind a batch of builds.
 Newsletters are subscribed to this address; the reader never exports or
 forwards anything. A direct `AGENTMAIL_API_KEY` works the same off-Sprite —
 `services/inbox.ts` reads the env, like the other two.

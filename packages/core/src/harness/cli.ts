@@ -143,7 +143,7 @@ async function plan(force: boolean, deliver: boolean): Promise<void> {
  * runs this; it never exits. Dedupe is the database's — a poll that re-sees the
  * same mail files nothing twice.
  */
-const INBOX_INTERVAL_MS = 15 * 60 * 1000;
+const INBOX_INTERVAL_MS = 3 * 60 * 1000;
 
 async function inbox(watch: boolean): Promise<void> {
   if (!inboxConfigured()) {

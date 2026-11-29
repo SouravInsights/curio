@@ -103,16 +103,27 @@ export async function sendEmail(email: Email): Promise<boolean> {
 }
 
 /**
- * Answer a message that arrived at the agent's address. Threads onto the
- * original, sent from the inbox itself. Only AgentMail can play this part —
- * it is the transport that owns a mailbox.
+ * Answer a message that arrived at the agent's address. The connector proxy
+ * promises exactly three routes — auth/me, list, send — and a reply endpoint
+ * is not one of them, so the reply is a send with threading headers. The
+ * reader's client stitches it onto the briefing's thread; on the wire it is
+ * the one write path the proxy promises.
  */
-export async function replyEmail(messageId: string, text: string): Promise<boolean> {
+export async function replyEmail(
+  message: { id: string; subject: string; to: string },
+  text: string,
+): Promise<boolean> {
   if (!agentmailConfigured()) return false;
-  await agentmailFetch(
-    `/inboxes/${encodeURIComponent(env.CURIO_INBOX)}/messages/${encodeURIComponent(messageId)}/reply`,
-    { method: "POST", body: { text } },
-  );
+  const subject = /^re\s*:/i.test(message.subject) ? message.subject : `Re: ${message.subject}`;
+  await agentmailFetch(`/inboxes/${encodeURIComponent(env.CURIO_INBOX)}/messages/send`, {
+    method: "POST",
+    body: {
+      to: [message.to],
+      subject,
+      text,
+      headers: { "In-Reply-To": message.id, References: message.id },
+    },
+  });
   return true;
 }
 

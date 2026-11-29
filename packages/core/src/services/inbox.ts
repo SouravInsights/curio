@@ -35,6 +35,9 @@ import type { Scope } from "./scope";
 
 interface AgentMailListItem {
   message_id: string;
+  thread_id?: string;
+  from?: string;
+  subject?: string;
 }
 
 interface AgentMailMessage {
@@ -44,6 +47,7 @@ interface AgentMailMessage {
   timestamp?: string;
   text?: string;
   html?: string;
+  extracted_text?: string;
   extracted_html?: string;
   agent_armor?: { status: string; verdict?: string };
 }
@@ -63,6 +67,16 @@ export interface InboxSyncResult {
 
 /** How many recent messages one sync looks at. A poll overlaps on purpose. */
 const SYNC_WINDOW = 25;
+
+/**
+ * Identity and fetch, the connector-safe way. A message_id is the RFC
+ * Message-ID, which can carry angle brackets and `=` — and the Sprites gateway
+ * refuses those characters in a URL path. So the body comes from the thread:
+ * `/threads/{thread_id}` — always a plain UUID — returns every message whole,
+ * and the external_id is the message_id with brackets stripped, so a poll and
+ * a direct fetch can never disagree on identity.
+ */
+const normalizeMessageId = (messageId: string): string => messageId.replace(/[<>]/g, "");
 
 /** The most an email tells the agent — quoted history can run long. */
 const PROMPT_BODY_CAP = 8_000;
@@ -132,7 +146,8 @@ async function bodyToMarkdown(
  * and so it becomes searchable, like everything else the agent produces.
  */
 async function answerReaderMail(scope: Scope, message: AgentMailMessage): Promise<string> {
-  const body = (message.text ?? "").trim().slice(0, PROMPT_BODY_CAP);
+  // extracted_text is the question with quoted history already stripped.
+  const body = (message.extracted_text || message.text || "").trim().slice(0, PROMPT_BODY_CAP);
   const answer = await askOnce(
     [
       "The reader emailed you. Answer as an email: plain prose, no markdown headings,",
@@ -145,7 +160,14 @@ async function answerReaderMail(scope: Scope, message: AgentMailMessage): Promis
     ].join("\n"),
     scope,
   );
-  await replyEmail(message.message_id, answer);
+  await replyEmail(
+    {
+      id: message.message_id,
+      subject: message.subject ?? "(no subject)",
+      to: senderAddress(message.from),
+    },
+    answer,
+  );
   return answer;
 }
 
@@ -161,7 +183,7 @@ export async function syncInbox(scope: Scope, opts: { limit?: number } = {}): Pr
   if (items.length === 0) return result;
 
   // One query for everything already filed; the rest is new.
-  const ids = items.map((item) => importExternalId("newsletter", item.message_id));
+  const ids = items.map((item) => importExternalId("newsletter", normalizeMessageId(item.message_id)));
   const seen = await db
     .select({ externalId: documents.externalId })
     .from(documents)
@@ -169,39 +191,48 @@ export async function syncInbox(scope: Scope, opts: { limit?: number } = {}): Pr
   const filed = new Set(seen.map((row) => row.externalId));
   const readers = await readerAddresses(scope.libraryId);
 
-  for (const item of items) {
-    const externalId = importExternalId("newsletter", item.message_id);
-    if (filed.has(externalId)) {
-      result.existing++;
-      continue;
-    }
+  const ownAddress = env.CURIO_INBOX.toLowerCase();
 
-    const message = await agentmailFetch<AgentMailMessage>(
-      `/inboxes/${encodeURIComponent(env.CURIO_INBOX)}/messages/${encodeURIComponent(item.message_id)}`,
+  /** Fetch the thread and pick out this message. Thread ids are plain UUIDs. */
+  async function fetchMessage(item: AgentMailListItem): Promise<AgentMailMessage | null> {
+    if (!item.thread_id) return null;
+    const thread = await agentmailFetch<{ messages?: AgentMailMessage[] }>(
+      `/inboxes/${encodeURIComponent(env.CURIO_INBOX)}/threads/${encodeURIComponent(item.thread_id)}`,
     );
-    if (!message) {
-      result.skipped++;
-      continue;
-    }
+    return thread?.messages?.find((m) => m.message_id === item.message_id) ?? null;
+  }
 
-    // Mail flagged for review never enters the library or the agent's mouth.
-    if (message.agent_armor?.status === "complete" && message.agent_armor.verdict === "review") {
-      result.held++;
-      continue;
-    }
+  const fresh = items.filter((item) => !filed.has(importExternalId("newsletter", normalizeMessageId(item.message_id))));
+  result.existing += items.length - fresh.length;
 
-    // The reader, not a newsletter: this is a conversation, answered by the agent.
-    if (
-      readers.has(senderAddress(message.from).toLowerCase()) &&
-      !FORWARD_RE.test(message.subject ?? "")
-    ) {
+  /**
+   * Conversation first, filing second. A reader who wrote to their agent gets
+   * an answer in minutes; the newsletters wait behind it — they were not going
+   * to be read for hours either way.
+   */
+  /* Route from the list row alone — no fetch to classify. The agent's own
+     sent mail rides the same list; filing the briefing would be noise. */
+  const isConversation = (item: AgentMailListItem): boolean =>
+    readers.has(senderAddress(item.from).toLowerCase()) && !FORWARD_RE.test(item.subject ?? "");
+  const isOwn = (item: AgentMailListItem): boolean =>
+    senderAddress(item.from).toLowerCase() === ownAddress;
+
+  // Conversations first: the reader wrote to their agent, so answer in minutes.
+  for (const item of fresh.filter((item) => !isOwn(item) && isConversation(item))) {
+    const externalId = importExternalId("newsletter", normalizeMessageId(item.message_id));
+    try {
+      const message = await fetchMessage(item);
+      if (!message) {
+        result.skipped++;
+        continue;
+      }
       const answer = await answerReaderMail(scope, message);
       const { id } = await addDocument(scope.libraryId, {
         kind: "note",
         externalId,
         title: message.subject ?? "(no subject)",
         author: senderName(message.from),
-        markdown: `## ${message.subject ?? "(no subject)"}\n\n${(message.text ?? "").trim()}\n\n---\n\n${answer}`,
+        markdown: `## ${message.subject ?? "(no subject)"}\n\n${(message.extracted_text ?? message.text ?? "").trim()}\n\n---\n\n${answer}`,
         sourceHandle: senderAddress(message.from) || undefined,
         addedAt: message.timestamp ? new Date(message.timestamp) : undefined,
       });
@@ -209,29 +240,71 @@ export async function syncInbox(scope: Scope, opts: { limit?: number } = {}): Pr
       const row = await documentRow(id);
       if (row) await buildDocument(row, {});
       result.answered++;
-      continue;
-    }
-
-    const body = await bodyToMarkdown(message);
-    if (!body) {
+    } catch (error) {
+      console.warn("inbox sync: answering a mail failed", {
+        messageId: item.message_id,
+        error: error instanceof Error ? error.message : String(error),
+      });
       result.skipped++;
+    }
+  }
+
+  // Then the reading, oldest first.
+  for (const item of fresh) {
+    const externalId = importExternalId("newsletter", normalizeMessageId(item.message_id));
+    if (filed.has(externalId)) {
+      result.existing++;
       continue;
     }
 
-    const { id } = await addDocument(scope.libraryId, {
-      kind: "newsletter",
-      externalId,
-      title: body.title,
-      author: body.author,
-      markdown: body.markdown,
-      sourceHandle: senderAddress(message.from) || undefined,
-      addedAt: message.timestamp ? new Date(message.timestamp) : undefined,
-    });
-    filed.add(externalId);
+    // One bad message (a vanished thread, a proxy hiccup) must not poison the
+    // whole poll — skip it and let the rest through.
+    try {
+      // Own mail and reader mail were routed above, without any fetch.
+      if (isOwn(item) || isConversation(item)) {
+        result.existing++;
+        continue;
+      }
 
-    const row = await documentRow(id);
-    if (row) await buildDocument(row, {});
-    result.added.push({ documentId: id, title: body.title, from: body.author });
+      const message = await fetchMessage(item);
+      if (!message) {
+        result.skipped++;
+        continue;
+      }
+
+      // Mail flagged for review never enters the library or the agent's mouth.
+      if (message.agent_armor?.status === "complete" && message.agent_armor.verdict === "review") {
+        result.held++;
+        continue;
+      }
+
+      const body = await bodyToMarkdown(message);
+      if (!body) {
+        result.skipped++;
+        continue;
+      }
+
+      const { id } = await addDocument(scope.libraryId, {
+        kind: "newsletter",
+        externalId,
+        title: body.title,
+        author: body.author,
+        markdown: body.markdown,
+        sourceHandle: senderAddress(message.from) || undefined,
+        addedAt: message.timestamp ? new Date(message.timestamp) : undefined,
+      });
+      filed.add(externalId);
+
+      const row = await documentRow(id);
+      if (row) await buildDocument(row, {});
+      result.added.push({ documentId: id, title: body.title, from: body.author });
+    } catch (error) {
+      console.warn("inbox sync: a message failed", {
+        messageId: item.message_id,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      result.skipped++;
+    }
   }
 
   return result;
