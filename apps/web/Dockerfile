@@ -35,6 +35,10 @@ ENV DATABASE_URL="postgres://build:build@127.0.0.1:5432/build"
 ENV BETTER_AUTH_SECRET="build-only-not-a-real-secret"
 ARG API_URL=http://localhost:8787
 ENV API_URL=$API_URL
+# The app's own public origin. Baked in because the docs page prints absolute
+# MCP URLs, and a client cannot be handed a relative one.
+ARG APP_URL=http://localhost:3000
+ENV APP_URL=$APP_URL
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY --from=deps /app/ ./
 COPY --from=prepare /app/out/full/ ./
@@ -54,6 +58,12 @@ ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN addgroup -S curio -g 1001 && adduser -S curio -u 1001
 COPY --from=build /app/ ./
+# The MDX codegen runs whenever `next.config.mjs` is loaded, and `next start`
+# loads it. It writes into `.source`, which the build stage created as root,
+# while the app runs as curio. Without this the server exits on boot with
+# "Failed to write to output file: .source/source.config.mjs: permission
+# denied", which looks like a config error and is a file ownership one.
+RUN chown -R curio:curio apps/web/.source
 USER curio
 EXPOSE 3000
 WORKDIR /app/apps/web

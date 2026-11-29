@@ -20,6 +20,8 @@ primary_region = "iad"
     # Baked in at build time — Next compiles its rewrites into the routes
     # manifest, so this is not a runtime setting.
     API_URL = "https://curio-agent-boyyn.sprites.app"
+    # The docs page prints absolute MCP URLs, so it needs the public origin too.
+    APP_URL = "https://curio.souravinsights.com"
 
 [env]
   NODE_ENV = "production"

@@ -1,15 +1,29 @@
 @import "@curio/ui/styles.css";
 @import "@curio/ui/curio.css";
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "fumadocs-ui/css/neutral.css";
+@import "fumadocs-ui/css/preset.css";
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+/* The app's config still holds what Tailwind reads: the colour ladder built on
+   the tokens above, the fonts, the typography scale. */
+@config "../tailwind.config.ts";
+
+/* A plugin is a CSS directive in v4, not an entry in the config's array. */
+@plugin "@tailwindcss/typography";
 
 /* Everything below is composition: it arranges the tokens from @curio/ui. */
 
 @layer base {
   * {
     @apply border-border;
+  }
+
+  /* Tailwind 4 gives buttons `cursor: default` to match the browser. Every
+     control in this app is a button, and they all used to be pointers. */
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
   }
 
   /*
@@ -502,6 +516,31 @@ mark.hl {
   margin-bottom: 0;
 }
 
+/* The docs read as a document, so the body is foreground. The agent's answers
+   are muted because they sit beside an article; a page you came here to read
+   should not be. */
+.docs-prose {
+  --tw-prose-body: hsl(var(--foreground));
+  --tw-prose-headings: hsl(var(--foreground));
+  --tw-prose-bold: hsl(var(--foreground));
+  --tw-prose-links: hsl(var(--foreground));
+  --tw-prose-bullets: hsl(var(--muted-foreground));
+  --tw-prose-quotes: hsl(var(--muted-foreground));
+  --tw-prose-quote-borders: hsl(var(--border));
+  --tw-prose-code: hsl(var(--foreground));
+  --tw-prose-hr: hsl(var(--border));
+  --tw-prose-th-borders: hsl(var(--border));
+  --tw-prose-td-borders: hsl(var(--border));
+  font-size: var(--text-md);
+  line-height: var(--leading-normal);
+}
+.docs-prose > :first-child {
+  margin-top: 0;
+}
+.docs-prose > :last-child {
+  margin-bottom: 0;
+}
+
 @keyframes curio-shimmer {
   0% {
     background-position: 100% 0;
@@ -565,4 +604,42 @@ mark.hl {
   [data-shortcut] {
     display: none;
   }
+}
+
+/*
+ * Fumadocs renders its pages with the typography plugin's `prose`, and that
+ * plugin's default palette is built for a light page: a paragraph came out
+ * #364153 on a #121212 background. Point the prose variables at the docs theme
+ * instead, so the framework's own colours win in both schemes.
+ */
+#nd-page .prose {
+  --tw-prose-body: var(--color-fd-muted-foreground);
+  --tw-prose-headings: var(--color-fd-foreground);
+  --tw-prose-lead: var(--color-fd-muted-foreground);
+  --tw-prose-links: var(--color-fd-foreground);
+  --tw-prose-bold: var(--color-fd-foreground);
+  --tw-prose-counters: var(--color-fd-muted-foreground);
+  --tw-prose-bullets: var(--color-fd-muted-foreground);
+  --tw-prose-hr: var(--color-fd-border);
+  --tw-prose-quotes: var(--color-fd-foreground);
+  --tw-prose-quote-borders: var(--color-fd-border);
+  --tw-prose-captions: var(--color-fd-muted-foreground);
+  --tw-prose-code: var(--color-fd-foreground);
+  --tw-prose-pre-code: var(--color-fd-foreground);
+  --tw-prose-pre-bg: var(--color-fd-card);
+  --tw-prose-th-borders: var(--color-fd-border);
+  --tw-prose-td-borders: var(--color-fd-border);
+}
+
+/*
+ * The typography plugin pulls the first cell's left padding to zero and the
+ * last cell's right padding, so a table lines up flush with the prose above it.
+ * These tables are framed blocks with a filled header, so a first column of
+ * chips ends up welded to the edge. Give the padding back inside the frame.
+ */
+#nd-page .prose :where(th, td):first-child {
+  padding-inline-start: 0.875rem;
+}
+#nd-page .prose :where(th, td):last-child {
+  padding-inline-end: 0.875rem;
 }

@@ -1,0 +1,62 @@
+---
+title: HTTP API
+description: The same operations over REST, with the same key.
+---
+
+The app goes through this API, and the MCP server is a wrapper over the same operations. A key
+works here too, as `Authorization: Bearer curio_…`.
+
+<Callout type="info">
+The reference below is generated from the route schemas, so it cannot drift from what the API
+accepts.
+</Callout>
+
+| Method | Endpoint | What it does |
+| :--- | :--- | :--- |
+| `GET` | `/api/v1/library` | The reading list, with counts per state. Filter by kind, state or topic. |
+| `GET` | `/api/v1/topics` | Categories and topics, with counts. |
+| `POST` | `/api/v1/documents` | Add a link: fetch, read, summarise, embed. |
+| `GET` | `/api/v1/documents/:id` | One document: its markdown and its marks. |
+| `PATCH` | `/api/v1/documents/:id` | Change its reading state or its star. |
+| `GET` | `/api/v1/documents/:id/connections` | Documents this one is connected to. |
+| `POST` | `/api/v1/documents/:id/annotations` | Save a highlight or a note. |
+| `PATCH` | `/api/v1/annotations/:id` | Recolour a mark. |
+| `DELETE` | `/api/v1/annotations/:id` | Erase a mark. |
+| `GET` | `/api/v1/search` | Hybrid search: meaning fused with full text. |
+| `GET` | `/api/v1/annotations` | Search your highlights and notes. |
+| `POST` | `/api/v1/ask` | Ask the agent. Streams an answer that cites lines. |
+| `GET` | `/api/v1/plan` | Today's plan: one to read, one to remember. |
+| `POST` | `/api/v1/plan` | Write a new plan. Pass `deliver` to email it too. |
+| `GET` | `/api/v1/keys` | Your API keys. |
+| `POST` | `/api/v1/keys` | Create one. The key is in the response and nowhere else. |
+| `DELETE` | `/api/v1/keys/:id` | Delete one. |
+| `GET` | `/api/v1/me` | The signed-in reader. |
+
+## A worked call
+
+```bash
+curl -s https://curio.souravinsights.com/api/v1/search?q=minimalism \
+  -H "Authorization: Bearer curio_…"
+```
+
+```json
+{
+  "data": [
+    {
+      "documentId": 4,
+      "title": "In Pursuit of Production Minimalism",
+      "passages": [{ "startLine": 1, "endLine": 17, "content": "…" }]
+    }
+  ]
+}
+```
+
+## Reference
+
+The routes declare their request and response schemas, and the reference is generated from
+those.
+
+<Cards>
+  <Card title="Scalar reference" href="https://curio-agent-boyyn.sprites.app/docs" description="Every route, with schemas." />
+  <Card title="OpenAPI 3.1" href="https://curio-agent-boyyn.sprites.app/docs/openapi.json" description="The raw document, for a client generator." />
+</Cards>

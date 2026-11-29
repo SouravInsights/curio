@@ -188,6 +188,21 @@ export interface ReadingPlan {
   remember: ReadingPlanRemember | null;
 }
 
+/** A key an agent uses instead of a browser session. */
+export interface ApiKey {
+  id: number;
+  name: string;
+  /** The first characters, so a list can tell two apart. */
+  prefix: string;
+  lastUsedAt: string | null;
+  createdAt: string;
+}
+
+/** Creating returns the key once. Only its hash is ever stored. */
+export interface CreatedApiKey extends ApiKey {
+  key: string;
+}
+
 /** The reader's controls for the briefing. */
 export interface PlanSettings {
   enabled: boolean;

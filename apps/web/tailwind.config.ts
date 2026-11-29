@@ -5,7 +5,7 @@ import type { Config } from "tailwindcss";
  * surface over a different library, so it reads from the same variables.
  */
 const config = {
-  darkMode: ["class"],
+  darkMode: "class",
   content: [
     "./app/**/*.{ts,tsx}",
     "./src/**/*.{ts,tsx}",
@@ -145,7 +145,8 @@ const config = {
       },
     },
   },
-  plugins: [require("tailwindcss-animate"), require("@tailwindcss/typography")],
+  // Both plugins moved to CSS directives in v4; see app/globals.css.
+  plugins: [],
 } satisfies Config;
 
 export default config;

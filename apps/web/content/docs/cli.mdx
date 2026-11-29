@@ -1,0 +1,45 @@
+---
+title: CLI
+description: The same engine from a shell, for agents that have one.
+---
+
+Every command runs the code the app runs, against the same library. Nothing is a re-implementation.
+
+```bash
+curio search "how do exit animations work" [--exact] [--kind article]
+curio ask "what did I read about SQLite WAL mode?" [--skill triage]
+curio plan [--force] [--deliver]
+curio import ~/bookmarks.html
+curio skills
+curio report
+```
+
+| Command | What it does |
+| :--- | :--- |
+| `search` | Hybrid search from the terminal. `--exact` for a literal phrase. |
+| `ask` | One question through the real model, the real tools and the real prompt. |
+| `plan` | Write today's plan. `--deliver` also emails it. |
+| `import` | Bookmarks, Readwise CSV, Kindle clippings, markdown. |
+| `skills` · `skill <name>` | List the playbooks, or print one. |
+| `report` | The state of the library. |
+| `mcp` | Speak MCP over stdio. |
+
+`curio ask` is the honest test of the whole thing: if the agent answers badly there, it answers
+badly everywhere, because there is one prompt and one tool set behind all three surfaces.
+
+## For pi
+
+pi has no MCP by design, so the CLI is how it reaches a library. Point it at the binary and it
+can shell out:
+
+```bash
+curio ask "what have I read about minimalism?"
+```
+
+The reading skills install into pi the same way they install into Claude Code or Cursor, because
+they are plain markdown in `skills/`.
+
+<Callout>
+The CLI reads `.env` for the database and a model key, so it runs against whatever library your
+checkout is configured for.
+</Callout>

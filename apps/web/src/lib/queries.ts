@@ -27,6 +27,7 @@ export const keys = {
   threads: ["threads"] as const,
   suggestions: ["suggestions"] as const,
   plan: ["plan"] as const,
+  keys: ["keys"] as const,
 };
 
 /** Where the last-known identity is kept, so a cold start offline still renders. */
@@ -179,6 +180,30 @@ export function useRefreshPlan() {
   return useMutation({
     mutationFn: (deliver: boolean) => api.refreshPlan(deliver),
     onSuccess: (state) => client.setQueryData(keys.plan, state),
+  });
+}
+
+/**
+ * API keys. Not cached: a key that was just deleted still looking live is the
+ * one thing this list must never show.
+ */
+export function useApiKeys() {
+  return useQuery({ queryKey: keys.keys, queryFn: () => api.listApiKeys(), staleTime: 0 });
+}
+
+export function useCreateApiKey() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (name: string) => api.createApiKey(name),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.keys }),
+  });
+}
+
+export function useDeleteApiKey() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api.deleteApiKey(id),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.keys }),
   });
 }
 

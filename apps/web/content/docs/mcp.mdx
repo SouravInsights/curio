@@ -1,0 +1,54 @@
+---
+title: MCP reference
+description: Every tool and every reading skill an agent gets, and what each one returns.
+---
+
+## Tools
+
+Every read returns a citation, not a description: `{ documentId, startLine, endLine }`. A client
+that renders citations can open the exact lines.
+
+| Tool | What it does |
+| :--- | :--- |
+| `search_library` | Passages that matched, with line spans. `hybrid` (default), `semantic`, or `exact` for a literal phrase or a rare noun. |
+| `read_passage` | A document's text by line span. This is the harness's `read_file`. |
+| `list_library` | Recent reading, by kind or reading state. |
+| `search_annotations` | Your highlights and notes: by document, by text, or the newest. |
+| `get_document` | Metadata, summary and topics for one document. |
+| `list_topics` | Every topic with its count, so an agent can see what you read about. |
+| `plan_reading` | Today's plan: one piece to read, one highlight to remember, with the reason. |
+| `get_persona` | The reader's profile, written from the library. |
+| `review_queue` | The marks due for recall, and the counts. |
+| `save_document` | Add a URL and read it: fetch, extract, classify, summarise, embed. |
+| `save_note` | Write a piece of writing into the library as a document you can open and cite. |
+| `save_annotation` | Save a highlight or a note onto a span. |
+| `connect` | Record that two documents agree, contradict, extend or reference each other. |
+| `set_read_state` | Mark a document unread, reading, read or archived. |
+| `save_persona` | Replace the reader's profile. |
+| `grade_review` | Grade a recall card, which schedules when it returns. |
+
+<Callout>
+The agent may only cite what a tool returned. The app renders citations from tool output, never
+by reading the model's prose, so a document or a line that retrieval did not return cannot
+appear as a source.
+</Callout>
+
+## Reading skills
+
+A skill is a playbook for a kind of request. Each one is an MCP prompt as well as a file, so a
+client can offer Triage or Recall as a command and get the same instructions the in-app agent
+loads.
+
+| Skill | What it does |
+| :--- | :--- |
+| `triage` | Walk the unread pile one at a time, saying what each piece is worth and why. |
+| `quiz` | Test understanding and retention, one question at a time. |
+| `recall` | Bring back your own highlights at widening intervals. |
+| `brief` | The argument of one piece, fast, with line citations. |
+| `connect` | Place a piece against the rest of the library, and record the edges. |
+| `book-review` | A long-form review synthesized with the wider library. |
+| `build-persona` | Read the library, write the profile the other skills use. |
+| `reader-recap` | A briefing on recent reading: what you finished, highlighted and said. |
+| `surprise-me` | One true thing about your reading you have not noticed. |
+| `curio-mcp` | How to use these tools, for any agent. |
+| `curio-cli` | The same, from a shell. |

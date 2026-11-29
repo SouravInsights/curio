@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowSquareOut, SignOut } from "@phosphor-icons/react";
+import { ArrowSquareOut, Check, Copy, SignOut } from "@phosphor-icons/react";
 import { Button } from "@curio/ui/components/button";
 import { Input } from "@curio/ui/components/input";
 import {
@@ -15,10 +15,18 @@ import { Switch } from "@curio/ui/components/switch";
 import { Curio } from "@curio/ui/components/curio/mascot";
 import { SegmentedControl } from "@curio/ui/components/ui/segmented-control";
 import { isDark, setDark } from "@/lib/theme";
-import { usePlan, useRefreshPlan, useSignOut, useUpdatePlanSettings } from "@/lib/queries";
+import {
+  useApiKeys,
+  useCreateApiKey,
+  useDeleteApiKey,
+  usePlan,
+  useRefreshPlan,
+  useSignOut,
+  useUpdatePlanSettings,
+} from "@/lib/queries";
 import { TextSizeStepper } from "./TextSizeStepper";
 import type { Appearance } from "./ReaderAppearance";
-import type { Me } from "@/lib/api";
+import type { ApiKey, Me } from "@/lib/api";
 
 /**
  * Settings: the app's own choices.
@@ -56,6 +64,29 @@ export function SettingsPane({
   const settings = planState.data?.settings;
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const keys = useApiKeys();
+  const createKey = useCreateApiKey();
+  const deleteKey = useDeleteApiKey();
+  /** The key itself, held only long enough to copy it. The server keeps a hash. */
+  const [fresh, setFresh] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  function create() {
+    setCopied(false);
+    createKey.mutate("", {
+      onSuccess: (created) => setFresh(created.key),
+      onError: () => setFresh(null),
+    });
+  }
+
+  function copyKey() {
+    if (!fresh) return;
+    void navigator.clipboard
+      .writeText(fresh)
+      .then(() => setCopied(true))
+      .catch(() => setCopied(false));
+  }
 
   useEffect(() => {
     setEmail(settings?.email ?? "");
@@ -268,6 +299,70 @@ export function SettingsPane({
           </div>
         </Section>
 
+        <Section title="Agents">
+          <Row
+            label="API keys"
+            description="Connect Claude, ChatGPT, Cursor or another agent to this library."
+          >
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={createKey.isPending}
+              onClick={create}
+              className="flex-none"
+            >
+              {createKey.isPending ? "Creating…" : "Create key"}
+            </Button>
+          </Row>
+
+          {fresh ? (
+            <div className="pb-3.5">
+              <div className="flex items-start gap-2 rounded-[var(--radius-card)] border border-border bg-card p-3">
+                <code className="type-caption min-w-0 flex-1 break-all font-mono text-foreground">
+                  {fresh}
+                </code>
+                <button
+                  type="button"
+                  onClick={copyKey}
+                  aria-label="Copy the key"
+                  className="grid h-6 w-6 flex-none place-items-center rounded-[var(--radius-control)] text-muted-foreground hover:bg-[var(--hover)] hover:text-foreground"
+                >
+                  {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                </button>
+              </div>
+              <p className="type-caption mt-2 text-muted-foreground">
+                Copy it now. You will not see it again.
+              </p>
+            </div>
+          ) : null}
+
+          {keys.data?.length ? (
+            <div className="divide-y divide-border">
+              {keys.data.map((key) => (
+                <div key={key.id} className="flex items-center justify-between gap-4 py-3">
+                  <div className="min-w-0">
+                    <p className="type-caption truncate font-mono text-foreground">
+                      {key.prefix}…
+                    </p>
+                    <p className="type-meta text-muted-foreground">{keyAge(key)}</p>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={deleteKey.isPending}
+                    onClick={() => deleteKey.mutate(key.id)}
+                    className="flex-none text-muted-foreground hover:text-destructive"
+                  >
+                    Delete
+                  </Button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="type-caption pb-3.5 text-muted-foreground">No keys yet.</p>
+          )}
+        </Section>
+
         <Section title="Elsewhere">
           <a
             href="/docs"
@@ -287,6 +382,21 @@ export function SettingsPane({
       </div>
     </div>
   );
+}
+
+/** "Last used 2 hours ago", or when it was made if it has never been used. */
+function keyAge(key: ApiKey): string {
+  return key.lastUsedAt ? `Last used ${ago(key.lastUsedAt)}` : `Created ${ago(key.createdAt)}`;
+}
+
+function ago(iso: string): string {
+  const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60_000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
+  const days = Math.round(hours / 24);
+  return days === 1 ? "yesterday" : `${days} days ago`;
 }
 
 /** The hours a briefing can run at, as the picker lists them. */

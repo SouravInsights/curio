@@ -398,3 +398,37 @@ export const threadMessages = pgTable(
     index("thread_messages_thread_idx").on(table.threadId, table.createdAt),
   ],
 );
+
+// ── api keys ────────────────────────────────────────────────────────────────
+
+/**
+ * A key a machine uses instead of a browser session.
+ *
+ * The session cookie is for a browser, and an agent is not one. Before this, the
+ * only way to reach the MCP endpoint was to hand over a session token, which is
+ * the same credential the browser holds, lives as long as the browser session,
+ * and can only be revoked by signing out.
+ *
+ * A key is the conventional answer, so it is called one: named, deleted on its
+ * own without signing anyone out, and stored as a hash so a leaked row is not a
+ * usable key.
+ */
+export const apiKeys = pgTable(
+  "api_keys",
+  {
+    id: bigint("id", { mode: "number" }).generatedAlwaysAsIdentity().primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** What the reader called it: "Claude", "Cursor", "the laptop". */
+    name: text("name").notNull().default(""),
+    /** sha256 of the key. The key itself is shown once and never stored. */
+    keyHash: text("key_hash").notNull().unique(),
+    /** The first few characters, so a list can tell two of them apart. */
+    prefix: text("prefix").notNull(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("api_keys_user_idx").on(table.userId)],
+);

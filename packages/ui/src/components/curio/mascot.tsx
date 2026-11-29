@@ -1,3 +1,4 @@
+"use client";
 
 /**
  * Curio — the mascot of the reading agent.

@@ -8,6 +8,8 @@ import {
   type DocumentDetail,
   type LibraryItem,
   type Me,
+  type ApiKey,
+  type CreatedApiKey,
   type PlanSettings,
   type ReadingPlanState,
   type ReviewCard,
@@ -358,6 +360,31 @@ export function createCurioApi(options: ApiClientOptions) {
         }),
     },
 
+    keys: {
+      /** Your keys. Never the key itself, because only a hash is kept. */
+      list: (init?: ApiFetchInit) =>
+        client.request<{ data: ApiKey[] }>("/api/v1/keys", init).then((r) => r.data),
+
+      /** Create one. The key is in this response and nowhere else. */
+      create: (name: string, init?: ApiFetchInit) =>
+        client
+          .request<{ data: CreatedApiKey }>("/api/v1/keys", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ name }),
+            ...init,
+          })
+          .then((r) => r.data),
+
+      remove: (id: number, init?: ApiFetchInit) =>
+        client
+          .request<{ data: { id: number; deleted: boolean } }>(`/api/v1/keys/${id}`, {
+            method: "DELETE",
+            ...init,
+          })
+          .then((r) => r.data),
+    },
+
     suggestions: {
       /** Question chips derived from the reader's own library. */
       list: (init?: ApiFetchInit) =>
@@ -410,6 +437,8 @@ export type {
   DocumentDetail,
   LibraryItem,
   Me,
+  ApiKey,
+  CreatedApiKey,
   PlanDelivery,
   PlanSettings,
   ReadingPlan,

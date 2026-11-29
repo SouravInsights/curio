@@ -27,6 +27,9 @@
       ],
       "@curio/ui/*": [
         "../../packages/ui/src/*"
+      ],
+      "@source/*": [
+        "./.source/*"
       ]
     },
     "plugins": [

@@ -1,0 +1,125 @@
+---
+title: Set it up in your client
+description: The exact steps for Claude, ChatGPT, Cursor, Claude Code, Codex and pi.
+---
+
+Every client below takes the same two things: the endpoint
+`https://curio.souravinsights.com/mcp`, and a key from **Settings → Agents**. Only where the
+configuration lives differs.
+
+<Tabs items={["Claude", "ChatGPT", "Cursor", "Claude Code", "Codex", "pi"]}>
+<Tab value="Claude">
+**On the web.** Open **Settings → Connectors → Add custom connector**, and give it the endpoint
+and the key. Curio appears in the composer's tools menu once it connects.
+
+**On the desktop.** Add it to `claude_desktop_config.json`:
+
+```json title="claude_desktop_config.json"
+{
+  "mcpServers": {
+    "curio": {
+      "url": "https://curio.souravinsights.com/mcp",
+      "headers": { "Authorization": "Bearer curio_…" }
+    }
+  }
+}
+```
+
+Restart Claude Desktop afterwards. A server that fails to start is silent in the app, so if
+Curio does not appear, check the log first.
+</Tab>
+
+<Tab value="ChatGPT">
+Open **Settings → Connectors → Advanced → Developer mode**, then **Add custom connector**. Give
+it a name, the endpoint, and the key.
+
+In a chat, mention the connector to use it:
+
+> @Curio what did I highlight about SQLite?
+
+ChatGPT only offers connectors on paid plans, and developer mode has to be on.
+</Tab>
+
+<Tab value="Cursor">
+Put this in `.cursor/mcp.json` at the root of your project, or add the same values in
+**Settings → MCP**.
+
+```json title=".cursor/mcp.json"
+{
+  "mcpServers": {
+    "curio": {
+      "url": "https://curio.souravinsights.com/mcp",
+      "headers": { "Authorization": "Bearer curio_…" }
+    }
+  }
+}
+```
+
+Cursor asks you to approve a new server the first time it starts.
+</Tab>
+
+<Tab value="Claude Code">
+Add the server:
+
+```bash
+claude mcp add --transport http curio https://curio.souravinsights.com/mcp \
+  --header "Authorization: Bearer curio_…"
+```
+
+Then check it is there:
+
+```bash
+claude mcp list
+```
+
+Inside a session, `/mcp` shows the connection and the tools Curio registered.
+</Tab>
+
+<Tab value="Codex">
+Codex reads MCP servers from its own configuration file. The block is the same shape as
+everywhere else:
+
+```json
+{
+  "mcpServers": {
+    "curio": {
+      "url": "https://curio.souravinsights.com/mcp",
+      "headers": { "Authorization": "Bearer curio_…" }
+    }
+  }
+}
+```
+</Tab>
+
+<Tab value="pi">
+pi has no MCP on purpose. It reaches a library through the CLI, or through the reading skills,
+which are plain markdown and install the same way they do in Claude Code:
+
+```bash
+curio search "how do exit animations work"
+curio ask "what did I read about SQLite WAL mode?" --skill triage
+```
+
+The skills also install into any agent that reads a `skills/` directory, so pi gets the
+playbooks without the protocol.
+</Tab>
+</Tabs>
+
+## Running Curio yourself
+
+If the library is on your own machine, the stdio server needs no key and no network. Any client
+that can launch a process can use it:
+
+```json
+{
+  "mcpServers": {
+    "curio": { "command": "bun", "args": ["run", "mcp"], "cwd": "/path/to/curio" }
+  }
+}
+```
+
+<Callout type="warn">
+A stdio client runs the server with your machine's credentials and your database connection, so
+it reads the library directly. That is the point of it, and also why it is for a machine you
+control.
+</Callout>

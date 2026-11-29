@@ -1,4 +1,6 @@
 /** @type {import('next').NextConfig} */
+import { createMDX } from "fumadocs-mdx/next";
+
 const apiUrl = process.env.API_URL ?? "http://localhost:8787";
 
 /*
@@ -25,7 +27,13 @@ const nextConfig = {
   // `/api/:path*` would therefore swallow the auth handler and forward sign-in
   // to the API, which does not serve it.
   async rewrites() {
-    return [{ source: "/api/v1/:path*", destination: `${apiUrl}/api/v1/:path*` }];
+    return [
+      { source: "/api/v1/:path*", destination: `${apiUrl}/api/v1/:path*` },
+      // The MCP endpoint, so a client is pointed at the app's own origin rather
+      // than at the Sprite's generated hostname. Nothing else serves `/mcp`, so
+      // unlike `/api/:path*` this cannot swallow the auth handler.
+      { source: "/mcp", destination: `${apiUrl}/mcp` },
+    ];
   },
 
   // The service worker must never be served from cache, or a deploy would not be
@@ -41,4 +49,4 @@ const nextConfig = {
   },
 };
 
-export default nextConfig;
+export default createMDX()(nextConfig);

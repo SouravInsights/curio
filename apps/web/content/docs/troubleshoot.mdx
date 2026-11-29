@@ -1,0 +1,61 @@
+---
+title: When it does not work
+description: The failures that actually happen, and the fix for each.
+---
+
+<Accordions>
+<Accordion title="The client says the server is not connected">
+Almost always the key. Check that it starts with `curio_`, that it is the whole key, and that it
+has not been deleted in **Settings → Agents**.
+
+If the client shows a 401, the key is wrong or revoked. If it shows nothing at all, the client
+never reached the endpoint.
+</Accordion>
+
+<Accordion title="It connects, but the agent says the library is empty">
+Check which account you are signed into in Curio. A key belongs to one reader and reads that
+reader's library; a second account has its own.
+
+Then check the library itself: a document that failed to read has no text, so it cannot be
+searched or cited. `curio report` shows how many are pending or failed.
+</Accordion>
+
+<Accordion title="The answer cites a document but not lines">
+The agent could not find a span to point at. That happens when a document is stored in summary
+mode, which keeps one vector and no line ranges. Importing the full text fixes it.
+</Accordion>
+
+<Accordion title="Search misses something I know is in there">
+Try `mode: "exact"`. Vectors are good at meaning and bad at proper nouns, version numbers and
+function names, which is why retrieval runs four lists and fuses them rather than trusting one.
+</Accordion>
+
+<Accordion title="A key works, then stops">
+Keys do not expire. Something deleted it, or the account changed. **Settings → Agents** shows
+when each key was last used, which tells you whether the client is the one failing.
+</Accordion>
+
+<Accordion title="The briefing email never arrives">
+It goes to the address in **Settings → Briefing**, which defaults to the address you signed up
+with. Press **Send one now** to test it without waiting for the hour.
+
+If nothing arrives, the sending address is the limit: without a verified domain the mail is sent
+from Resend's shared address, which only delivers to the address the Resend account was
+registered under.
+</Accordion>
+</Accordions>
+
+## Getting the detail
+
+When a client fails quietly, the server is usually not quiet at all.
+
+```bash
+curl -s https://curio-agent-boyyn.sprites.app/health
+curl -s https://curio.souravinsights.com/mcp \
+  -H "Authorization: Bearer curio_…" \
+  -H "content-type: application/json" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+```
+
+A `tools/list` that returns sixteen tools means the endpoint, the key and the account are all
+fine, and the problem is in the client.

@@ -1,0 +1,73 @@
+---
+title: Connect an agent
+description: Give Claude, ChatGPT, Cursor, Codex or pi access to your Curio library.
+---
+
+Curio speaks MCP. Point an agent at it and it can search everything you have saved, read a
+passage, quote the exact lines back, and write to the library: highlights, notes, connections,
+reading state.
+
+<ClientLogos />
+
+<Steps>
+<Step>
+### Create an API key
+
+In Curio, open **Settings → Agents** and press **Create key**. Copy it then: the key is shown
+once, and only a hash is kept.
+
+Deleting a key later stops that one agent and leaves you signed in everywhere else.
+</Step>
+
+<Step>
+### Add it to your agent
+
+Give the client the endpoint and the key.
+
+```json
+{
+  "mcpServers": {
+    "curio": {
+      "url": "https://curio.souravinsights.com/mcp",
+      "headers": { "Authorization": "Bearer curio_…" }
+    }
+  }
+}
+```
+
+[Set it up in your client](/docs/clients) has the exact steps for each one.
+</Step>
+
+<Step>
+### Ask it something
+
+> What did I read about minimalism? Quote the lines.
+
+The answer comes back with line spans, so a client that renders citations can open the exact
+lines rather than describe them.
+</Step>
+</Steps>
+
+<Callout type="info">
+Running Curio yourself? A local client needs no key and no network. See [CLI](/docs/cli).
+</Callout>
+
+## What the agent can do
+
+<Cards>
+  <Card title="Search the library" description="Meaning and literal text, fused. Returns passages with line spans." />
+  <Card title="Read a passage" description="Open an exact line span, or read around one." />
+  <Card title="Search your marks" description="Your own highlights and notes, by document or by text." />
+  <Card title="Write back" description="Save a highlight, a note, a whole document. Draw a connection. Set reading state." />
+  <Card title="Plan the day" description="One piece to read and one highlight to remember, with the reason." />
+  <Card title="Follow a playbook" description="Eleven reading skills, from triage to a long-form book review." />
+</Cards>
+
+## Next
+
+<Cards>
+  <Card title="Set it up in your client" href="/docs/clients" description="Claude, ChatGPT, Cursor, Claude Code, Codex, pi." />
+  <Card title="MCP reference" href="/docs/mcp" description="Every tool and skill, and what each one returns." />
+  <Card title="HTTP API" href="/docs/api" description="The same operations over REST, with the same key." />
+  <Card title="When it does not work" href="/docs/troubleshoot" description="The failures that actually happen, and the fix for each." />
+</Cards>

@@ -9,6 +9,8 @@ import {
   type DocumentDetail,
   type LibraryItem,
   type Me,
+  type ApiKey,
+  type CreatedApiKey,
   type PlanDelivery,
   type PlanSettings,
   type ReadingPlan,
@@ -35,6 +37,8 @@ export type {
   DocumentDetail,
   LibraryItem,
   Me,
+  ApiKey,
+  CreatedApiKey,
   PlanDelivery,
   PlanSettings,
   ReadingPlan,
@@ -217,6 +221,13 @@ export const getPlan = (): Promise<ReadingPlanState> => api.plan.get();
 /** Write a new plan now. `deliver` also emails it. */
 export const refreshPlan = (deliver = false): Promise<ReadingPlanState> =>
   api.plan.refresh(deliver);
+
+/** Your keys for agents. Creating one returns the key exactly once. */
+export const listApiKeys = (): Promise<ApiKey[]> => api.keys.list();
+
+export const createApiKey = (name: string): Promise<CreatedApiKey> => api.keys.create(name);
+
+export const deleteApiKey = (id: number) => api.keys.remove(id);
 
 /** Change when the briefing runs, and where it goes. */
 export const updatePlanSettings = (patch: Partial<PlanSettings>): Promise<PlanSettings> =>
