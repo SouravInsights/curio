@@ -67,10 +67,11 @@ one filter.
 
 Two exceptions to the file-everything rule, both in `services/inbox.ts`: a
 `Fwd:` subject from the reader is filed like any other reading, but a plain
-email *from the reader* is a question — the agent answers it by reply and the
-exchange is filed as a note. And mail Agent Armor flags for review is held:
-never filed, never answered, because an inbox-fed agent prompt is exactly
-where an injection would arrive.
+email *from the reader* is a question — the agent answers it by reply, and
+the exchange stays in the mailbox. The answer is not reading, so it is not in
+the library; only a hidden dedupe record marks the mail as answered. And mail
+Agent Armor flags for review is held: never filed, never answered, because an
+inbox-fed agent prompt is exactly where an injection would arrive.
 
 ## Why the shape is source-agnostic
 

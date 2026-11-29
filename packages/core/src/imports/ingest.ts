@@ -27,6 +27,11 @@ export async function addDocument(
     /** The handle whose list this piece arrived from, when it came from one. */
     sourceHandle?: string;
     addedAt?: Date;
+    /**
+     * Filed but never shown: a dedupe record, not a library row. The change
+     * feed still emits it as `hidden`, so every client drops it too.
+     */
+    hidden?: boolean;
   },
 ): Promise<{ id: number; created: boolean }> {
   const [existing] = await db
@@ -62,6 +67,7 @@ export async function addDocument(
       markdown: input.markdown ?? null,
       sourceHandle: input.sourceHandle ?? null,
       addedAt: input.addedAt ?? new Date(),
+      ...(input.hidden ? { hiddenAt: new Date() } : {}),
     })
     .returning({ id: documents.id });
   return { id: row!.id, created: true };

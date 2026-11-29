@@ -185,11 +185,12 @@ async function answerReaderMail(scope: Scope, message: AgentMailMessage): Promis
 }
 
 /**
- * One reader mail, answered and filed — the whole conversation flow, shared by
- * the poll and the signed webhook. Answered mail is filed as a note, which is
- * also how a second delivery of the same mail becomes a no-op. A collision
- * between the poll and the webhook ends at the unique (library, external_id),
- * and the loser just counts a skip.
+ * One reader mail, answered — the whole conversation flow, shared by the poll
+ * and the signed webhook. The answer lives in email, not in the library: the
+ * agent's own words are not reading, so the exchange leaves only a hidden
+ * dedupe record (one mail, one answer, never a second) — no passages, no row
+ * in anyone's pane. A collision between the poll and the webhook ends at the
+ * unique (library, external_id), and the loser just counts a skip.
  */
 export async function handleReaderMail(
   scope: Scope,
@@ -204,7 +205,7 @@ export async function handleReaderMail(
   if (existing) return "skipped";
 
   const answer = await answerReaderMail(scope, message);
-  const { id } = await addDocument(scope.libraryId, {
+  await addDocument(scope.libraryId, {
     kind: "note",
     externalId,
     title: message.subject ?? "(no subject)",
@@ -212,9 +213,8 @@ export async function handleReaderMail(
     markdown: `## ${message.subject ?? "(no subject)"}\n\n${(message.extracted_text ?? message.text ?? "").trim()}\n\n---\n\n${answer}`,
     sourceHandle: senderAddress(message.from) || undefined,
     addedAt: message.timestamp ? new Date(message.timestamp) : undefined,
+    hidden: true,
   });
-  const row = await documentRow(id);
-  if (row) await buildDocument(row, {});
   return "answered";
 }
 
