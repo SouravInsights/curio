@@ -31,12 +31,15 @@ import {
   Check,
   ClockCounterClockwise,
   Compass,
+  DotsThreeOutline,
   GearSix,
   Highlighter,
   MagnifyingGlass,
+  Question,
   SidebarSimple,
   Sparkle,
   SunHorizon,
+  Tag,
   Warning,
   X,
 } from "@phosphor-icons/react";
@@ -91,6 +94,22 @@ const VIEW_TITLES: Record<string, string> = {
 };
 
 /**
+ * The desktop rail's other destinations, behind the phone's *More* tab.
+ *
+ * A phone bar holds five at the outside; the rail had eight. These five are the
+ * ones you go weeks without opening, so they live in a sheet and the five you
+ * open daily keep the bar. Not a graveyard: each still names itself and says
+ * what it is for, because a sheet is harder to scan than a row of icons.
+ */
+const MORE_ITEMS = [
+  { id: "search", label: "Search", hint: "Find in your library", Icon: MagnifyingGlass },
+  { id: "highlights", label: "Highlights", hint: "Every line you kept", Icon: Highlighter },
+  { id: "review", label: "Review", hint: "What is due to remember", Icon: Cards },
+  { id: "topics", label: "Topics", hint: "Browse by subject", Icon: Tag },
+  { id: "settings", label: "Settings", hint: "Profile, plan, keys", Icon: GearSix },
+] as const;
+
+/**
  * The shell. The icon rail is fixed; everything beside it is a resizable panel,
  * so the reading column keeps its measure while the list and the agent rail
  * take the width you give them.
@@ -135,6 +154,8 @@ export function Shell() {
   );
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [chatsOpen, setChatsOpen] = useState(false);
+  /** The phone's More menu: a panel over the content, above the tab bar. */
+  const [moreOpen, setMoreOpen] = useState(false);
   /** The publish screen, and what it opens with. */
   const [publish, setPublish] = useState<{
     title?: string;
@@ -761,7 +782,7 @@ export function Shell() {
     return (
       <TooltipProvider delayDuration={250}>
         <div className="flex h-[100dvh] flex-col overflow-hidden bg-background text-foreground">
-          <div className="min-h-0 flex-1">
+          <div className="relative min-h-0 flex-1">
             {view === "settings" ? (
               settings
             ) : view === "curio" ? (
@@ -848,11 +869,15 @@ export function Shell() {
             ) : (
               destination
             )}
+
           </div>
 
-          <nav className="flex shrink-0 items-stretch border-t border-border bg-sidebar pb-[max(0.25rem,env(safe-area-inset-bottom,0px))]">
+          {/* Five, not eight. Eight tabs is 48px each on a phone — icon and
+              label pressed together, every one of them a mis-tap. The five you
+              open daily keep the bar; the rest are one tap away in the panel. */}
+          <nav className="flex h-[var(--tabbar-space)] shrink-0 items-stretch border-t border-border bg-sidebar pb-[env(safe-area-inset-bottom,0px)]">
             <MobileTab
-              icon={<SunHorizon className="h-5 w-5" />}
+              Icon={SunHorizon}
               label="Today"
               active={!reading && view === "today"}
               onClick={() => {
@@ -861,7 +886,7 @@ export function Shell() {
               }}
             />
             <MobileTab
-              icon={<Books className="h-5 w-5" />}
+              Icon={Books}
               label="Library"
               active={!reading && view === "library"}
               onClick={() => {
@@ -870,16 +895,7 @@ export function Shell() {
               }}
             />
             <MobileTab
-              icon={<MagnifyingGlass className="h-5 w-5" />}
-              label="Search"
-              active={!reading && view === "search"}
-              onClick={() => {
-                setSelectedId(null);
-                chooseView("search");
-              }}
-            />
-            <MobileTab
-              icon={<Compass className="h-5 w-5" />}
+              Icon={Compass}
               label="Discover"
               active={!reading && view === "discover"}
               onClick={() => {
@@ -888,25 +904,7 @@ export function Shell() {
               }}
             />
             <MobileTab
-              icon={<Highlighter className="h-5 w-5" />}
-              label="Marks"
-              active={!reading && view === "highlights"}
-              onClick={() => {
-                setSelectedId(null);
-                chooseView("highlights");
-              }}
-            />
-            <MobileTab
-              icon={<Cards className="h-5 w-5" />}
-              label="Review"
-              active={!reading && view === "review"}
-              onClick={() => {
-                setSelectedId(null);
-                chooseView("review");
-              }}
-            />
-            <MobileTab
-              icon={<Sparkle className="h-5 w-5" />}
+              Icon={Sparkle}
               label="Ask"
               active={view === "curio"}
               onClick={() => {
@@ -915,15 +913,89 @@ export function Shell() {
               }}
             />
             <MobileTab
-              icon={<GearSix className="h-5 w-5" />}
-              label="Settings"
-              active={!reading && view === "settings"}
-              onClick={() => {
-                setSelectedId(null);
-                chooseView("settings");
-              }}
+              Icon={DotsThreeOutline}
+              label="More"
+              active={moreOpen || (!reading && MORE_ITEMS.some((item) => item.id === view))}
+              onClick={() => setMoreOpen((open) => !open)}
             />
           </nav>
+
+          {/* The More menu, as a vaul drawer so it drags. It pads by the tab
+              bar's height: the card rides above the bar and slides up from
+              behind it.
+              `shouldScaleBackground` is off — that wrapper scale is what reads
+              as the page jumping — and it is non-modal so the bar underneath
+              stays live while the menu is open. */}
+          <Drawer
+            open={moreOpen}
+            onOpenChange={setMoreOpen}
+            shouldScaleBackground={false}
+            modal={false}
+          >
+            <DrawerContent
+              showGrabber={false}
+              overlayClassName="bottom-[var(--tabbar-space)] bg-background/60 backdrop-blur-sm"
+              onOverlayClick={() => setMoreOpen(false)}
+              className="pointer-events-none gap-0 rounded-none border-0 bg-transparent p-0 pb-[var(--tabbar-space)] shadow-none"
+            >
+              <DrawerTitle className="sr-only">More</DrawerTitle>
+              <DrawerDescription className="sr-only">
+                Search, your marks, review, topics, settings and the docs.
+              </DrawerDescription>
+              <div className="pointer-events-auto rounded-t-[var(--radius-panel)] border-t border-border bg-sidebar p-2 shadow-sheet">
+                <div
+                  aria-hidden="true"
+                  className="mx-auto mt-1.5 h-1 w-9 rounded-full bg-foreground/15"
+                />
+                <div className="pt-1">
+                  {MORE_ITEMS.map(({ id, label, hint, Icon }) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => {
+                        setMoreOpen(false);
+                        setSelectedId(null);
+                        chooseView(id);
+                      }}
+                      aria-current={view === id}
+                      className={cn(
+                        "flex w-full items-center gap-3.5 rounded-[var(--radius-row)] px-3 py-3 text-left transition-colors active:bg-foreground/[0.06]",
+                        view === id ? "bg-foreground/[0.05]" : "hover:bg-foreground/[0.03]",
+                      )}
+                    >
+                      <Icon
+                        className="h-5 w-5 flex-none text-muted-foreground"
+                        weight={view === id ? "fill" : "regular"}
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="type-body block truncate text-foreground">{label}</span>
+                        <span className="type-meta block truncate text-faint-foreground">
+                          {hint}
+                        </span>
+                      </span>
+                    </button>
+                  ))}
+
+                  {/* Help is a real page, not a view, so it is a real link — the
+                      same one the rail's question mark opens on a desk. */}
+                  <div className="mx-3 my-1 border-t border-border" />
+                  <a
+                    href="/docs"
+                    onClick={() => setMoreOpen(false)}
+                    className="flex w-full items-center gap-3.5 rounded-[var(--radius-row)] px-3 py-3 text-left transition-colors hover:bg-foreground/[0.03] active:bg-foreground/[0.06]"
+                  >
+                    <Question className="h-5 w-5 flex-none text-muted-foreground" />
+                    <span className="min-w-0 flex-1">
+                      <span className="type-body block truncate text-foreground">Help & API</span>
+                      <span className="type-meta block truncate text-faint-foreground">
+                        Docs, CLI and the API
+                      </span>
+                    </span>
+                  </a>
+                </div>
+              </div>
+            </DrawerContent>
+          </Drawer>
 
           {/* The co-reader, over the article. It opens near-full, so the tabs
               and the composer are on screen the moment it arrives: a half-height
@@ -1310,13 +1382,21 @@ function AddErrorToast({ error, onDismiss }: { error: string | null; onDismiss: 
   );
 }
 
+/** The icon component a tab renders: a Phosphor glyph, filled when active. */
+type TabIcon = React.ComponentType<{ className?: string; weight?: "regular" | "fill" }>;
+
+/**
+ * One native tab bar item. The active one is the same glyph, filled and at full
+ * ink; the rest are outlines, dimmed. That is the whole platform idiom — no
+ * underline, no pill, no background — and it is enough to read at a glance.
+ */
 function MobileTab({
-  icon,
+  Icon,
   label,
   active,
   onClick,
 }: {
-  icon: React.ReactNode;
+  Icon: TabIcon;
   label: string;
   active: boolean;
   onClick: () => void;
@@ -1326,12 +1406,14 @@ function MobileTab({
       onClick={onClick}
       aria-current={active}
       className={cn(
-        "flex flex-1 flex-col items-center justify-center gap-1 py-2 text-[11px] transition-colors active:bg-sidebar-accent",
+        "flex flex-1 flex-col items-center justify-center gap-[3px] pb-1.5 pt-2 transition-colors active:bg-transparent",
         active ? "text-foreground" : "text-faint-foreground",
       )}
     >
-      {icon}
-      {label}
+      <Icon className="h-[22px] w-[22px]" weight={active ? "fill" : "regular"} />
+      {/* 10px, one step under the app's smallest chrome: a tab label is a hint
+          under a glyph, not a line of text. */}
+      <span className="text-[10px] font-medium leading-none tracking-[0.01em]">{label}</span>
     </button>
   );
 }

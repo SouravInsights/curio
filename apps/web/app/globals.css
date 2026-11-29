@@ -12,6 +12,17 @@
 /* A plugin is a CSS directive in v4, not an entry in the config's array. */
 @plugin "@tailwindcss/typography";
 
+/*
+ * The phone's tab bar. One number, two consumers: the bar is this tall, and the
+ * More sheet pads by the same amount so its card clears the bar instead of
+ * covering it. The safe-area inset is added to both, so a notched phone keeps
+ * a 56px bar rather than one eaten by the home indicator.
+ */
+:root {
+  --tabbar: 3.5rem;
+  --tabbar-space: calc(var(--tabbar) + env(safe-area-inset-bottom, 0px));
+}
+
 /* Everything below is composition: it arranges the tokens from @curio/ui. */
 
 @layer base {

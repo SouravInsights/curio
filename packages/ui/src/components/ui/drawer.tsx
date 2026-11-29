@@ -30,18 +30,28 @@ const DrawerOverlay = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DrawerPrimitive.Overlay
     ref={ref}
-    className={cn("fixed inset-0 z-[var(--z-modal)] bg-black/60", className)}
+    // Split rather than `inset-0`, so a caller can move one edge cleanly.
+    className={cn("fixed inset-x-0 top-0 bottom-0 z-[var(--z-modal)] bg-black/60", className)}
     {...props}
   />
 ));
 DrawerOverlay.displayName = "DrawerOverlay";
 
+type DrawerContentProps = React.ComponentPropsWithoutRef<typeof DrawerPrimitive.Content> & {
+  /** The scrim. A sheet that must stop short of something offsets it here. */
+  overlayClassName?: string;
+  /** The scrim's own click. A non-modal drawer gets no outside-press otherwise. */
+  onOverlayClick?: () => void;
+  /** Off when the caller draws its own, e.g. a card that is not the sheet. */
+  showGrabber?: boolean;
+};
+
 const DrawerContent = React.forwardRef<
   React.ElementRef<typeof DrawerPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof DrawerPrimitive.Content>
->(({ className, children, ...props }, ref) => (
+  DrawerContentProps
+>(({ className, overlayClassName, onOverlayClick, showGrabber = true, children, ...props }, ref) => (
   <DrawerPortal>
-    <DrawerOverlay />
+    <DrawerOverlay className={overlayClassName} onClick={onOverlayClick} />
     <DrawerPrimitive.Content
       ref={ref}
       className={cn(
@@ -52,10 +62,12 @@ const DrawerContent = React.forwardRef<
     >
       {/* The grabber. Its whole job is to say "drag me", so it is the one
           element on the sheet that is pure affordance. */}
-      <div
-        aria-hidden="true"
-        className="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-foreground/15"
-      />
+      {showGrabber ? (
+        <div
+          aria-hidden="true"
+          className="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-foreground/15"
+        />
+      ) : null}
       {children}
     </DrawerPrimitive.Content>
   </DrawerPortal>
