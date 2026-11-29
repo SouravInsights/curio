@@ -1,6 +1,20 @@
-# Curio
+<div align="center">
+  <img alt="Curio" src="apps/web/public/curio-logo.png" width="84" height="84">
+  <h1>Curio</h1>
+  <p><strong>A reading companion: an app for everything you read, with an agent that never forgets a line of it.</strong></p>
+  <p>You save forty things and read four. The one line you loved is in there somewhere, and you will never find it again. Curio is the answer to both.</p>
+  <p>
+    <a href="https://curio.souravinsights.com">Live app</a> ·
+    <a href="https://curio.souravinsights.com/docs">Docs</a> ·
+    <a href="docs/deployment.md">Deploy on a Fly Sprite</a>
+  </p>
+</div>
 
-**A reading companion: an app for everything you read, with an agent that never forgets a line of it.**
+<p align="center">
+  <img alt="Curio's library: five saved pieces with bylines and reading times, beside the agent's plan for the day" src="brand/curio-library.png" width="100%">
+</p>
+
+---
 
 You save forty things and read four. The one line you loved is in there somewhere, and you will never find it again. Curio is the answer to both: a calm place for everything you read, and an agent that does something useful with it every single day.
 
@@ -22,7 +36,18 @@ It works whether or not you ask.
 
 ## Your other agents can read it too
 
-Curio is not the only agent with access. The same library speaks MCP and has a CLI, so Claude, ChatGPT, Cursor or Pi can search your reading, quote your highlights, and cite your passages mid-task. Your agent's memory becomes every agent's memory.
+Curio is not the only agent with access. The same library speaks MCP and has a CLI, so the agents you already work in can search your reading, quote your highlights, and cite your passages mid-task. Your agent's memory becomes every agent's memory.
+
+<p>
+  <img src="apps/web/public/logos/claude.svg" height="20" alt="Claude" title="Claude">&nbsp;&nbsp;
+  <img src="apps/web/public/logos/chatgpt-dark.svg" height="20" alt="ChatGPT" title="ChatGPT">&nbsp;&nbsp;
+  <img src="apps/web/public/logos/gemini.svg" height="20" alt="Gemini" title="Gemini">&nbsp;&nbsp;
+  <img src="apps/web/public/logos/cursor-light.svg" height="20" alt="Cursor" title="Cursor">
+</p>
+
+<p align="center">
+  <img alt="Ask Curio "what have I read about keeping software simple?" and the answer arrives cited, passage by passage, with the line numbers to open" src="brand/curio-agent.png" width="100%">
+</p>
 
 ## Where it lives
 
