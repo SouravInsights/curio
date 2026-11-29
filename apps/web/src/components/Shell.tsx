@@ -45,6 +45,7 @@ import {
   type LibraryCounts,
   type LibraryItem,
   type ListItemInput,
+  type MyList,
   saveList as addListToLibrary,
 } from "@/lib/api";
 import type { AgentSource } from "@/lib/api";
@@ -59,7 +60,7 @@ import { CurioChat } from "./curio/CurioChat";
 import { PlanToday } from "./curio/PlanToday";
 import { TopicsPane } from "./TopicsPane";
 import { SettingsPane } from "./SettingsPane";
-import { DiscoverPane } from "./DiscoverPane";
+import { DiscoverDetail, DiscoverPane } from "./DiscoverPane";
 import { PublishListDialog } from "./PublishListDialog";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { CommandPalette } from "./CommandPalette";
@@ -137,6 +138,8 @@ export function Shell() {
   const [publish, setPublish] = useState<{
     title?: string;
     items?: ListItemInput[];
+    /** Set when the publish screen is reopening an existing list to edit. */
+    editing?: MyList;
   } | null>(null);
   /** A one-line confirmation after a list is added or saved. */
   const [notice, setNotice] = useState<string | null>(null);
@@ -145,6 +148,8 @@ export function Shell() {
   /** The library's select mode, and the pieces picked in it, in tap order. */
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<LibraryItem[]>([]);
+  /** The published list open in Discover. The index is in the list pane. */
+  const [discoverSlug, setDiscoverSlug] = useState<string | null>(null);
   const isMobile = useIsMobile();
 
   // Server state: search and the agent, which have no local copy. Everything
@@ -555,6 +560,8 @@ export function Shell() {
     // Leaving a destination clears the browse selection so Topics opens on the
     // index, not on whatever was open last time.
     if (next !== "topics") setBrowse({});
+    // Discover keeps its index in the list pane, like every other destination.
+    if (next !== "discover") setDiscoverSlug(null);
     // Picking belongs to the library. Leaving it ends the mode rather than
     // leaving a hidden selection behind.
     if (next !== "library") exitSelect();
@@ -631,7 +638,7 @@ export function Shell() {
     ) : view === "review" ? (
       <ReviewPane onOpen={openMark} />
     ) : view === "discover" ? (
-      <DiscoverPane onOpenLibrary={() => chooseView("library")} />
+      <DiscoverPane selected={discoverSlug} onSelect={setDiscoverSlug} autoSelect={!isMobile} />
     ) : view === "curio" ? (
       <ChatsPane
         selectedId={curioThreadId}
@@ -763,6 +770,18 @@ export function Shell() {
                 onDiscover={() => chooseView("discover")}
                 onAddLink={() => setPaletteOpen(true)}
               />
+            ) : view === "discover" ? (
+              discoverSlug ? (
+                <DiscoverDetail
+                  slug={discoverSlug}
+                  onOpenLibrary={() => chooseView("library")}
+                  onNavigate={setDiscoverSlug}
+                  onEdit={(list) => setPublish({ editing: list })}
+                  onBack={() => setDiscoverSlug(null)}
+                />
+              ) : (
+                destination
+              )
             ) : reading ? (
               <div className="flex h-full min-h-0 flex-col">
                 <MobileReaderHeader
@@ -943,6 +962,7 @@ export function Shell() {
           }}
           initialTitle={publish?.title}
           initialItems={publish?.items}
+          editing={publish?.editing ?? null}
           onOpenLibrary={() => {
             setPublish(null);
             chooseView("library");
@@ -955,6 +975,9 @@ export function Shell() {
   const isSettings = view === "settings";
   const isCurio = view === "curio";
   const isToday = view === "today";
+  // Discover is a content surface, not an index. It takes the middle column, the
+  // way Today and Ask do, and the list pane stays what it is everywhere else.
+  const isDiscover = view === "discover";
 
   /*
    * Panel sizes are percentages of the group, so one fixed default is only
@@ -1032,7 +1055,7 @@ export function Shell() {
                 </div>
 
                 <div className="flex items-center gap-2">
-                  {!isSettings && !isCurio && !isToday ? (
+                  {!isSettings && !isCurio && !isToday && !isDiscover ? (
                     <ReaderToolbar
                       doc={doc}
                       onArchive={handleArchive}
@@ -1050,7 +1073,7 @@ export function Shell() {
                       the only control that gets a divider: a panel toggle is a
                       different kind of thing from the document actions beside
                       it, and those actions are all peers. */}
-                  {!isSettings && !isCurio && !isToday ? (
+                  {!isSettings && !isCurio && !isToday && !isDiscover ? (
                     <>
                       {doc ? <span aria-hidden="true" className="h-4 w-px bg-border" /> : null}
                       <Tooltip>
@@ -1093,6 +1116,13 @@ export function Shell() {
                     onOpen={openFromPlan}
                     onDiscover={() => chooseView("discover")}
                     onAddLink={() => setPaletteOpen(true)}
+                  />
+                ) : isDiscover ? (
+                  <DiscoverDetail
+                    slug={discoverSlug}
+                    onOpenLibrary={() => chooseView("library")}
+                    onNavigate={setDiscoverSlug}
+                    onEdit={(list) => setPublish({ editing: list })}
                   />
                 ) : (
                   <ReaderPane
@@ -1164,6 +1194,7 @@ export function Shell() {
         }}
         initialTitle={publish?.title}
         initialItems={publish?.items}
+        editing={publish?.editing ?? null}
         onOpenLibrary={() => {
           setPublish(null);
           chooseView("library");

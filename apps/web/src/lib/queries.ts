@@ -285,6 +285,7 @@ export function usePublishList() {
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: keys.myLists });
       void client.invalidateQueries({ queryKey: keys.discover });
+      void client.invalidateQueries({ queryKey: ["public-list"] });
     },
   });
 }
@@ -299,6 +300,7 @@ export function useEditList() {
       void client.invalidateQueries({ queryKey: keys.myLists });
       void client.invalidateQueries({ queryKey: keys.myList(variables.id) });
       void client.invalidateQueries({ queryKey: keys.discover });
+      void client.invalidateQueries({ queryKey: ["public-list"] });
     },
   });
 }
@@ -311,6 +313,7 @@ export function useUnpublishList() {
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: keys.myLists });
       void client.invalidateQueries({ queryKey: keys.discover });
+      void client.invalidateQueries({ queryKey: ["public-list"] });
     },
   });
 }
@@ -350,5 +353,18 @@ export function useListCopySuggestion(documentIds: number[], enabled = true) {
     enabled: enabled && documentIds.length > 0,
     staleTime: 5 * 60_000,
     retry: false,
+  });
+}
+
+/**
+ * One published list, for the Discover detail column. Keyed by slug, so picking
+ * another list is another query and coming back is a cache hit.
+ */
+export function usePublicList(slug: string | null) {
+  return useQuery({
+    queryKey: ["public-list", slug],
+    queryFn: () => api.getPublicList(slug as string),
+    enabled: slug !== null,
+    staleTime: 60_000,
   });
 }

@@ -114,7 +114,7 @@ function Favicon({ item }: { item: LibraryItem }) {
  * as a list when every row starts on the same line and ends on the same rule,
  * and it is the hairline that does that — not dimming anything.
  */
-const ROW =
+export const ROW =
   "relative flex w-full flex-col justify-center gap-1 border-b border-border/35 px-3 py-3 text-left transition-colors last:border-b-0";
 
 const FILTERS: { id: string | undefined; label: string; key: keyof LibraryCounts }[] = [
