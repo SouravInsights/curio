@@ -23,7 +23,9 @@ unread article, an agent that reads the backlog overnight: around. Cut those.
 
 Hacksgiving closes at midnight PST on 29 November. What is left for it, in the
 order it should be done, is in [`plans/hacksgiving.md`](plans/hacksgiving.md).
-The code is ready; the artifacts are not.
+The code is ready; the artifacts are not. The product gap behind it, how a
+library gets filled in the first place, is in
+[`plans/filling-a-library.md`](plans/filling-a-library.md).
 
 ## Where things live
 
