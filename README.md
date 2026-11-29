@@ -75,6 +75,7 @@ bun install
 bun run db:migrate            # create the schema
 bun run dev                   # the app + API
 bun run cli -- import <path>  # import a reading list, EPUB, or bookmarks file
+cd packages/core && bun link  # then `curio <command>` from anywhere
 ```
 
 Point your own agent at it:

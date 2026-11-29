@@ -96,16 +96,33 @@ token — an MCP client never holds a session cookie.
 
 ## CLI
 
-Every command is scriptable and runs the exact code the app runs.
+Every command is scriptable and runs the exact code the app runs. The command is
+the core package's `bin`, so there are two ways to reach it:
+
+```bash
+cd packages/core && bun link   # `curio` on your PATH
+bun run cli <command>          # or from the repo root, without linking
+```
+
+Either way it reads the checkout's `.env` and talks to Postgres itself. It is not
+a client of the API, which is why it is for a machine that has the checkout.
+
+It acts on `CURIO_LIBRARY_ID`, or on the first library it finds. On a machine
+with more than one, set it: one library is not the same as one account.
 
 ```bash
 curio mcp                       # speak MCP over stdio
 curio build [--limit 20]        # read → understand → embed the pending queue
 curio search "how do exit animations work" [--exact]
 curio ask "what did I read about sqlite WAL mode?"
+curio plan [--force] [--deliver]
 curio import ~/bookmarks.html   # bookmarks / readwise csv / kindle / markdown
 curio report                    # state of the library
 ```
+
+`curio plan --watch --deliver` is what the Sprite service runs, so the CLI is not
+a convenience beside the product: it is one of the three surfaces, and the one
+that runs unattended.
 
 `curio ask` is the honest test of the whole thing: one question through the real
 model, the real tools and the real prompt.

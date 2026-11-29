@@ -1,45 +1,66 @@
 ---
 title: CLI
-description: The same engine from a shell, for agents that have one.
+description: The same engine from a shell, for a machine that has the checkout.
 ---
 
-Every command runs the code the app runs, against the same library. Nothing is a re-implementation.
+The `curio` command is not a client of the API. It imports the pipeline and talks to Postgres
+itself, which is why it needs the database URL and a model key, and why it is for a machine that
+has the checkout rather than for everyone.
+
+Three things use it:
+
+- **The scheduled briefing.** `curio plan --watch --deliver` is a long-running service on the
+  machine that hosts the library. That is the same code path the app's plan comes from.
+- **A self-hoster.** Anything you would script, you can script: import a reading list on a cron,
+  rebuild the pending queue, ask a question and pipe the answer somewhere.
+- **An agent with a shell and no MCP.** pi has no MCP on purpose, so the CLI is how it reaches a
+  library.
+
+## Getting the command
 
 ```bash
-curio search "how do exit animations work" [--exact] [--kind article]
-curio ask "what did I read about SQLite WAL mode?" [--skill triage]
-curio plan [--force] [--deliver]
-curio import ~/bookmarks.html
-curio skills
-curio report
+cd packages/core && bun link     # puts `curio` on your PATH
 ```
+
+Or, from the repo root, without linking anything:
+
+```bash
+bun run cli <command>
+```
+
+Either way it reads the checkout's `.env`, so it runs against the library that checkout is
+configured for.
+
+<Callout type="info">
+One library is not the same as one account. `curio` acts on `CURIO_LIBRARY_ID`, or on the first
+library it finds. On a machine with more than one, set it.
+</Callout>
+
+## Commands
 
 | Command | What it does |
 | :--- | :--- |
-| `search` | Hybrid search from the terminal. `--exact` for a literal phrase. |
-| `ask` | One question through the real model, the real tools and the real prompt. |
-| `plan` | Write today's plan. `--deliver` also emails it. |
-| `import` | Bookmarks, Readwise CSV, Kindle clippings, markdown. |
-| `skills` · `skill <name>` | List the playbooks, or print one. |
-| `report` | The state of the library. |
-| `mcp` | Speak MCP over stdio. |
+| `curio search <query>` | Hybrid search from the terminal. `--exact` for a literal phrase, `--limit` for more than eight. |
+| `curio ask <question>` | One question through the real model, the real tools and the real prompt. `--skill triage` runs a playbook. |
+| `curio plan` | Write today's plan and print it. `--force` rewrites it, `--deliver` also emails it, `--watch` keeps it running. |
+| `curio import <file>` | Bookmarks, Readwise CSV, Kindle clippings, markdown. `--no-build` skips the read. |
+| `curio skills` | List the reading playbooks. |
+| `curio skill <name>` | Print one, so you can read what the agent will follow. |
+| `curio report` | The state of the library: how many, how many unread, how many pending. |
+| `curio mcp` | Speak MCP over stdio, for a client on the same machine. |
 
-`curio ask` is the honest test of the whole thing: if the agent answers badly there, it answers
-badly everywhere, because there is one prompt and one tool set behind all three surfaces.
+## What it is good for
 
-## For pi
-
-pi has no MCP by design, so the CLI is how it reaches a library. Point it at the binary and it
-can shell out:
+`curio ask` is the honest test of the whole thing. If the agent answers badly there, it answers
+badly everywhere, because there is one prompt and one tool set behind the app, the CLI and MCP.
 
 ```bash
-curio ask "what have I read about minimalism?"
+curio ask "what did I read about SQLite WAL mode?" --skill brief
 ```
 
-The reading skills install into pi the same way they install into Claude Code or Cursor, because
-they are plain markdown in `skills/`.
+Because it is a normal command, it composes:
 
-<Callout>
-The CLI reads `.env` for the database and a model key, so it runs against whatever library your
-checkout is configured for.
-</Callout>
+```bash
+curio search "exit animations" --limit 20 | grep -c lines
+curio report | jq .pending
+```

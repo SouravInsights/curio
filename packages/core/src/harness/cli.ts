@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 import "./bootstrap";
 import { readFile } from "node:fs/promises";
 import { extname } from "node:path";
