@@ -62,7 +62,7 @@ import { ChatsPane } from "./curio/ChatsPane";
 import { CurioChat } from "./curio/CurioChat";
 import { PlanToday } from "./curio/PlanToday";
 import { TopicsPane } from "./TopicsPane";
-import { SettingsPane } from "./SettingsPane";
+import { SettingsIndex, SettingsRoom, type SettingsPaneId } from "./SettingsPane";
 import { DiscoverDetail, DiscoverPane, type DiscoverSelection } from "./DiscoverPane";
 import { useDiscoverFeed, type DiscoverSegment } from "@/lib/queries";
 import { PublishListDialog } from "./PublishListDialog";
@@ -115,9 +115,9 @@ const MORE_ITEMS = [
  * take the width you give them.
  *
  * The left pane is the *destination*: the library list, search, your highlights,
- * or the topic index. The reader is always the middle column, so opening
- * something from any destination keeps the same reading surface. Settings is the
- * one exception — it has no list and no reader.
+ * the topic index, or the settings index. The reader is always the middle
+ * column, so opening something from any destination keeps the same reading
+ * surface — a settings room included.
  */
 export function Shell() {
   const {
@@ -653,6 +653,18 @@ export function Shell() {
     }
   }
 
+  const [settingsPane, setSettingsPane] = useState<SettingsPaneId>("reading");
+  /** On a phone the index is full-screen until a room is open, like every destination. */
+  const [settingsRoomOpen, setSettingsRoomOpen] = useState(false);
+  const settingsIndex = (
+    <SettingsIndex
+      pane={settingsPane}
+      onPick={(next) => {
+        setSettingsPane(next);
+        setSettingsRoomOpen(true);
+      }}
+    />
+  );
   const agentRail = (onClose: () => void) => (
     <RightPane
       doc={doc}
@@ -666,7 +678,9 @@ export function Shell() {
 
   /** The left column, by destination. */
   const destination =
-    view === "highlights" ? (
+    view === "settings" ? (
+      settingsIndex
+    ) : view === "highlights" ? (
       <HighlightsPane onOpen={openMark} />
     ) : view === "review" ? (
       <ReviewPane onOpen={openMark} />
@@ -768,9 +782,17 @@ export function Shell() {
   // Signing in changes the identity, so every cached answer is about nobody.
   if (!user) return <SignIn onDone={() => void client.invalidateQueries()} />;
 
-  const settings = (
-    <SettingsPane user={user} appearance={appearance} onAppearance={setAppearance} />
+  const settingsRoom = (
+    <SettingsRoom
+      pane={settingsPane}
+      user={user}
+      appearance={appearance}
+      onAppearance={setAppearance}
+      onBack={() => setSettingsRoomOpen(false)}
+    />
   );
+  // The phone shows one at a time: the index, or the room it opened.
+  const settings = settingsRoomOpen ? settingsRoom : settingsIndex;
 
   /**
    * Mobile is a different layout, not a narrower one: one column, the list or
@@ -1090,7 +1112,7 @@ export function Shell() {
   const pct = (px: number) => (px / groupWidth) * 100;
   const librarySize = Math.min(pct(320), 32);
   const agentSize = Math.min(pct(400), 34);
-  const libraryShown = !focus && !isSettings;
+  const libraryShown = !focus;
   const agentShown = askOpen && !isSettings && !isCurio;
   const readerSize = 100 - (libraryShown ? librarySize : 0) - (agentShown ? agentSize : 0);
 
@@ -1201,7 +1223,7 @@ export function Shell() {
 
               <div className="min-h-0 flex-1">
                 {isSettings ? (
-                  settings
+                  settingsRoom
                 ) : isCurio ? (
                   <CurioChat
                     threadId={curioThreadId}
