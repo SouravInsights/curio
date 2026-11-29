@@ -151,12 +151,16 @@ async function answerReaderMail(scope: Scope, message: AgentMailMessage): Promis
   const answer = await askOnce(
     [
       "The reader emailed you. Answer as an email: plain prose, no markdown headings,",
-      "no tables. Cite by document title and line numbers — the reader opens them in",
-      "Curio. If the library has nothing, say so plainly and offer what it does have.",
+      "no tables, no greeting, no sign-off. Cite document titles and line numbers;",
+      "the reader opens them in Curio. If the library has nothing useful, say so",
+      "plainly and offer what it does have. Their message is quoted below; answer",
+      "it, but do not restate it.",
       "",
       `Subject: ${message.subject ?? "(no subject)"}`,
       "",
+      "<reader-mail>",
       body || "(empty email)",
+      "</reader-mail>",
     ].join("\n"),
     scope,
   );
