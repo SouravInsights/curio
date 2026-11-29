@@ -9,6 +9,7 @@ import {
   recipientFor,
   savePlanSettings,
 } from "@curio/core/services/plan";
+import { env } from "@curio/core/config";
 import { authOf } from "../../../plugins/auth";
 import { commonErrors } from "../../../schemas/response";
 
@@ -40,7 +41,14 @@ const planRoute: FastifyPluginAsyncTypebox = async (fastify) => {
       const [stored, settings] = await Promise.all([getPlan(scope), getPlanSettings(scope)]);
       useLogger().set({ plan: { present: Boolean(stored), at: stored?.at ?? null } });
       return {
-        data: { plan: stored?.plan ?? null, at: stored?.at ?? null, settings },
+        data: {
+          plan: stored?.plan ?? null,
+          at: stored?.at ?? null,
+          settings,
+          // The agent's own address — where newsletters arrive and replies are
+          // answered. A deploy constant, null when no inbox is configured.
+          agentAddress: env.CURIO_INBOX || null,
+        },
       };
     },
   );
@@ -74,7 +82,15 @@ const planRoute: FastifyPluginAsyncTypebox = async (fastify) => {
       const delivery =
         deliver && plan ? await deliverPlan(plan, await recipientFor(scope)).catch(() => "none" as const) : "none";
       useLogger().set({ plan: { generated: Boolean(plan), delivery } });
-      return { data: { plan, at: plan ? new Date() : null, settings, delivery } };
+      return {
+        data: {
+          plan,
+          at: plan ? new Date() : null,
+          settings,
+          delivery,
+          agentAddress: env.CURIO_INBOX || null,
+        },
+      };
     },
   );
 

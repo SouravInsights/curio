@@ -239,6 +239,8 @@ export interface ReadingPlanState {
   plan: ReadingPlan | null;
   at: string | null;
   settings: PlanSettings;
+  /** The agent's own mail address on this deployment. Null when unconfigured. */
+  agentAddress: string | null;
   /** Only on a write: where it went, if it went anywhere. */
   delivery?: PlanDelivery;
 }

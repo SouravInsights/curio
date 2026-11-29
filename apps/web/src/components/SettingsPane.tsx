@@ -63,8 +63,18 @@ export function SettingsPane({
   const updateSettings = useUpdatePlanSettings();
   const refreshPlan = useRefreshPlan();
   const settings = planState.data?.settings;
+  const agentAddress = planState.data?.agentAddress ?? null;
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  const [copiedAddress, setCopiedAddress] = useState(false);
+
+  function copyAddress() {
+    if (!agentAddress) return;
+    void navigator.clipboard
+      .writeText(agentAddress)
+      .then(() => setCopiedAddress(true))
+      .catch(() => setCopiedAddress(false));
+  }
 
   const keys = useApiKeys();
   const createKey = useCreateApiKey();
@@ -190,6 +200,28 @@ export function SettingsPane({
         </Section>
 
         <Section title="Briefing">
+          {agentAddress ? (
+            <Row
+              label="Your agent's address"
+              description="Newsletters and forwards mailed here become reading. A question mailed here gets an answer — from your library."
+            >
+              <div className="flex items-center gap-1.5">
+                <code className="type-caption font-mono text-foreground">{agentAddress}</code>
+                <button
+                  type="button"
+                  onClick={copyAddress}
+                  aria-label="Copy the agent's address"
+                  className="grid h-6 w-6 flex-none place-items-center rounded-[var(--radius-control)] text-muted-foreground hover:bg-[var(--hover)] hover:text-foreground"
+                >
+                  {copiedAddress ? (
+                    <Check className="h-3.5 w-3.5" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
+                </button>
+              </div>
+            </Row>
+          ) : null}
           <Row
             label="Daily briefing"
             description="One piece to read and one to remember, written for you each day."
