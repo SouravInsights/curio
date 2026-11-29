@@ -428,11 +428,30 @@ export interface ListCopy {
   source: "model" | "fallback";
 }
 
-/** A public profile: `@handle`, the lists behind it. */
+/** A public profile: `@handle`, the lists behind it, and the viewer's edge. */
 export interface PublicProfile {
   handle: string;
   name: string;
   bio: string | null;
   look: AvatarLook | null;
+  followers: number;
+  followingCount: number;
+  /** Whether the viewer follows them. False for a signed-out visitor. */
+  following: boolean;
   lists: MyList[];
+}
+
+/**
+ * A reader in Discover's people list. They are only here because they published
+ * at least one list — the directory is output, not sign-ups.
+ */
+export interface ReaderCard {
+  handle: string;
+  name: string;
+  bio: string | null;
+  look: AvatarLook | null;
+  listCount: number;
+  followers: number;
+  following: boolean;
+  latestAt: string | null;
 }

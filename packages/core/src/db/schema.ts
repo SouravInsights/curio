@@ -550,3 +550,41 @@ export const readingListItems = pgTable(
   },
   (table) => [index("reading_list_items_list_idx").on(table.listId, table.position)],
 );
+
+// ── follows ──────────────────────────────────────────────────────────────────
+
+/**
+ * One reader follows another.
+ *
+ * This is the *subscription* case, the one the product rule allows: the reader
+ * chose the source. Following someone means their new lists show up under
+ * Following in Discover — nothing else. No notifications, no unread count, no
+ * algorithm, and nothing arrives that the reader did not ask for.
+ *
+ * The edge is between **users**, because a reading list belongs to a user; it is
+ * not a library id, which is an implementation detail of where the documents
+ * live. The unique pair makes a double-follow a no-op rather than a duplicate,
+ * and both directions are indexed so a follower list and a followers count are
+ * both cheap.
+ */
+export const follows = pgTable(
+  "follows",
+  {
+    id: bigint("id", { mode: "number" }).generatedAlwaysAsIdentity().primaryKey(),
+    /** The reader doing the following. */
+    followerUserId: text("follower_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** The reader being followed. */
+    followedUserId: text("followed_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    // The pair is unique, and its index also serves "who do I follow"; the
+    // reverse index is what a followers count reads.
+    unique("follows_pair_unique").on(table.followerUserId, table.followedUserId),
+    index("follows_followed_idx").on(table.followedUserId),
+  ],
+);

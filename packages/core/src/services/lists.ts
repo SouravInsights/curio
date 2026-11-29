@@ -2,6 +2,7 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import { db } from "@curio/core/db/index";
 import {
   documents,
+  follows,
   libraries,
   readingListItems,
   readingLists,
@@ -60,6 +61,21 @@ export interface DiscoverList {
   itemCount: number;
   preview: string[];
   author: ListAuthor;
+}
+
+/** A reader in Discover's people list: identity, output, and the viewer's edge. */
+export interface ReaderCard {
+  handle: string;
+  name: string;
+  bio: string | null;
+  look: AvatarLook | null;
+  /** Published lists. A reader is only here because there is at least one. */
+  listCount: number;
+  followers: number;
+  /** Whether the viewer follows them. False for a signed-out visitor. */
+  following: boolean;
+  /** When they last published, so an active reader sorts up. */
+  latestAt: string | null;
 }
 
 /** One of the reader's own lists, published or not. */
@@ -213,12 +229,24 @@ export async function updatePublicProfile(
   };
 }
 
-/** The profile row plus the lists behind it. Null when the handle is unknown. */
-export async function getPublicProfile(handle: string): Promise<{
+/**
+ * The profile row plus the lists behind it. Null when the handle is unknown.
+ *
+ * `viewer` is optional: the public page renders signed out, and then `following`
+ * is simply false. The counts are public — they are about published lists, not
+ * about anything inside a library.
+ */
+export async function getPublicProfile(
+  handle: string,
+  viewer?: Scope | null,
+): Promise<{
   handle: string;
   name: string;
   bio: string | null;
   look: AvatarLook | null;
+  followers: number;
+  followingCount: number;
+  following: boolean;
   lists: MyList[];
 } | null> {
   const normalized = normalizeHandle(handle);
@@ -251,11 +279,36 @@ export async function getPublicProfile(handle: string): Promise<{
     .where(and(eq(readingLists.userId, row.userId), eq(readingLists.published, true)))
     .orderBy(asc(readingLists.publishedAt));
 
+  const [counts] = await db
+    .select({
+      followers: sql<number>`(select count(*)::int from ${follows} where ${follows.followedUserId} = ${row.userId})`,
+      followingCount: sql<number>`(select count(*)::int from ${follows} where ${follows.followerUserId} = ${row.userId})`,
+    })
+    .from(libraries)
+    .where(eq(libraries.userId, row.userId))
+    .limit(1);
+
+  const viewerId = viewer ? await userIdOf(viewer) : null;
+  const following = viewerId
+    ? (
+        await db
+          .select({ id: follows.id })
+          .from(follows)
+          .where(
+            and(eq(follows.followerUserId, viewerId), eq(follows.followedUserId, row.userId)),
+          )
+          .limit(1)
+      ).length > 0
+    : false;
+
   return {
     handle: row.handle,
     name: row.name,
     bio: row.bio,
     look: row.look,
+    followers: counts?.followers ?? 0,
+    followingCount: counts?.followingCount ?? 0,
+    following,
     lists: lists.map(toMyList),
   };
 }
@@ -405,11 +458,11 @@ async function rawItems(listId: number) {
 }
 
 /**
- * Discover: published lists, newest first. No ranking and no infinite scroll —
- * a list is a finished thing, and if this grows past a screen it grows by lists
- * being published.
+ * Published lists, newest first. The one query the feed and Following share;
+ * the caller supplies the extra predicate, so the shape of a card cannot drift
+ * between the two.
  */
-export async function discoverLists(limit = 30): Promise<DiscoverList[]> {
+async function publishedLists(filter: ReturnType<typeof sql>, limit: number): Promise<DiscoverList[]> {
   const rows = await db.execute<{
     slug: string;
     title: string;
@@ -443,7 +496,7 @@ export async function discoverLists(limit = 30): Promise<DiscoverList[]> {
     from reading_lists l
     join libraries lib on lib.user_id = l.user_id
     join "user" u on u.id = l.user_id
-    where l.published = true and lib.handle is not null
+    where l.published = true and lib.handle is not null ${filter}
     order by l.published_at desc nulls last
     limit ${limit}
   `);
@@ -457,6 +510,120 @@ export async function discoverLists(limit = 30): Promise<DiscoverList[]> {
     preview: row.preview ?? [],
     author: { handle: row.handle, name: row.name, look: row.look },
   }));
+}
+
+/**
+ * Discover: published lists, newest first. No ranking and no infinite scroll —
+ * a list is a finished thing, and if this grows past a screen it grows by lists
+ * being published.
+ */
+export async function discoverLists(limit = 30): Promise<DiscoverList[]> {
+  return publishedLists(sql``, limit);
+}
+
+/**
+ * The lists of the readers this reader follows, newest first. This is the whole
+ * of what following does: it filters the same feed. Nothing is pushed, and a
+ * reader's library is never readable — only the lists they published.
+ */
+export async function followingLists(scope: Scope, limit = 30): Promise<DiscoverList[]> {
+  const userId = await userIdOf(scope);
+  if (!userId) return [];
+  return publishedLists(
+    sql`and l.user_id in (select followed_user_id from ${follows} where follower_user_id = ${userId})`,
+    limit,
+  );
+}
+
+/**
+ * Readers to follow: everyone who has published at least one list, most recent
+ * first. A reader is here because of something they made, not because they
+ * signed up, so an empty directory stays empty rather than filling with
+ * inactive accounts.
+ */
+export async function discoverReaders(
+  viewer: Scope | null,
+  limit = 50,
+): Promise<ReaderCard[]> {
+  const viewerId = viewer ? await userIdOf(viewer) : null;
+  const rows = await db.execute<{
+    handle: string;
+    name: string;
+    bio: string | null;
+    look: AvatarLook | null;
+    list_count: number;
+    followers: number;
+    following: boolean;
+    latest_at: Date | null;
+  }>(sql`
+    select
+      lib.handle,
+      u.name,
+      lib.bio,
+      lib.look,
+      count(l.id)::int as list_count,
+      (select count(*)::int from ${follows} f where f.followed_user_id = lib.user_id) as followers,
+      exists(
+        select 1 from ${follows} f
+        where f.followed_user_id = lib.user_id and f.follower_user_id = ${viewerId}
+      ) as following,
+      max(l.published_at) as latest_at
+    from libraries lib
+    join "user" u on u.id = lib.user_id
+    join reading_lists l on l.user_id = lib.user_id and l.published = true
+    where lib.handle is not null
+    group by lib.user_id, lib.handle, u.name, lib.bio, lib.look
+    order by max(l.published_at) desc nulls last
+    limit ${limit}
+  `);
+
+  return Array.from(rows).map((row) => ({
+    handle: row.handle,
+    name: row.name,
+    bio: row.bio,
+    look: row.look,
+    listCount: row.list_count,
+    followers: row.followers,
+    following: row.following,
+    latestAt: row.latest_at ? new Date(row.latest_at).toISOString() : null,
+  }));
+}
+
+/**
+ * Follow or stop following a reader, by handle. Idempotent: following twice is
+ * the same as once, and unfollowing someone you never followed is a no-op. You
+ * cannot follow yourself.
+ */
+export async function setFollow(
+  scope: Scope,
+  handle: string,
+  follow: boolean,
+): Promise<{ ok: true; following: boolean } | { ok: false; reason: string }> {
+  const viewerId = await userIdOf(scope);
+  if (!viewerId) return { ok: false, reason: "No library for this reader." };
+
+  const normalized = normalizeHandle(handle);
+  const [target] = await db
+    .select({ userId: libraries.userId })
+    .from(libraries)
+    .where(eq(libraries.handle, normalized))
+    .limit(1);
+  if (!target?.userId) return { ok: false, reason: `@${normalized} is not a reader here.` };
+  if (target.userId === viewerId) return { ok: false, reason: "You cannot follow yourself." };
+
+  if (follow) {
+    await db
+      .insert(follows)
+      .values({ followerUserId: viewerId, followedUserId: target.userId })
+      .onConflictDoNothing();
+  } else {
+    await db
+      .delete(follows)
+      .where(
+        and(eq(follows.followerUserId, viewerId), eq(follows.followedUserId, target.userId)),
+      );
+  }
+  return { ok: true, following: follow };
 }
 
 /**

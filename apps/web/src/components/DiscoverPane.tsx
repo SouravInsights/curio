@@ -10,27 +10,46 @@ import {
   Plus,
 } from "@phosphor-icons/react";
 import { Button } from "@curio/ui/components/button";
+import { SegmentedControl } from "@curio/ui/components/ui/segmented-control";
 import { cn } from "@curio/ui/lib/utils";
-import { useDiscoverLists, useMyLists, usePublicList, useSaveList } from "@/lib/queries";
+import {
+  useDiscoverLists,
+  useFollowReader,
+  useFollowingLists,
+  useMyLists,
+  usePublicList,
+  usePublicProfile,
+  useReaders,
+  useSaveList,
+} from "@/lib/queries";
 import { useLocal } from "@/lib/local/provider";
 import { ReaderAvatar } from "./ReaderAvatar";
 import { Skeleton, SkeletonGroup } from "./Loading";
-import type { MyList } from "@/lib/api";
+import type { DiscoverList, MyList, ReaderCard } from "@/lib/api";
 
 /**
  * Discover, the way every other destination works: a feed in the list pane, the
- * list you picked in the middle.
+ * thing you picked in the middle.
+ *
+ * Three segments, one rule. **Lists** is what other readers published, newest
+ * first. **People** is the readers behind those lists. **Following** is the same
+ * feed, filtered to the people you chose. Following is a subscription, the one
+ * kind of growth the product allows — nothing is pushed, nothing is ranked, and
+ * a reader's library is never readable, only the lists they published.
  *
  * The feed is posts, not an index: who published it, what it is called, what it
- * is about, how much is in it. The newest is open before you touch anything —
- * an empty middle beside a full column is a question the reader did not ask —
- * and the arrows at the top of the list move through the feed without going back
- * to the column to find your place.
- *
- * It is not an algorithmic feed. A list is a finished thing somebody made, so
- * there is no ranking and no infinite scroll; it is ordered by when it was
- * published, and that is the whole rule.
+ * is about, how much is in it. The first item is open before you touch anything.
+ * It is not an algorithmic feed; it is ordered by when it was published, and
+ * that is the whole rule.
  */
+
+/** What the middle column is showing. One thing at a time. */
+export type DiscoverSelection =
+  | { kind: "list"; slug: string }
+  | { kind: "reader"; handle: string }
+  | null;
+
+type Segment = "lists" | "people" | "following";
 
 function hostOf(url: string | null): string | null {
   try {
@@ -40,113 +59,483 @@ function hostOf(url: string | null): string | null {
   }
 }
 
-/** The feed: published lists, newest first. */
+/** The list pane: segments, then the rows for the segment. */
 export function DiscoverPane({
-  selected,
+  selection,
   onSelect,
   autoSelect = true,
 }: {
-  selected: string | null;
-  onSelect: (slug: string) => void;
+  selection: DiscoverSelection;
+  onSelect: (next: DiscoverSelection) => void;
   /**
-   * Open the newest list on arrival. On a desk the middle column is always
+   * Open the first thing on arrival. On a desk the middle column is always
    * there, so an empty one is a question the reader did not ask. On a phone the
    * detail replaces the feed, so auto-opening would fight the back button.
    */
   autoSelect?: boolean;
 }) {
+  const [segment, setSegment] = useState<Segment>("lists");
+
   const discover = useDiscoverLists();
+  const readers = useReaders(segment === "people");
+  const following = useFollowingLists(segment === "following");
   const mine = useMyLists();
+
   const lists = discover.data ?? [];
   const mySlugs = new Set((mine.data ?? []).map((list) => list.slug));
 
+  // The rows the active segment shows. `people` is its own shape; the other two
+  // are lists and differ only in which query answered.
+  const feed: DiscoverList[] =
+    segment === "following" ? (following.data ?? []) : segment === "lists" ? lists : [];
+
   useEffect(() => {
-    if (autoSelect && !selected && lists.length > 0) onSelect(lists[0]!.slug);
+    if (!autoSelect || selection) return;
+    if (segment === "people") {
+      const first = readers.data?.[0];
+      if (first) onSelect({ kind: "reader", handle: first.handle });
+    } else if (feed.length > 0) {
+      onSelect({ kind: "list", slug: feed[0]!.slug });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoSelect, selected, lists.length]);
+  }, [autoSelect, selection, segment, feed.length, readers.data?.length]);
+
+  function pickSegment(next: Segment) {
+    setSegment(next);
+    // The middle belongs to the segment: clear it so the first row can open.
+    onSelect(null);
+  }
 
   return (
     <aside className="flex h-full min-w-0 flex-col bg-sidebar">
       <header className="header-bar flex shrink-0 items-center justify-between gap-2 border-b border-border px-3">
         <h1 className="type-heading min-w-0 truncate">Discover</h1>
         <span className="type-meta flex-none tabular-nums text-faint-foreground">
-          {lists.length}
+          {segment === "people" ? (readers.data ?? []).length : feed.length}
         </span>
       </header>
 
+      <div className="shrink-0 border-b border-border px-3 py-2">
+        <SegmentedControl
+          label="What to discover"
+          value={segment}
+          onChange={pickSegment}
+          options={[
+            { value: "lists", label: "Lists" },
+            { value: "people", label: "People" },
+            { value: "following", label: "Following" },
+          ]}
+        />
+      </div>
+
       <div className="flex min-h-0 flex-1 flex-col scroll-contain scroll-thin overflow-y-auto pb-6">
-        {discover.isLoading ? (
-          <SkeletonGroup label="Finding lists">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <div
-                key={i}
-                className="flex flex-col gap-2 border-b border-border/35 px-3 py-3.5"
-                style={{ animationDelay: `${i * 60}ms` }}
-              >
-                <div className="flex items-center gap-2">
-                  <Skeleton shimmer={false} className="h-5 w-5 flex-none rounded-full" />
-                  <Skeleton shimmer={false} className="h-2.5 w-24" />
-                </div>
-                <Skeleton shimmer={false} className="h-3 w-4/5" />
-                <Skeleton shimmer={false} className="h-2.5 w-3/5" />
-              </div>
-            ))}
-          </SkeletonGroup>
-        ) : lists.length === 0 ? (
-          <EmptyDiscover />
+        {segment === "people" ? (
+          <ReaderRows
+            readers={readers.data ?? []}
+            loading={readers.isLoading}
+            selectedHandle={selection?.kind === "reader" ? selection.handle : null}
+            onSelect={onSelect}
+          />
+        ) : segment === "following" ? (
+          <FollowingRows
+            lists={feed}
+            loading={following.isLoading}
+            mySlugs={mySlugs}
+            selectedSlug={selection?.kind === "list" ? selection.slug : null}
+            onSelect={onSelect}
+            onFindPeople={() => pickSegment("people")}
+          />
         ) : (
-          lists.map((list) => {
-            const active = list.slug === selected;
-            return (
-              <button
-                key={list.slug}
-                type="button"
-                onClick={() => onSelect(list.slug)}
-                aria-current={active}
-                className={cn(
-                  "flex flex-col gap-1.5 border-b border-border/35 px-3 py-3.5 text-left transition-colors last:border-b-0",
-                  active ? "bg-foreground/[0.06]" : "hover:bg-foreground/[0.03]",
-                )}
-              >
-                <span className="flex items-center gap-2">
-                  <ReaderAvatar name={list.author.handle} look={list.author.look} size={20} />
-                  <span className="type-meta fade-truncate min-w-0 flex-1 text-muted-foreground">
-                    @{list.author.handle}
-                    {mySlugs.has(list.slug) ? " · yours" : ""}
-                  </span>
-                  <span className="type-meta flex-none tabular-nums text-faint-foreground">
-                    {list.itemCount}
-                  </span>
-                </span>
-                <span className="type-body text-pretty text-foreground">{list.title}</span>
-                {list.description ? (
-                  <span className="type-meta line-clamp-2 text-muted-foreground">
-                    {list.description}
-                  </span>
-                ) : null}
-              </button>
-            );
-          })
+          <ListRows
+            lists={lists}
+            loading={discover.isLoading}
+            mySlugs={mySlugs}
+            selectedSlug={selection?.kind === "list" ? selection.slug : null}
+            onSelect={onSelect}
+          />
         )}
       </div>
     </aside>
   );
 }
 
-/** The middle: the list you picked, in full. */
+/** The published-lists feed. */
+function ListRows({
+  lists,
+  loading,
+  mySlugs,
+  selectedSlug,
+  onSelect,
+}: {
+  lists: DiscoverList[];
+  loading: boolean;
+  mySlugs: Set<string>;
+  selectedSlug: string | null;
+  onSelect: (next: DiscoverSelection) => void;
+}) {
+  if (loading) return <RowsSkeleton />;
+  if (lists.length === 0) return <EmptyDiscover />;
+  return (
+    <>
+      {lists.map((list) => (
+        <ListRow
+          key={list.slug}
+          list={list}
+          mine={mySlugs.has(list.slug)}
+          active={list.slug === selectedSlug}
+          onSelect={() => onSelect({ kind: "list", slug: list.slug })}
+        />
+      ))}
+    </>
+  );
+}
+
+/** The same feed, filtered to the readers the reader follows. */
+function FollowingRows({
+  lists,
+  loading,
+  mySlugs,
+  selectedSlug,
+  onSelect,
+  onFindPeople,
+}: {
+  lists: DiscoverList[];
+  loading: boolean;
+  mySlugs: Set<string>;
+  selectedSlug: string | null;
+  onSelect: (next: DiscoverSelection) => void;
+  onFindPeople: () => void;
+}) {
+  if (loading) return <RowsSkeleton />;
+  if (lists.length === 0) {
+    return (
+      <div className="px-3 py-8">
+        <p className="type-body text-foreground">No lists yet from the people you follow.</p>
+        <p className="type-caption mt-1.5">
+          Following is a subscription, nothing more: their published lists show up here, and nothing
+          else from their library is ever visible.
+        </p>
+        <Button size="sm" variant="outline" className="mt-3" onClick={onFindPeople}>
+          Find people
+        </Button>
+      </div>
+    );
+  }
+  return (
+    <>
+      {lists.map((list) => (
+        <ListRow
+          key={list.slug}
+          list={list}
+          mine={mySlugs.has(list.slug)}
+          active={list.slug === selectedSlug}
+          onSelect={() => onSelect({ kind: "list", slug: list.slug })}
+        />
+      ))}
+    </>
+  );
+}
+
+/** Readers who published a list, newest output first. */
+function ReaderRows({
+  readers,
+  loading,
+  selectedHandle,
+  onSelect,
+}: {
+  readers: ReaderCard[];
+  loading: boolean;
+  selectedHandle: string | null;
+  onSelect: (next: DiscoverSelection) => void;
+}) {
+  if (loading) return <RowsSkeleton />;
+  if (readers.length === 0) {
+    return (
+      <div className="px-3 py-8">
+        <p className="type-body text-foreground">No readers yet.</p>
+        <p className="type-caption mt-1.5">
+          A reader appears here when they publish a list. Publish one and you are in it.
+        </p>
+      </div>
+    );
+  }
+  return (
+    <>
+      {readers.map((reader) => {
+        const active = reader.handle === selectedHandle;
+        return (
+          <div
+            key={reader.handle}
+            className={cn(
+              "flex items-center gap-2 border-b border-border/35 px-3 py-3 last:border-b-0",
+              active ? "bg-foreground/[0.06]" : "hover:bg-foreground/[0.03]",
+            )}
+          >
+            <button
+              type="button"
+              onClick={() => onSelect({ kind: "reader", handle: reader.handle })}
+              aria-current={active}
+              className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+            >
+              <ReaderAvatar name={reader.handle} look={reader.look} size={32} />
+              <span className="min-w-0 flex-1">
+                <span className="flex items-baseline gap-1.5">
+                  <span className="type-body truncate text-foreground">{reader.name}</span>
+                  <span className="type-meta fade-truncate text-faint-foreground">
+                    @{reader.handle}
+                  </span>
+                </span>
+                <span className="type-meta line-clamp-1 text-muted-foreground">
+                  {reader.bio ||
+                    `${reader.listCount} ${reader.listCount === 1 ? "list" : "lists"}`}
+                </span>
+              </span>
+            </button>
+            <FollowButton handle={reader.handle} following={reader.following} />
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+/** One row in the feed. */
+function ListRow({
+  list,
+  mine,
+  active,
+  onSelect,
+}: {
+  list: DiscoverList;
+  mine: boolean;
+  active: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      aria-current={active}
+      className={cn(
+        "flex flex-col gap-1.5 border-b border-border/35 px-3 py-3.5 text-left transition-colors last:border-b-0",
+        active ? "bg-foreground/[0.06]" : "hover:bg-foreground/[0.03]",
+      )}
+    >
+      <span className="flex items-center gap-2">
+        <ReaderAvatar name={list.author.handle} look={list.author.look} size={20} />
+        <span className="type-meta fade-truncate min-w-0 flex-1 text-muted-foreground">
+          @{list.author.handle}
+          {mine ? " · yours" : ""}
+        </span>
+        <span className="type-meta flex-none tabular-nums text-faint-foreground">
+          {list.itemCount}
+        </span>
+      </span>
+      <span className="type-body text-pretty text-foreground">{list.title}</span>
+      {list.description ? (
+        <span className="type-meta line-clamp-2 text-muted-foreground">{list.description}</span>
+      ) : null}
+    </button>
+  );
+}
+
+/** A small, unmissable toggle: it is the whole of following. */
+function FollowButton({ handle, following }: { handle: string; following: boolean }) {
+  const follow = useFollowReader();
+  return (
+    <Button
+      size="sm"
+      variant={following ? "ghost" : "outline"}
+      aria-pressed={following}
+      disabled={follow.isPending}
+      onClick={() => follow.mutate({ handle, follow: !following })}
+      className={cn("flex-none px-2.5", following && "text-muted-foreground")}
+    >
+      {following ? "Following" : "Follow"}
+    </Button>
+  );
+}
+
+function RowsSkeleton() {
+  return (
+    <SkeletonGroup label="Finding lists">
+      {Array.from({ length: 4 }).map((_, i) => (
+        <div
+          key={i}
+          className="flex flex-col gap-2 border-b border-border/35 px-3 py-3.5"
+          style={{ animationDelay: `${i * 60}ms` }}
+        >
+          <div className="flex items-center gap-2">
+            <Skeleton shimmer={false} className="h-5 w-5 flex-none rounded-full" />
+            <Skeleton shimmer={false} className="h-2.5 w-24" />
+          </div>
+          <Skeleton shimmer={false} className="h-3 w-4/5" />
+          <Skeleton shimmer={false} className="h-2.5 w-3/5" />
+        </div>
+      ))}
+    </SkeletonGroup>
+  );
+}
+
+/** The middle column: a list, or a reader, by what is selected. */
 export function DiscoverDetail({
+  selection,
+  onNavigate,
+  onOpenLibrary,
+  onEdit,
+  onBack,
+}: {
+  selection: DiscoverSelection;
+  onNavigate: (next: DiscoverSelection) => void;
+  onOpenLibrary: () => void;
+  /** Reopen the publish screen when the list is the reader's own. */
+  onEdit?: (list: MyList) => void;
+  /** On a phone the detail replaces the feed, so it needs a way back. */
+  onBack?: () => void;
+}) {
+  if (!selection) {
+    return (
+      <div className="grid h-full place-items-center bg-background px-6">
+        <p className="type-caption max-w-[22rem] text-center">
+          Pick a list or a reader on the left. Nothing shows up here unless you chose it.
+        </p>
+      </div>
+    );
+  }
+  if (selection.kind === "reader") {
+    return <ReaderProfile handle={selection.handle} onNavigate={onNavigate} onBack={onBack} />;
+  }
+  return (
+    <ListDetail
+      slug={selection.slug}
+      onNavigate={onNavigate}
+      onOpenLibrary={onOpenLibrary}
+      onEdit={onEdit}
+      onBack={onBack}
+    />
+  );
+}
+
+/** A reader's profile, in the app: who they are, and what they published. */
+function ReaderProfile({
+  handle,
+  onNavigate,
+  onBack,
+}: {
+  handle: string;
+  onNavigate: (next: DiscoverSelection) => void;
+  onBack?: () => void;
+}) {
+  const profile = usePublicProfile(handle);
+
+  if (profile.isLoading) {
+    return (
+      <div className="mx-auto w-full max-w-[640px] px-5 py-12 md:px-10">
+        <div className="flex items-center gap-4">
+          <Skeleton shimmer={false} className="h-16 w-16 flex-none rounded-full" />
+          <div className="flex-1">
+            <Skeleton shimmer={false} className="h-6 w-1/3" />
+            <Skeleton shimmer={false} className="mt-2 h-4 w-1/4" />
+          </div>
+        </div>
+        <Skeleton shimmer={false} className="mt-8 h-3 w-4/5" />
+        <Skeleton shimmer={false} className="mt-3 h-3 w-3/5" />
+      </div>
+    );
+  }
+
+  const data = profile.data;
+  if (!data) {
+    return (
+      <div className="grid h-full place-items-center bg-background px-6">
+        <p className="type-caption">No reader with that handle.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="scroll-contain scroll-thin h-full overflow-y-auto bg-background">
+      {onBack ? (
+        <div className="header-bar sticky top-0 z-10 flex items-center gap-1 border-b border-border bg-background px-2">
+          <Button variant="ghost" size="icon-sm" aria-label="All readers" onClick={onBack}>
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
+          <span className="type-heading min-w-0 truncate">Reader</span>
+        </div>
+      ) : null}
+
+      <div className="mx-auto w-full max-w-[640px] px-5 pb-20 pt-10 md:px-10 md:pt-14">
+        <div className="flex items-start gap-4">
+          <ReaderAvatar name={data.handle} look={data.look} size={72} />
+          <div className="min-w-0 flex-1">
+            <h1 className="type-title truncate">{data.name}</h1>
+            <p className="type-body text-faint-foreground">@{data.handle}</p>
+            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+              <FollowButton handle={data.handle} following={data.following} />
+              <span className="type-meta tabular-nums text-muted-foreground">
+                {data.followers} {data.followers === 1 ? "follower" : "followers"} ·{" "}
+                {data.lists.length} {data.lists.length === 1 ? "list" : "lists"}
+              </span>
+            </div>
+          </div>
+          <Button
+            asChild
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Open the public profile"
+            className="text-muted-foreground"
+          >
+            <a href={`/readers/${data.handle}`} target="_blank" rel="noreferrer">
+              <ArrowSquareOut className="h-4 w-4" />
+            </a>
+          </Button>
+        </div>
+
+        {data.bio ? <p className="type-body mt-6 text-muted-foreground">{data.bio}</p> : null}
+
+        <h2 className="type-label mt-10">Lists</h2>
+        {data.lists.length === 0 ? (
+          <p className="type-caption mt-3 text-faint-foreground">Nothing published yet.</p>
+        ) : (
+          <ul className="mt-1 flex flex-col">
+            {data.lists.map((list) => (
+              <li key={list.slug} className="border-b border-border/35 last:border-b-0">
+                <button
+                  type="button"
+                  onClick={() => onNavigate({ kind: "list", slug: list.slug })}
+                  className="flex w-full flex-col gap-0.5 py-3.5 text-left"
+                >
+                  <span className="type-body text-foreground">{list.title}</span>
+                  {list.description ? (
+                    <span className="type-meta line-clamp-1 text-muted-foreground">
+                      {list.description}
+                    </span>
+                  ) : null}
+                  <span className="type-meta text-faint-foreground">
+                    {list.itemCount} {list.itemCount === 1 ? "piece" : "pieces"}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** The middle: one list, in full. */
+function ListDetail({
   slug,
   onNavigate,
   onOpenLibrary,
   onEdit,
   onBack,
 }: {
-  slug: string | null;
-  onNavigate: (slug: string) => void;
+  slug: string;
+  onNavigate: (next: DiscoverSelection) => void;
   onOpenLibrary: () => void;
-  /** Reopen the publish screen when the list is the reader's own. */
   onEdit?: (list: MyList) => void;
-  /** On a phone the detail replaces the feed, so it needs a way back. */
   onBack?: () => void;
 }) {
   const list = usePublicList(slug);
@@ -154,19 +543,9 @@ export function DiscoverDetail({
   const discover = useDiscoverLists();
 
   const slugs = (discover.data ?? []).map((row) => row.slug);
-  const at = slug ? slugs.indexOf(slug) : -1;
+  const at = slugs.indexOf(slug);
   const newer = at > 0 ? slugs[at - 1]! : null;
   const older = at >= 0 && at < slugs.length - 1 ? slugs[at + 1]! : null;
-
-  if (!slug) {
-    return (
-      <div className="grid h-full place-items-center bg-background px-6">
-        <p className="type-caption max-w-[22rem] text-center">
-          No published lists yet. When someone publishes one it shows up here.
-        </p>
-      </div>
-    );
-  }
 
   if (list.isLoading) {
     return (
@@ -209,12 +588,13 @@ export function DiscoverDetail({
 
         <div className="mt-4 flex items-center gap-2.5">
           <ReaderAvatar name={data.author.handle} look={data.author.look} size={28} />
-          <a
-            href={`/readers/${data.author.handle}`}
+          <button
+            type="button"
+            onClick={() => onNavigate({ kind: "reader", handle: data.author.handle })}
             className="type-body min-w-0 truncate text-foreground underline-offset-4 hover:underline"
           >
             @{data.author.handle}
-          </a>
+          </button>
           <span className="type-meta flex-none text-muted-foreground">
             · {count} {count === 1 ? "piece" : "pieces"}
           </span>
@@ -229,7 +609,7 @@ export function DiscoverDetail({
                   size="icon-sm"
                   aria-label="Newer list"
                   disabled={!newer}
-                  onClick={() => newer && onNavigate(newer)}
+                  onClick={() => newer && onNavigate({ kind: "list", slug: newer })}
                   className="text-muted-foreground"
                 >
                   <CaretLeft className="h-4 w-4" />
@@ -242,7 +622,7 @@ export function DiscoverDetail({
                   size="icon-sm"
                   aria-label="Older list"
                   disabled={!older}
-                  onClick={() => older && onNavigate(older)}
+                  onClick={() => older && onNavigate({ kind: "list", slug: older })}
                   className="text-muted-foreground"
                 >
                   <CaretRight className="h-4 w-4" />

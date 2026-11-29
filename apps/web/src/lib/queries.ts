@@ -29,6 +29,9 @@ export const keys = {
   plan: ["plan"] as const,
   keys: ["keys"] as const,
   discover: ["discover"] as const,
+  readers: ["readers"] as const,
+  following: ["following-lists"] as const,
+  profile: (handle: string) => ["profile", handle] as const,
   myLists: ["my-lists"] as const,
   myList: (id: number) => ["my-list", id] as const,
 };
@@ -260,6 +263,52 @@ export function useDiscoverLists(enabled = true) {
   return useSnapshottedQuery(keys.discover, () => api.discoverLists(), {
     enabled,
     staleTime: 30_000,
+  });
+}
+
+/**
+ * Readers to follow: everyone who published a list, most recent first. Each row
+ * carries whether the viewer follows them, so the button never guesses.
+ */
+export function useReaders(enabled = true) {
+  return useQuery({ queryKey: keys.readers, queryFn: () => api.listReaders(), enabled, staleTime: 30_000 });
+}
+
+/** The same feed, filtered to the readers this reader follows. */
+export function useFollowingLists(enabled = true) {
+  return useQuery({
+    queryKey: keys.following,
+    queryFn: () => api.followingLists(),
+    enabled,
+    staleTime: 30_000,
+  });
+}
+
+/** One reader's public profile, for Discover's middle column. */
+export function usePublicProfile(handle: string | null) {
+  return useQuery({
+    queryKey: keys.profile(handle ?? ""),
+    queryFn: () => api.getProfile(handle as string),
+    enabled: handle !== null,
+    staleTime: 60_000,
+  });
+}
+
+/**
+ * Follow or stop following a reader. The reader list, every open profile and
+ * Following all change at once, so all three are invalidated rather than
+ * patched — the server owns the counts.
+ */
+export function useFollowReader() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ handle, follow }: { handle: string; follow: boolean }) =>
+      follow ? api.followReader(handle) : api.unfollowReader(handle),
+    onSuccess: (_result, variables) => {
+      void client.invalidateQueries({ queryKey: keys.readers });
+      void client.invalidateQueries({ queryKey: keys.following });
+      void client.invalidateQueries({ queryKey: keys.profile(variables.handle) });
+    },
   });
 }
 

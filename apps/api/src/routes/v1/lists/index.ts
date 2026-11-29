@@ -4,12 +4,15 @@ import { createError } from "evlog";
 import { useLogger } from "evlog/fastify";
 import {
   discoverLists,
+  discoverReaders,
+  followingLists,
   getPublicList,
   getPublicProfile,
   myListWithItems,
   myLists,
   publishList,
   saveList,
+  setFollow,
   unpublishList,
 } from "@curio/core/services/lists";
 import { suggestListCopy } from "@curio/core/services/list-copy";
@@ -87,6 +90,33 @@ const lists: FastifyPluginAsyncTypebox = async (fastify) => {
       const { scope } = authOf(request);
       const data = await myLists(scope);
       useLogger().set({ lists: { own: data.length } });
+      return { data };
+    },
+  );
+
+  fastify.get(
+    "/lists/following",
+    {
+      preHandler: fastify.requireAuth,
+      schema: {
+        tags: ["lists"],
+        summary: "Published lists by the readers you follow",
+        description:
+          "The same feed, filtered to the readers this reader chose to follow. " +
+          "Following is a subscription and nothing more: it never exposes a " +
+          "reader's library, and nothing is pushed.",
+        security: [{ bearerAuth: [] }],
+        querystring: Type.Object({
+          limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 100, default: 30 })),
+        }),
+        response: { ...commonErrors, 200: Type.Any() },
+      },
+    },
+    async (request) => {
+      const { scope } = authOf(request);
+      const { limit } = request.query as { limit?: number };
+      const data = await followingLists(scope, limit ?? 30);
+      useLogger().set({ following: { lists: data.length } });
       return { data };
     },
   );
@@ -187,20 +217,45 @@ const lists: FastifyPluginAsyncTypebox = async (fastify) => {
   );
 
   fastify.get(
+    "/profiles",
+    {
+      schema: {
+        tags: ["lists"],
+        summary: "Readers to follow",
+        description:
+          "Everyone who has published at least one list, most recent first. When a " +
+          "session is present, each row carries whether the viewer follows them. Public.",
+        querystring: Type.Object({
+          limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 100, default: 50 })),
+        }),
+        response: { ...commonErrors, 200: Type.Any() },
+      },
+    },
+    async (request) => {
+      const { limit } = request.query as { limit?: number };
+      const data = await discoverReaders(request.auth?.scope ?? null, limit ?? 50);
+      useLogger().set({ readers: { count: data.length } });
+      return { data };
+    },
+  );
+
+  fastify.get(
     "/profiles/:handle",
     {
       schema: {
         tags: ["lists"],
         summary: "A reader's public profile",
         description:
-          "The handle, the display name, the bio, the avatar look, and the published lists.",
+          "The handle, the display name, the bio, the avatar look, the follower " +
+          "counts, and the published lists. When a session is present, whether the " +
+          "viewer follows them. Public.",
         params: Type.Object({ handle: Type.String({ minLength: 1, maxLength: 32 }) }),
         response: { ...commonErrors, 200: Type.Any() },
       },
     },
     async (request) => {
       const { handle } = request.params;
-      const data = await getPublicProfile(handle);
+      const data = await getPublicProfile(handle, request.auth?.scope ?? null);
       if (!data) {
         throw createError({
           status: 404,
@@ -209,8 +264,71 @@ const lists: FastifyPluginAsyncTypebox = async (fastify) => {
           fix: "Handles are chosen when a reader first publishes a list.",
         });
       }
-      useLogger().set({ profile: { handle: data.handle, lists: data.lists.length } });
+      useLogger().set({
+        profile: { handle: data.handle, lists: data.lists.length, following: data.following },
+      });
       return { data };
+    },
+  );
+
+  fastify.post(
+    "/profiles/:handle/follow",
+    {
+      preHandler: fastify.requireAuth,
+      config: { rateLimit: { max: 30, timeWindow: "1 minute" } },
+      schema: {
+        tags: ["lists"],
+        summary: "Follow a reader",
+        description:
+          "Their published lists show up under Following in Discover. Idempotent, " +
+          "and you cannot follow yourself.",
+        security: [{ bearerAuth: [] }],
+        params: Type.Object({ handle: Type.String({ minLength: 1, maxLength: 32 }) }),
+        response: { ...commonErrors, 200: Type.Any() },
+      },
+    },
+    async (request) => {
+      const { scope, user } = authOf(request);
+      const result = await setFollow(scope, request.params.handle, true);
+      if (!result.ok) {
+        throw createError({
+          status: 400,
+          message: result.reason,
+          why: "The follow could not be recorded",
+          fix: "Check the handle, and that it is not your own.",
+        });
+      }
+      useLogger().set({ user: { id: user.id }, follow: { handle: request.params.handle } });
+      return { data: result };
+    },
+  );
+
+  fastify.delete(
+    "/profiles/:handle/follow",
+    {
+      preHandler: fastify.requireAuth,
+      schema: {
+        tags: ["lists"],
+        summary: "Stop following a reader",
+        description: "Removes the edge. Their lists leave Following; nothing else changes.",
+        security: [{ bearerAuth: [] }],
+        params: Type.Object({ handle: Type.String({ minLength: 1, maxLength: 32 }) }),
+        response: { ...commonErrors, 200: Type.Any() },
+      },
+    },
+    async (request) => {
+      const { scope, user } = authOf(request);
+      const result = await setFollow(scope, request.params.handle, false);
+      if (!result.ok) {
+        throw createError({
+          status: 400,
+          message: result.reason,
+          why: "The follow could not be removed",
+          fix: "Check the handle.",
+        });
+      }
+      useLogger().set({ user: { id: user.id }, unfollow: { handle: request.params.handle } });
+      return { data: result };
     },
   );
 

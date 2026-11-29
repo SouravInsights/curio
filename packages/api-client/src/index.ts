@@ -19,6 +19,7 @@ import {
   type PlanSettings,
   type PublicList,
   type PublicProfile,
+  type ReaderCard,
   type ReadingPlanState,
   type ReviewCard,
   type ReviewGrade,
@@ -154,6 +155,15 @@ export function createCurioApi(options: ApiClientOptions) {
           )
           .then((r) => r.data),
 
+      /** Published lists by the readers this reader follows. */
+      following: (limit?: number, init?: ApiFetchInit) =>
+        client
+          .request<{ data: DiscoverList[] }>(
+            `/api/v1/lists/following${query({ limit })}`,
+            init,
+          )
+          .then((r) => r.data),
+
       /** One published list. Public — no credential needed. */
       get: (slug: string, init?: ApiFetchInit) =>
         client
@@ -212,10 +222,34 @@ export function createCurioApi(options: ApiClientOptions) {
     },
 
     profiles: {
+      /** Readers to follow, most recent first. Public; `following` needs a session. */
+      list: (limit?: number, init?: ApiFetchInit) =>
+        client
+          .request<{ data: ReaderCard[] }>(`/api/v1/profiles${query({ limit })}`, init)
+          .then((r) => r.data),
+
       /** A reader's public profile. Public. */
       get: (handle: string, init?: ApiFetchInit) =>
         client
           .request<{ data: PublicProfile }>(`/api/v1/profiles/${encodeURIComponent(handle)}`, init)
+          .then((r) => r.data),
+
+      /** Follow a reader. Idempotent. */
+      follow: (handle: string, init?: ApiFetchInit) =>
+        client
+          .request<{ data: { ok: boolean; following: boolean } }>(
+            `/api/v1/profiles/${encodeURIComponent(handle)}/follow`,
+            { method: "POST", ...init },
+          )
+          .then((r) => r.data),
+
+      /** Stop following a reader. */
+      unfollow: (handle: string, init?: ApiFetchInit) =>
+        client
+          .request<{ data: { ok: boolean; following: boolean } }>(
+            `/api/v1/profiles/${encodeURIComponent(handle)}/follow`,
+            { method: "DELETE", ...init },
+          )
           .then((r) => r.data),
     },
 
@@ -567,6 +601,7 @@ export type {
   PublicList,
   PublicListItem,
   PublicProfile,
+  ReaderCard,
   ReadingPlan,
   ReadingPlanRead,
   ReadingPlanRemember,

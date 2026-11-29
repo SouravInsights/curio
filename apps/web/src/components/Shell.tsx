@@ -60,7 +60,7 @@ import { CurioChat } from "./curio/CurioChat";
 import { PlanToday } from "./curio/PlanToday";
 import { TopicsPane } from "./TopicsPane";
 import { SettingsPane } from "./SettingsPane";
-import { DiscoverDetail, DiscoverPane } from "./DiscoverPane";
+import { DiscoverDetail, DiscoverPane, type DiscoverSelection } from "./DiscoverPane";
 import { PublishListDialog } from "./PublishListDialog";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { CommandPalette } from "./CommandPalette";
@@ -148,8 +148,8 @@ export function Shell() {
   /** The library's select mode, and the pieces picked in it, in tap order. */
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<LibraryItem[]>([]);
-  /** The published list open in Discover. The index is in the list pane. */
-  const [discoverSlug, setDiscoverSlug] = useState<string | null>(null);
+  /** The list or reader open in Discover. The index is in the list pane. */
+  const [discover, setDiscover] = useState<DiscoverSelection>(null);
   const isMobile = useIsMobile();
 
   // Server state: search and the agent, which have no local copy. Everything
@@ -561,7 +561,7 @@ export function Shell() {
     // index, not on whatever was open last time.
     if (next !== "topics") setBrowse({});
     // Discover keeps its index in the list pane, like every other destination.
-    if (next !== "discover") setDiscoverSlug(null);
+    if (next !== "discover") setDiscover(null);
     // Picking belongs to the library. Leaving it ends the mode rather than
     // leaving a hidden selection behind.
     if (next !== "library") exitSelect();
@@ -638,7 +638,7 @@ export function Shell() {
     ) : view === "review" ? (
       <ReviewPane onOpen={openMark} />
     ) : view === "discover" ? (
-      <DiscoverPane selected={discoverSlug} onSelect={setDiscoverSlug} autoSelect={!isMobile} />
+      <DiscoverPane selection={discover} onSelect={setDiscover} autoSelect={!isMobile} />
     ) : view === "curio" ? (
       <ChatsPane
         selectedId={curioThreadId}
@@ -771,13 +771,13 @@ export function Shell() {
                 onAddLink={() => setPaletteOpen(true)}
               />
             ) : view === "discover" ? (
-              discoverSlug ? (
+              discover ? (
                 <DiscoverDetail
-                  slug={discoverSlug}
+                  selection={discover}
                   onOpenLibrary={() => chooseView("library")}
-                  onNavigate={setDiscoverSlug}
+                  onNavigate={setDiscover}
                   onEdit={(list) => setPublish({ editing: list })}
-                  onBack={() => setDiscoverSlug(null)}
+                  onBack={() => setDiscover(null)}
                 />
               ) : (
                 destination
@@ -1119,9 +1119,9 @@ export function Shell() {
                   />
                 ) : isDiscover ? (
                   <DiscoverDetail
-                    slug={discoverSlug}
+                    selection={discover}
                     onOpenLibrary={() => chooseView("library")}
-                    onNavigate={setDiscoverSlug}
+                    onNavigate={setDiscover}
                     onEdit={(list) => setPublish({ editing: list })}
                   />
                 ) : (

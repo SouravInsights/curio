@@ -50,17 +50,33 @@ read, and there is nothing yet.
 that other people chose. It sits beside Search, because both answer "find me
 something", one from your library and one from everyone else's.
 
-What is in it:
+What is in it, in three segments:
 
-- **Reading lists**, newest first. Each is a card: the author's avatar and handle,
-  the title, one line of description, how many pieces, and the first three titles.
-  One action on the card: *Save to my library*.
-- **Writers to follow**, later. Same idea, one row per source.
+- **Lists**: reading lists, newest first. A row is the author's avatar and handle,
+  the title, and one line of description. Open one and the middle column shows the
+  whole list, with one action: *Save to my library*.
+- **People**: the readers behind those lists, most recent output first. A row is the
+  avatar, the display name and handle, the bio, and a *Follow* button.
+- **Following**: the same feed, filtered to the readers you chose.
 
 It is not a feed. A list is a finished thing somebody made, not a stream, and
 nothing appears in Discover because it is new. There is no infinite scroll and no
 ranking; if it grows past a screen, it grows by lists being published, and it can
 be browsed by subject.
+
+### Following
+
+Following is the **subscription** case, the one kind of growth the product rule
+allows, because the reader chose the source. It means one thing: the people you
+follow show up under Following. There are no notifications, no unread count, and
+nothing arrives on its own. A reader is in People only because they published a
+list, so an empty directory stays empty rather than filling with inactive
+accounts.
+
+The edge is between users, stored in `follows`, and it is idempotent. You cannot
+follow yourself. Following never exposes a library: the only thing another reader
+can see is a published list, counted in followers because the count is about the
+public page, not about anything private.
 
 ## Publishing a list
 
@@ -180,7 +196,8 @@ is the smallest set that makes it work.
 - **Edit a list**: title, description, items, order, notes.
 - **Unpublish a list**, which takes the page down and keeps the pieces in your
   library. Publishing is not a commitment.
-- **Stop following a source**, later.
+- **Follow a reader**, from People in Discover or from their profile, and
+  **stop following** from the same button. Built.
 
 ### Privacy
 

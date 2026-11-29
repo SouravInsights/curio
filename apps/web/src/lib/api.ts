@@ -23,6 +23,7 @@ import {
   type PublicList,
   type PublicListItem,
   type PublicProfile,
+  type ReaderCard,
   type ReadingPlan,
   type ReadingPlanRead,
   type ReadingPlanRemember,
@@ -62,6 +63,7 @@ export type {
   PublicList,
   PublicListItem,
   PublicProfile,
+  ReaderCard,
   ReadingPlan,
   ReadingPlanRead,
   ReadingPlanRemember,
@@ -111,6 +113,10 @@ export const updateMe = (patch: {
 /** Published lists from every reader, newest first. Public. */
 export const discoverLists = (limit?: number): Promise<DiscoverList[]> => api.lists.discover(limit);
 
+/** Published lists by the readers the reader follows. */
+export const followingLists = (limit?: number): Promise<DiscoverList[]> =>
+  api.lists.following(limit);
+
 /** The reader's own lists, published or not. */
 export const myLists = (): Promise<MyList[]> => api.lists.mine();
 
@@ -146,8 +152,19 @@ export const saveList = (slug: string): Promise<SavedList> => api.lists.save(slu
 export const suggestListCopy = (documentIds: number[]): Promise<ListCopy | null> =>
   api.lists.suggest(documentIds);
 
+/** Readers to follow, most recent first. */
+export const listReaders = (limit?: number): Promise<ReaderCard[]> => api.profiles.list(limit);
+
 /** A reader's public profile. */
 export const getProfile = (handle: string): Promise<PublicProfile> => api.profiles.get(handle);
+
+/** Follow a reader. Their published lists show up under Following. */
+export const followReader = (handle: string): Promise<{ ok: boolean; following: boolean }> =>
+  api.profiles.follow(handle);
+
+/** Stop following a reader. */
+export const unfollowReader = (handle: string): Promise<{ ok: boolean; following: boolean }> =>
+  api.profiles.unfollow(handle);
 
 export async function signIn(email: string, password: string): Promise<void> {
   const res = await fetch("/api/auth/sign-in/email", {
