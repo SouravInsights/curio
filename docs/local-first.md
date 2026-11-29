@@ -174,6 +174,10 @@ GET /api/v1/sync/pull?since=<cursor>
 
 Cursor is `(updatedAt, id)`, monotonic per row. Every table needs `updatedAt`;
 deletes need a tombstone (`deletedAt`) so the client learns about them — the one
+for documents is `hiddenAt`: a soft-hide rides the change feed as `hidden`, and
+every client drops the row. A hard SQL delete is invisible to sync and leaves
+the row on every screen that already pulled it, so nothing is ever hard-deleted,
+only hidden — the one
 schema cost of this design. A `library_events` table written by a trigger is the
 robust upgrade when app-code writes get forgotten; not needed yet.
 
