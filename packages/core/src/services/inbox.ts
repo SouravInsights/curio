@@ -100,7 +100,7 @@ function senderAddress(from: string | undefined): string {
 }
 
 /** The addresses this library's reader writes from: account email + plan override. */
-async function readerAddresses(libraryId: number): Promise<Set<string>> {
+export async function readerAddresses(libraryId: number): Promise<Set<string>> {
   const [row] = await db
     .select({ email: user.email, planEmail: libraries.planEmail })
     .from(libraries)
@@ -114,6 +114,15 @@ async function readerAddresses(libraryId: number): Promise<Set<string>> {
 
 /** A subject that announces a forward: filed as reading, not answered as mail. */
 const FORWARD_RE = /^\s*(fwd?|fw)\s*:/i;
+
+/** Reader mail, by its envelope: from a known address, and not a forward. */
+export function isReaderMail(
+  readers: Set<string>,
+  from: string | undefined,
+  subject: string | undefined,
+): boolean {
+  return readers.has(senderAddress(from).toLowerCase()) && !FORWARD_RE.test(subject ?? "");
+}
 
 /** One email body through the read seam. HTML first, plain text as the floor. */
 async function bodyToMarkdown(
@@ -175,6 +184,40 @@ async function answerReaderMail(scope: Scope, message: AgentMailMessage): Promis
   return answer;
 }
 
+/**
+ * One reader mail, answered and filed — the whole conversation flow, shared by
+ * the poll and the signed webhook. Answered mail is filed as a note, which is
+ * also how a second delivery of the same mail becomes a no-op. A collision
+ * between the poll and the webhook ends at the unique (library, external_id),
+ * and the loser just counts a skip.
+ */
+export async function handleReaderMail(
+  scope: Scope,
+  message: AgentMailMessage,
+): Promise<"answered" | "skipped"> {
+  const externalId = importExternalId("newsletter", normalizeMessageId(message.message_id));
+  const [existing] = await db
+    .select({ id: documents.id })
+    .from(documents)
+    .where(and(eq(documents.libraryId, scope.libraryId), eq(documents.externalId, externalId)))
+    .limit(1);
+  if (existing) return "skipped";
+
+  const answer = await answerReaderMail(scope, message);
+  const { id } = await addDocument(scope.libraryId, {
+    kind: "note",
+    externalId,
+    title: message.subject ?? "(no subject)",
+    author: senderName(message.from),
+    markdown: `## ${message.subject ?? "(no subject)"}\n\n${(message.extracted_text ?? message.text ?? "").trim()}\n\n---\n\n${answer}`,
+    sourceHandle: senderAddress(message.from) || undefined,
+    addedAt: message.timestamp ? new Date(message.timestamp) : undefined,
+  });
+  const row = await documentRow(id);
+  if (row) await buildDocument(row, {});
+  return "answered";
+}
+
 /** File the mail that is new since the database last saw it; answer the reader's. */
 export async function syncInbox(scope: Scope, opts: { limit?: number } = {}): Promise<InboxSyncResult> {
   const limit = Math.max(1, Math.min(opts.limit ?? SYNC_WINDOW, 100));
@@ -222,28 +265,15 @@ export async function syncInbox(scope: Scope, opts: { limit?: number } = {}): Pr
     senderAddress(item.from).toLowerCase() === ownAddress;
 
   // Conversations first: the reader wrote to their agent, so answer in minutes.
-  for (const item of fresh.filter((item) => !isOwn(item) && isConversation(item))) {
-    const externalId = importExternalId("newsletter", normalizeMessageId(item.message_id));
+  for (const item of fresh.filter((entry) => !isOwn(entry) && isConversation(entry))) {
     try {
       const message = await fetchMessage(item);
       if (!message) {
         result.skipped++;
         continue;
       }
-      const answer = await answerReaderMail(scope, message);
-      const { id } = await addDocument(scope.libraryId, {
-        kind: "note",
-        externalId,
-        title: message.subject ?? "(no subject)",
-        author: senderName(message.from),
-        markdown: `## ${message.subject ?? "(no subject)"}\n\n${(message.extracted_text ?? message.text ?? "").trim()}\n\n---\n\n${answer}`,
-        sourceHandle: senderAddress(message.from) || undefined,
-        addedAt: message.timestamp ? new Date(message.timestamp) : undefined,
-      });
-      filed.add(externalId);
-      const row = await documentRow(id);
-      if (row) await buildDocument(row, {});
-      result.answered++;
+      if ((await handleReaderMail(scope, message)) === "answered") result.answered++;
+      else result.existing++;
     } catch (error) {
       console.warn("inbox sync: answering a mail failed", {
         messageId: item.message_id,

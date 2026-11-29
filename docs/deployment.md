@@ -28,6 +28,7 @@ flowchart LR
 | `CURIO_FROM_EMAIL` | optional | The sender. Defaults to Resend's `onboarding@resend.dev`. |
 | `CURIO_INBOX` | inbox | The agent's own address — where newsletters and forwards land. |
 | `AGENTMAIL_API_KEY` | inbox, unless connector | Reads the mailbox. Not needed on a Sprite that routes through the AgentMail connector. |
+| `AGENTMAIL_WEBHOOK_SECRET` | instant replies | Svix signing secret for `POST /api/v1/webhooks/agentmail`. Set once; mail is answered the moment it lands instead of at the next poll. |
 | `SPRITES_AGENTMAIL_URL` | inbox, on a Sprite | The AgentMail connector gateway base. Replaces the key. |
 | `FIRECRAWL_API_KEY` | scout, unless connector | Searches the web for the `scout_web` tool. Not needed on a Sprite with the Firecrawl connector. |
 | `SPRITES_FIRECRAWL_URL` | scout, on a Sprite | The Firecrawl connector gateway base. Replaces the key. |
@@ -197,6 +198,14 @@ files each new issue as a newsletter through the same `read` seam a web page
 takes, and lets the database's unique `(library, external_id)` make re-polls
 no-ops. Mail from the reader's own address is answered first — conversation
 outranks filing, so a reply lands in minutes, not behind a batch of builds.
+
+For answers the moment mail lands, sign one endpoint in the AgentMail console
+(Svix): `{SPRITE_URL}/api/v1/webhooks/agentmail`, subscribed to
+`message.received` only, and put its signing secret in
+`AGENTMAIL_WEBHOOK_SECRET`. The route verifies against it and answers in the
+background; the poll stays on as the backstop for anything missed. Creating
+the webhook is the one AgentMail action that cannot go through the connector —
+it is a console click, done once, and the key never touches the box.
 Newsletters are subscribed to this address; the reader never exports or
 forwards anything. A direct `AGENTMAIL_API_KEY` works the same off-Sprite —
 `services/inbox.ts` reads the env, like the other two.
