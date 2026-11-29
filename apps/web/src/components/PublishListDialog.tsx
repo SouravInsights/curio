@@ -365,7 +365,7 @@ export function PublishListDialog({
                 that scrolls. */}
             <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
               {/* The artifact: what the reader is building. */}
-              <div className="flex flex-col md:min-h-0 md:w-[42%] md:flex-none md:border-r md:border-border">
+              <div className="flex min-w-0 flex-col md:min-h-0 md:w-[42%] md:flex-none md:border-r md:border-border">
                 {/* The list's own fields. No handle, no profile step. */}
                 <div className="shrink-0 px-5 pb-3 pt-1">
                   <div className="flex flex-col gap-2.5">
@@ -440,7 +440,7 @@ export function PublishListDialog({
                     column's own scroll container. */}
                 <motion.div
                   layoutScroll
-                  className="scroll-contain px-5 pb-3 md:min-h-0 md:flex-1 md:overflow-y-auto"
+                  className="scroll-contain min-w-0 px-5 pb-3 md:min-h-0 md:flex-1 md:overflow-y-auto"
                 >
                   {picked.length === 0 ? (
                     <EmptyTray />
@@ -476,7 +476,7 @@ export function PublishListDialog({
               </div>
 
               {/* The source: one tap per piece, numbered in place. */}
-              <div className="flex flex-col border-t border-border md:min-h-0 md:flex-1 md:border-t-0">
+              <div className="flex min-w-0 flex-col border-t border-border md:min-h-0 md:flex-1 md:border-t-0">
                 <div className="shrink-0 px-5 pb-2 pt-4">
                   <div className="flex items-baseline justify-between gap-3">
                     <h3 className="type-label">Add from your library</h3>
@@ -495,7 +495,7 @@ export function PublishListDialog({
                     />
                   </div>
                 </div>
-                <div className="scroll-contain px-3 pb-3 md:min-h-0 md:flex-1 md:overflow-y-auto">
+                <div className="scroll-contain min-w-0 px-3 pb-3 md:min-h-0 md:flex-1 md:overflow-y-auto">
                   {localItems === undefined ? (
                     <p className="type-caption px-2 py-4 text-faint-foreground">Reading…</p>
                   ) : candidates.length === 0 ? (
@@ -505,7 +505,7 @@ export function PublishListDialog({
                         : "Your library is empty. Add a link first, then publish it."}
                     </p>
                   ) : (
-                    <div className="flex flex-col gap-1">
+                    <div className="flex min-w-0 flex-col gap-1">
                       {candidates.map((row) => {
                         const key = `d:${row.id}`;
                         const checked = orderOf.has(key);
@@ -517,7 +517,7 @@ export function PublishListDialog({
                             aria-pressed={checked}
                             aria-label={`${checked ? "Remove" : "Add"} ${row.title || row.url || "Untitled"}`}
                             className={cn(
-                              "group flex w-full items-center gap-2.5 rounded-[var(--radius-row)] px-2 py-2 text-left transition-colors",
+                              "group flex w-full min-w-0 items-center gap-2.5 rounded-[var(--radius-row)] px-2 py-2 text-left transition-colors",
                               checked ? "bg-foreground/[0.06]" : "hover:bg-foreground/[0.04]",
                             )}
                           >
