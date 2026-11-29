@@ -39,9 +39,11 @@ const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        // The motion lives in keyframes (tokens.css): the translate-* classes
-        // set the resting centre, the animation owns every frame between —
-        // split ownership is what made the old slide+zoom drift diagonally.
+        // The motion lives in keyframes (tokens.css) that carry only the
+        // gesture: v4's translate-* utilities emit the `translate` property,
+        // a channel an animation's `transform` COMPOSES with, not replaces —
+        // a keyframe repeating the −50%,−50% centring doubles the offset.
+        // The utility owns the place; the animation owns the trip.
         "fixed left-[50%] top-[50%] z-[var(--z-modal)] grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 rounded-[var(--radius-panel)] bg-popover p-6 text-popover-foreground shadow-panel data-[state=open]:animate-[dialog-in_200ms_var(--ease-enter)_both] data-[state=closed]:animate-[dialog-out_150ms_ease-in_both]",
         className,
       )}

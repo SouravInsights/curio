@@ -11,7 +11,9 @@ import {
   Tag,
 } from "@phosphor-icons/react";
 import { Button } from "@curio/ui/components/button";
+import { Kbd } from "@curio/ui/components/kbd";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@curio/ui/components/tooltip";
+import { keyFor } from "@/lib/shortcuts";
 import { ThemeToggle } from "./ThemeToggle";
 import { Curio } from "@curio/ui/components/curio/mascot";
 import { cn } from "@curio/ui/lib/utils";
@@ -23,14 +25,14 @@ import { cn } from "@curio/ui/lib/utils";
  * no destination.
  */
 const ITEMS = [
-  { id: "today", label: "Today", Icon: SunHorizon },
-  { id: "library", label: "Library", Icon: Books },
-  { id: "search", label: "Search", Icon: MagnifyingGlass },
-  { id: "discover", label: "Discover", Icon: Compass },
-  { id: "curio", label: "Ask", Icon: Sparkle },
-  { id: "highlights", label: "Highlights", Icon: Highlighter },
-  { id: "review", label: "Review", Icon: Cards },
-  { id: "topics", label: "Topics", Icon: Tag },
+  { id: "today", label: "Today", Icon: SunHorizon, keys: keyFor("today") },
+  { id: "library", label: "Library", Icon: Books, keys: keyFor("library") },
+  { id: "search", label: "Search", Icon: MagnifyingGlass, keys: keyFor("search") },
+  { id: "discover", label: "Discover", Icon: Compass, keys: keyFor("discover") },
+  { id: "curio", label: "Ask", Icon: Sparkle, keys: keyFor("curio") },
+  { id: "highlights", label: "Highlights", Icon: Highlighter, keys: keyFor("highlights") },
+  { id: "review", label: "Review", Icon: Cards, keys: keyFor("review") },
+  { id: "topics", label: "Topics", Icon: Tag, keys: keyFor("topics") },
 ] as const;
 
 /** The global rail. Destinations are Curio's; the frame is the app's. */
@@ -44,8 +46,15 @@ export function NavRail({ view, onView }: { view: string; onView: (view: string)
         <Curio size={30} still />
       </div>
 
-      {ITEMS.map(({ id, label, Icon }) => (
-        <RailButton key={id} id={id} label={label} active={view === id} onClick={() => onView(id)}>
+      {ITEMS.map(({ id, label, Icon, keys }) => (
+        <RailButton
+          key={id}
+          id={id}
+          label={label}
+          keys={keys}
+          active={view === id}
+          onClick={() => onView(id)}
+        >
           <Icon className="h-[18px] w-[18px]" weight={view === id ? "fill" : "regular"} />
         </RailButton>
       ))}
@@ -57,6 +66,7 @@ export function NavRail({ view, onView }: { view: string; onView: (view: string)
       <RailButton
         id="settings"
         label="Settings"
+        keys={keyFor("settings")}
         active={view === "settings"}
         onClick={() => onView("settings")}
       >
@@ -87,12 +97,14 @@ export function NavRail({ view, onView }: { view: string; onView: (view: string)
 function RailButton({
   id,
   label,
+  keys,
   active,
   onClick,
   children,
 }: {
   id: string;
   label: string;
+  keys?: string;
   active: boolean;
   onClick: () => void;
   children: React.ReactNode;
@@ -114,8 +126,9 @@ function RailButton({
           {children}
         </Button>
       </TooltipTrigger>
-      <TooltipContent side="right" data-id={id}>
+      <TooltipContent side="right" data-id={id} className="flex items-center gap-2">
         {label}
+        {keys ? <Kbd>{keys}</Kbd> : null}
       </TooltipContent>
     </Tooltip>
   );

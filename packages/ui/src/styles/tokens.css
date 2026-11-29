@@ -280,9 +280,12 @@
  * paper being set down, not a window spawning — and leaves by lifting a hair
  * and fading faster. The scrim only ever fades.
  *
- * The keyframes carry the −50%,−50% centring themselves: tailwind's
- * `translate-*` utilities and an animation's transform do not compose, and a
- * frame owned by the wrong one is the diagonal drift you feel on open.
+ * Keyframes carry ONLY the gesture, never the centring. Tailwind v4's
+ * `translate-*` utilities emit the CSS `translate` property, and keyframes
+ * animate `transform` — two channels that COMPOSE, not override. A keyframe
+ * that repeats the −50%,−50% doubles the offset (the parked panel bug), and
+ * one that fights it per-axis is the diagonal drift the old slide+zoom soup
+ * had. Deltas only; the utility owns the place, the animation owns the trip.
  */
 @keyframes dialog-overlay-in {
   from {
@@ -297,16 +300,16 @@
 @keyframes dialog-in {
   from {
     opacity: 0;
-    transform: translate(-50%, calc(-50% + 8px)) scale(0.965);
+    transform: translateY(8px) scale(0.965);
   }
   to {
     opacity: 1;
-    transform: translate(-50%, -50%) scale(1);
+    transform: none;
   }
 }
 @keyframes dialog-out {
   to {
     opacity: 0;
-    transform: translate(-50%, calc(-50% - 4px)) scale(0.985);
+    transform: translateY(-4px) scale(0.985);
   }
 }

@@ -597,8 +597,15 @@ mark.hl {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  ::before,
+  ::after {
     transition: none !important;
+    /* Some motion arrives via arbitrary animate-[...] utilities (the dialog,
+       the sheet) with no class to name — squash every animation to one
+       instant frame instead of naming each. */
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
   }
   .skeleton-shimmer,
   .shimmer-text,
@@ -615,6 +622,22 @@ mark.hl {
  * The flash a cited line gets when the agent opens it. Transient, so it reads as
  * "here" and then leaves the page alone.
  */
+/*
+ * The keymap sheet's entrance: the panel lands whole, then its groups settle
+ * in three beats — 80ms apart, 4px up, 280ms each. A sheet a reader opens
+ * rarely may stage itself; one they open ten times an hour may not.
+ */
+@keyframes sheet-section-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @keyframes curio-cite-flash {
   0% {
     background-color: color-mix(in oklab, #eab308 38%, transparent);

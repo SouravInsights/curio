@@ -392,7 +392,9 @@ export function ListPane({
                     <ListChecks className="h-4 w-4" />
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent side="bottom">Select pieces</TooltipContent>
+                <TooltipContent side="bottom" className="flex items-center gap-2">
+                  Select pieces <Kbd>{keyFor("select")}</Kbd>
+                </TooltipContent>
               </Tooltip>
             ) : null}
 
@@ -408,7 +410,9 @@ export function ListPane({
                     <NotePencil className="h-4 w-4" />
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent side="bottom">Publish a list</TooltipContent>
+                <TooltipContent side="bottom" className="flex items-center gap-2">
+                  Publish a list <Kbd>{keyFor("publish")}</Kbd>
+                </TooltipContent>
               </Tooltip>
             ) : null}
           </div>
@@ -503,9 +507,11 @@ export function ListPane({
                           // affordance; it is already where you are.
                           !selected && "hover:bg-foreground/[0.03]",
                           (selected || beforeSelected) && "border-transparent",
-                          // `shadow-lift`, not `shadow-[var(…)]`: the bracket
-                          // form parses as a shadow colour and renders nothing,
-                          // which is why the tokens become scale utilities.
+                          // `shadow-lift`, never the bracket-var spelling: it
+                          // parses as a shadow COLOUR and renders nothing — the
+                          // tokens become scale utilities for that reason. And
+                          // the spelling stays out of comments too: Tailwind's
+                          // scanner reads them and emits it as a real class.
                           selected && "isolate bg-background shadow-lift",
                           picked && "bg-foreground/[0.06]",
                         )}

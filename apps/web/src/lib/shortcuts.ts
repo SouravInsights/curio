@@ -21,12 +21,17 @@ export type ShortcutId =
   | "star"
   | "read"
   | "archive"
+  | "select"
+  | "publish"
   | "focus"
   | "rail"
   | "theme"
   | "help"
   | "search"
+  | "today"
   | "library"
+  | "discover"
+  | "curio"
   | "highlights"
   | "review"
   | "topics"
@@ -53,7 +58,8 @@ export interface Shortcut {
 
 export const SHORTCUTS: Shortcut[] = [
   { id: "palette", label: "Search or run a command", keys: "⌘K", key: "k", mod: true, alt: ["/"], group: "General" },
-  { id: "help", label: "Keyboard shortcuts", keys: "?", key: "?", group: "General" },
+  // `?` is Shift+/ on a US layout — secretly a chord. H is the no-shift door.
+  { id: "help", label: "Keyboard shortcuts", keys: "?", key: "?", alt: ["h"], group: "General" },
   { id: "ask", label: "Ask Curio", keys: "A", key: "a", group: "Document" },
   // j/k page the pile from anywhere — Gmail's pair, and the one a reader's
   // hand learns in a minute. Arrows work too, inside the list.
@@ -63,11 +69,18 @@ export const SHORTCUTS: Shortcut[] = [
   { id: "star", label: "Star or unstar", keys: "S", key: "s", group: "Document", needsDocument: true },
   { id: "read", label: "Mark read or unread", keys: "M", key: "m", group: "Document", needsDocument: true },
   { id: "archive", label: "Archive or unarchive", keys: "E", key: "e", group: "Document", needsDocument: true },
+  { id: "select", label: "Select pieces to publish", keys: "X", key: "x", group: "Document" },
+  { id: "publish", label: "Publish a list", keys: "P", key: "p", group: "Document" },
   { id: "focus", label: "Focus mode", keys: "F", key: "f", group: "View" },
   { id: "rail", label: "Toggle the agent rail", keys: "⌘I", key: "i", mod: true, group: "View" },
   { id: "theme", label: "Toggle light and dark", keys: "⌘J", key: "j", mod: true, group: "View" },
-  { id: "search", label: "Go to search", keys: "G S", key: "s", prefix: "g", group: "View" },
+  // Destinations, in the rail's own order. G + the surface's letter, Gmail's
+  // convention; today takes B — briefing, T is topics'.
+  { id: "today", label: "Go to today", keys: "G B", key: "b", prefix: "g", group: "View" },
   { id: "library", label: "Go to library", keys: "G L", key: "l", prefix: "g", group: "View" },
+  { id: "search", label: "Go to search", keys: "G S", key: "s", prefix: "g", group: "View" },
+  { id: "discover", label: "Go to Discover", keys: "G D", key: "d", prefix: "g", group: "View" },
+  { id: "curio", label: "Go to Curio", keys: "G C", key: "c", prefix: "g", group: "View" },
   { id: "highlights", label: "Go to highlights", keys: "G H", key: "h", prefix: "g", group: "View" },
   { id: "review", label: "Go to review", keys: "G R", key: "r", prefix: "g", group: "View" },
   { id: "topics", label: "Go to topics", keys: "G T", key: "t", prefix: "g", group: "View" },

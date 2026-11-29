@@ -51,9 +51,10 @@ ruling — putting a ring on it reads as a spreadsheet selection, not as paper.
 
 The scrim only fades. The panel arrives from 8px below at 96.5% scale, 200ms
 on `--ease-enter`; it leaves by lifting 4px at 98.5% scale, 150ms. The
-keyframes carry the centring translate themselves: utility translates and an
-animation's transform do not compose, and the frame owned by the wrong one is
-the diagonal drift you can feel on open.
+keyframes carry ONLY the gesture, never the centring: Tailwind v4's
+`translate-*` utilities emit the CSS `translate` property, which an
+animation's `transform` composes with instead of replacing — a keyframe that
+repeats the −50%,−50% parks the panel one width off-centre.
 
 ## Type
 

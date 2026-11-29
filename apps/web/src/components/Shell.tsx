@@ -69,7 +69,7 @@ import { PublishListDialog } from "./PublishListDialog";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { CommandPalette } from "./CommandPalette";
 import { isDark, toggleTheme } from "@/lib/theme";
-import { SHORTCUTS, keyFor } from "@/lib/shortcuts";
+import { SHORTCUTS, keyFor, type ShortcutId } from "@/lib/shortcuts";
 import { SignIn } from "./SignIn";
 import { useQueryClient } from "@tanstack/react-query";
 import { useUiState } from "@/lib/store";
@@ -424,28 +424,78 @@ export function Shell() {
 
       // While the shortcuts sheet is up, no action key may fire beneath it —
       // an S that stars a document you cannot see is a lie, not a shortcut.
-      // `?` toggles the sheet closed; Radix owns Escape.
+      // The keys that open it also close it; Radix owns Escape.
       if (shortcutsOpen) {
-        if (!mod && key === "?") setShortcutsOpen(false);
+        if (!mod && (key === "?" || key === "h")) setShortcutsOpen(false);
         return;
       }
 
-      // Escape leaves the library's picker before anything else claims it.
-      if (event.key === "Escape" && selectMode) {
+      // Escape disarms a pending G, then leaves the library's picker before
+      // anything else claims it.
+      if (event.key === "Escape") {
+        disarmPrefix();
+        if (selectMode) {
+          event.preventDefault();
+          exitSelect();
+        }
+        return;
+      }
+
+      // Two-key destinations, Gmail's `G L`: a bare `g` only arms the prefix
+      // for a beat. The next key must then name a prefixed shortcut, and it is
+      // consumed by the sequence even when it names none — an S after G is a
+      // mistyped destination, not a star on the open piece. A prefixed entry
+      // never fires from a single stroke, so the sheet's "G R" and the app's
+      // R can never disagree about what either does.
+      if (!mod && key === "g") {
         event.preventDefault();
-        exitSelect();
+        armPrefix();
+        return;
+      }
+      if (prefixArmed) {
+        disarmPrefix();
+        const sequence = SHORTCUTS.find(
+          (shortcut) => shortcut.prefix === "g" && !shortcut.mod && shortcut.key === key,
+        );
+        if (sequence) {
+          event.preventDefault();
+          dispatch(sequence.id);
+        }
         return;
       }
 
       const match = SHORTCUTS.find(
         (shortcut) =>
-          Boolean(shortcut.mod) === mod && (shortcut.key === key || shortcut.alt?.includes(key)),
+          !shortcut.prefix &&
+          Boolean(shortcut.mod) === mod &&
+          (shortcut.key === key || shortcut.alt?.includes(key)),
       );
       if (!match) return;
       if (match.needsDocument && selectedId === null) return;
 
       event.preventDefault();
-      switch (match.id) {
+      dispatch(match.id);
+    }
+
+    // The prefix's memory: armed by `g`, forgotten a second later — long
+    // enough for a slow second key, short enough that a stray `g` minutes
+    // later is just a typo.
+    let prefixArmed = false;
+    let prefixTimer: ReturnType<typeof setTimeout> | undefined;
+    const armPrefix = () => {
+      prefixArmed = true;
+      clearTimeout(prefixTimer);
+      prefixTimer = setTimeout(() => {
+        prefixArmed = false;
+      }, 1000);
+    };
+    const disarmPrefix = () => {
+      prefixArmed = false;
+      clearTimeout(prefixTimer);
+    };
+
+    function dispatch(id: ShortcutId) {
+      switch (id) {
         case "palette":
           setPaletteOpen((open) => !open);
           break;
@@ -472,7 +522,7 @@ export function Shell() {
           if (selectMode || items.length === 0) break;
           if (view !== "library" && view !== "search") break;
           const row = items.findIndex((item) => item.id === selectedId);
-          const step = key === "j" ? 1 : -1;
+          const step = id === "next" ? 1 : -1;
           const to =
             row === -1
               ? step === 1
@@ -492,8 +542,26 @@ export function Shell() {
         case "read":
           handleMarkRead();
           break;
+        // Destinations: the registry id is the view's own name, so any
+        // rail surface is one case, once.
+        case "today":
+        case "library":
+        case "search":
+        case "discover":
+        case "curio":
+        case "highlights":
         case "review":
-          chooseView("review");
+        case "topics":
+        case "settings":
+          chooseView(id);
+          break;
+        case "select":
+          // X is the picker's front door, Gmail's select key — and it only
+          // exists where the pile does.
+          if (view === "library" && !selectMode) enterSelect();
+          break;
+        case "publish":
+          if (view === "library" && !selectMode) setPublish({});
           break;
         case "open": {
           const url = doc?.url;
@@ -502,8 +570,12 @@ export function Shell() {
         }
       }
     }
+
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      clearTimeout(prefixTimer);
+    };
   }, [selectedId, doc, items, focus, askOpen, selectMode, shortcutsOpen, view]);
 
   async function handleAddLink(url: string) {

@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { Moon, Sun } from "@phosphor-icons/react";
 import { Button } from "@curio/ui/components/ui/button";
+import { Kbd } from "@curio/ui/components/ui/kbd";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@curio/ui/components/ui/tooltip";
+import { keyFor } from "@/lib/shortcuts";
 import { isDark, toggleTheme } from "@/lib/theme";
 
 /**
@@ -34,7 +36,9 @@ export function ThemeToggle() {
           {dark ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
         </Button>
       </TooltipTrigger>
-      <TooltipContent side="right">{dark ? "Light" : "Dark"}</TooltipContent>
+      <TooltipContent side="right" className="flex items-center gap-2">
+        {dark ? "Light" : "Dark"} <Kbd>{keyFor("theme")}</Kbd>
+      </TooltipContent>
     </Tooltip>
   );
 }
