@@ -79,10 +79,14 @@ const webhooks: FastifyPluginAsyncTypebox = async (fastify) => {
         return reply.code(401).send({ error: { code: "unauthorized", message: "Bad webhook signature." } });
       }
       const key = Buffer.from(secret.replace(/^whsec_/, ""), "base64");
-      const expected = createHmac("sha256", key).update(`${id}.${timestamp}.${raw}`).digest();
-      const valid = signatures
-        .split(" ")
-        .some((token) => token.startsWith("v1,") && timingSafeEqual(Buffer.from(token.slice(3)), expected));
+      const expected = Buffer.from(
+        createHmac("sha256", key).update(`${id}.${timestamp}.${raw}`).digest("base64"),
+      );
+      const valid = signatures.split(" ").some((token) => {
+        if (!token.startsWith("v1,")) return false;
+        const candidate = Buffer.from(token.slice(3));
+        return candidate.length === expected.length && timingSafeEqual(candidate, expected);
+      });
       if (!valid) {
         return reply.code(401).send({ error: { code: "unauthorized", message: "Bad webhook signature." } });
       }
