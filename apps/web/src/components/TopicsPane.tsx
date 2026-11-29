@@ -57,7 +57,7 @@ function TopicIndex({ onBrowse }: { onBrowse: (next: { topic?: string }) => void
         <h1 className="type-heading truncate">Topics</h1>
       </header>
 
-      <div className="min-h-0 flex-1 scroll-contain overflow-y-auto px-3 pb-6">
+      <div className="min-h-0 flex-1 scroll-contain scroll-thin overflow-y-auto px-3 pb-6">
         {topics === undefined ? (
           <SkeletonGroup label="Reading your library">
             <div className="flex flex-wrap gap-1.5 pt-3">
@@ -147,7 +147,7 @@ function TopicDocuments({
         ) : null}
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-1 scroll-contain overflow-y-auto p-1 pb-6">
+      <div className="flex min-h-0 flex-1 flex-col gap-1 scroll-contain scroll-thin overflow-y-auto p-1 pb-6">
         {loading ? (
           <SkeletonGroup label="Loading documents">
             {Array.from({ length: 6 }).map((_, i) => (

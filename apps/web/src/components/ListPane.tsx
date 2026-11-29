@@ -68,7 +68,7 @@ function MetaLine({ item }: { item: LibraryItem }) {
   const time = readingTimeOf(item);
   return (
     <span className="flex w-full items-baseline justify-between gap-3">
-      <span className="type-meta fade-truncate min-w-0 flex-1 text-faint-foreground">
+      <span className="type-meta fade-truncate min-w-0 flex-1 text-muted-foreground">
         {/* A saved list reads as a recommendation, not an import: the handle
             that recommended it comes first. */}
         {item.sourceHandle ? (
@@ -79,12 +79,16 @@ function MetaLine({ item }: { item: LibraryItem }) {
         {provenanceOf(item)}
       </span>
       {time ? (
-        <span className="type-meta flex-none tabular-nums text-faint-foreground">{time}</span>
+        <span className="type-meta flex-none tabular-nums text-muted-foreground">{time}</span>
       ) : null}
     </span>
   );
 }
 
+/**
+ * The source mark. Full strength on purpose: a favicon is a way into a piece,
+ * and a row of half-faded ones reads as a row of disabled buttons.
+ */
 function Favicon({ item }: { item: LibraryItem }) {
   const host = hostOf(item.url);
   if (!host) {
@@ -103,6 +107,15 @@ function Favicon({ item }: { item: LibraryItem }) {
     />
   );
 }
+
+/**
+ * The row's shape, shared by the real rows, the skeleton and the pending row so
+ * they cannot drift. Flat with a hairline, not a rounded card: a long list reads
+ * as a list when every row starts on the same line and ends on the same rule,
+ * and it is the hairline that does that — not dimming anything.
+ */
+const ROW =
+  "relative flex w-full flex-col justify-center gap-1 border-b border-border/35 px-3 py-3 text-left transition-colors last:border-b-0";
 
 const FILTERS: { id: string | undefined; label: string; key: keyof LibraryCounts }[] = [
   { id: undefined, label: "All", key: "all" },
@@ -309,7 +322,7 @@ export function ListPane({
         </header>
       )}
 
-      <div className="flex min-h-0 flex-1 flex-col gap-1 scroll-contain overflow-y-auto p-1 pb-6">
+      <div className="flex min-h-0 flex-1 flex-col scroll-contain scroll-thin overflow-y-auto pb-6">
         {loading ? (
           <ListSkeleton rows={skeletonCount} />
         ) : (
@@ -340,6 +353,10 @@ export function ListPane({
                 // numbered badge the composer uses, so the two agree.
                 const order = selectedIds.indexOf(item.id) + 1;
                 const picked = selectMode && order > 0;
+                // A finished piece recedes. The library is about what you have
+                // not read, so the unread pile is what the eye should land on;
+                // a wall of equally bright titles says nothing about either.
+                const read = item.readState === "read";
                 return (
                   // The preview is a HoverCard: Radix owns the delay and the
                   // positioning, and the panel is portaled so the list's scroll
@@ -359,7 +376,8 @@ export function ListPane({
                         aria-current={!selectMode && item.id === selectedId}
                         aria-pressed={selectMode ? picked : undefined}
                         className={cn(
-                          "list-row",
+                          ROW,
+                          "hover:bg-foreground/[0.03]",
                           !selectMode && item.id === selectedId && "bg-foreground/5",
                           picked && "bg-foreground/[0.06]",
                         )}
@@ -373,7 +391,12 @@ export function ListPane({
                               className="h-3.5 w-3.5 flex-none text-[var(--favorite)]"
                             />
                           ) : null}
-                          <span className="type-body fade-truncate min-w-0 flex-1 text-foreground">
+                          <span
+                            className={cn(
+                              "type-body fade-truncate min-w-0 flex-1",
+                              read ? "text-muted-foreground" : "text-foreground",
+                            )}
+                          >
                             {item.title || item.url || "Untitled"}
                           </span>
                           {selectMode ? (
@@ -394,7 +417,7 @@ export function ListPane({
                         {item.readProgress > 0 && item.readProgress < 100 ? (
                           <span
                             aria-hidden="true"
-                            className="absolute inset-x-2 bottom-0.5 h-[2px] overflow-hidden rounded-full bg-foreground/[0.08]"
+                            className="absolute inset-x-3 bottom-2 h-[2px] overflow-hidden rounded-full bg-foreground/[0.08]"
                           >
                             <span
                               className="block h-full rounded-full bg-green-600/70 dark:bg-green-500/70"
@@ -506,7 +529,7 @@ function ListSkeleton({ rows }: { rows: number }) {
       {Array.from({ length: rows }).map((_, i) => (
         <div
           key={i}
-          className="skeleton-row list-row pointer-events-none"
+          className={cn("skeleton-row pointer-events-none", ROW)}
           style={{ animationDelay: `${i * 60}ms` }}
         >
           <span className="flex w-full items-center gap-2.5">
@@ -527,7 +550,7 @@ function ListSkeleton({ rows }: { rows: number }) {
 function PendingRow({ url }: { url: string }) {
   const host = hostOf(url);
   return (
-    <div className="list-row" role="status" aria-live="polite">
+    <div className={ROW} role="status" aria-live="polite">
       <span className="flex w-full items-center gap-2.5">
         <Skeleton shimmer={false} className="h-5 w-5 flex-none rounded-[var(--radius-sm)]" />
         <ShimmerText className="type-body min-w-0 flex-1 truncate text-foreground">

@@ -48,7 +48,7 @@ export function DiscoverPane({ onOpenLibrary }: { onOpenLibrary: () => void }) {
         <h1 className="type-heading truncate">Discover</h1>
       </header>
 
-      <div className="min-h-0 flex-1 scroll-contain overflow-y-auto px-3 pb-8">
+      <div className="min-h-0 flex-1 scroll-contain scroll-thin overflow-y-auto px-3 pb-8">
         <p className="type-caption pt-3 text-faint-foreground">
           Reading lists other people published. Nothing here arrives unless you pick it up.
         </p>
