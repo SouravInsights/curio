@@ -1,11 +1,12 @@
 "use client";
 
-import { ArrowLeft, Hash } from "@phosphor-icons/react";
+import { ArrowLeft, Hash, NotePencil } from "@phosphor-icons/react";
 import { Button } from "@curio/ui/components/ui/button";
 import { useLocal } from "@/lib/local/provider";
 import { useLibraryItems } from "@/lib/local/items";
 import { useLocalTopics } from "@/lib/local/topics";
 import { Skeleton, SkeletonGroup } from "./Loading";
+import type { ListItemInput } from "@/lib/api";
 
 /**
  * Browse the library by subject.
@@ -21,11 +22,14 @@ export function TopicsPane({
   onBrowse,
   onOpen,
   onPrefetch,
+  onPublish,
 }: {
   topic?: string;
   onBrowse: (next: { topic?: string }) => void;
   onOpen: (id: number) => void;
   onPrefetch: (id: number) => void;
+  /** Publish this topic as a list: the topic is the title, its documents the members. */
+  onPublish?: (topic: string, items: ListItemInput[]) => void;
 }) {
   if (topic) {
     return (
@@ -34,6 +38,7 @@ export function TopicsPane({
         onBack={() => onBrowse({})}
         onOpen={onOpen}
         onPrefetch={onPrefetch}
+        onPublish={onPublish}
       />
     );
   }
@@ -95,16 +100,35 @@ function TopicDocuments({
   onBack,
   onOpen,
   onPrefetch,
+  onPublish,
 }: {
   topic: string;
   onBack: () => void;
   onOpen: (id: number) => void;
   onPrefetch: (id: number) => void;
+  onPublish?: (topic: string, items: ListItemInput[]) => void;
 }) {
   const { db } = useLocal();
   const localItems = useLibraryItems(db, { topic });
   const items = localItems ?? [];
   const loading = localItems === undefined;
+
+  /** The fastest possible path: the topic is the title, its documents the members. */
+  function publish() {
+    if (!onPublish || items.length === 0) return;
+    onPublish(
+      topic,
+      items.map((item) => ({
+        documentId: item.id,
+        externalId: item.externalId,
+        kind: item.kind,
+        title: item.title || item.url || "Untitled",
+        url: item.url,
+        site: item.site,
+        author: item.author,
+      })),
+    );
+  }
 
   return (
     <aside className="flex h-full min-w-0 flex-col bg-sidebar">
@@ -116,6 +140,11 @@ function TopicDocuments({
         <span className="type-caption ml-auto pr-2 tabular-nums text-faint-foreground">
           {items.length}
         </span>
+        {onPublish && items.length > 0 ? (
+          <Button variant="ghost" size="icon-sm" aria-label="Publish as a list" onClick={publish}>
+            <NotePencil className="h-4 w-4" />
+          </Button>
+        ) : null}
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col gap-1 scroll-contain overflow-y-auto p-1 pb-6">

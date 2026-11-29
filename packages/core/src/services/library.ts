@@ -75,6 +75,7 @@ export async function listLibrary(
       topics: documents.topics,
       questions: documents.questions,
       wordCount: documents.wordCount,
+      sourceHandle: documents.sourceHandle,
       addedAt: documents.addedAt,
     })
     .from(documents)
@@ -104,6 +105,8 @@ export interface DocumentChange {
   topics: string[] | null;
   questions: string[] | null;
   wordCount: number | null;
+  /** The handle a saved list came from, for the row's provenance line. */
+  sourceHandle: string | null;
   addedAt: number;
   hidden: boolean;
   updatedAt: number;
@@ -133,13 +136,19 @@ export async function pullDocuments(
       topics: documents.topics,
       questions: documents.questions,
       wordCount: documents.wordCount,
+      sourceHandle: documents.sourceHandle,
       addedAt: documents.addedAt,
       hiddenAt: documents.hiddenAt,
       updatedAt: documents.updatedAt,
       cursorTs: cursorTimestamp(documents.updatedAt),
     })
     .from(documents)
-    .where(and(eq(documents.libraryId, scope.libraryId), afterCursor(documents.updatedAt, documents.id, parsed)))
+    .where(
+      and(
+        eq(documents.libraryId, scope.libraryId),
+        afterCursor(documents.updatedAt, documents.id, parsed),
+      ),
+    )
     .orderBy(asc(documents.updatedAt), asc(documents.id))
     .limit(limit);
 
@@ -162,6 +171,7 @@ export async function pullDocuments(
       topics: row.topics,
       questions: row.questions,
       wordCount: row.wordCount,
+      sourceHandle: row.sourceHandle,
       addedAt: row.addedAt.getTime(),
       hidden: row.hiddenAt !== null,
       updatedAt: row.updatedAt.getTime(),
@@ -259,7 +269,14 @@ export async function libraryCounts(scope: Scope) {
       ),
     );
 
-  const counts = { all: 0, unread: 0, reading: 0, read: 0, archived: 0, starred: starred[0]?.n ?? 0 };
+  const counts = {
+    all: 0,
+    unread: 0,
+    reading: 0,
+    read: 0,
+    archived: 0,
+    starred: starred[0]?.n ?? 0,
+  };
   for (const row of rows) {
     if (row.readState !== "archived") counts.all += row.n;
     if (row.readState in counts) counts[row.readState as keyof typeof counts] = row.n;

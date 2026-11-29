@@ -1,0 +1,354 @@
+import type { FastifyPluginAsyncTypebox } from "@fastify/type-provider-typebox";
+import { Type } from "@sinclair/typebox";
+import { createError } from "evlog";
+import { useLogger } from "evlog/fastify";
+import {
+  discoverLists,
+  getPublicList,
+  getPublicProfile,
+  myListWithItems,
+  myLists,
+  publishList,
+  saveList,
+  unpublishList,
+} from "@curio/core/services/lists";
+import { suggestListCopy } from "@curio/core/services/list-copy";
+import { authOf } from "../../../plugins/auth";
+import { commonErrors } from "../../../schemas/response";
+
+/**
+ * Reading lists.
+ *
+ * Two audiences, one resource. A published list is **public** — `/lists/:slug`
+ * and `/lists/discover` take no credential, because the link is the thing people
+ * share. Everything that touches a library is behind `requireAuth`. The public
+ * responses are built from the list's own snapshot rows, so a reader's
+ * highlights, notes, reading state and persona are not reachable from here.
+ */
+
+const SlugParams = Type.Object({ slug: Type.String({ minLength: 1, maxLength: 80 }) });
+const IdParams = Type.Object({ id: Type.Integer({ minimum: 1 }) });
+
+const ListItemBody = Type.Object({
+  documentId: Type.Optional(Type.Union([Type.Integer({ minimum: 1 }), Type.Null()])),
+  externalId: Type.Optional(Type.String({ maxLength: 500 })),
+  kind: Type.Optional(Type.String({ maxLength: 32 })),
+  title: Type.String({ maxLength: 500 }),
+  url: Type.Optional(Type.Union([Type.String({ maxLength: 2000 }), Type.Null()])),
+  site: Type.Optional(Type.String({ maxLength: 200 })),
+  author: Type.Optional(Type.String({ maxLength: 200 })),
+  note: Type.Optional(Type.String({ maxLength: 1000 })),
+});
+
+const ListBody = Type.Object({
+  title: Type.String({ minLength: 1, maxLength: 200 }),
+  description: Type.Optional(Type.String({ maxLength: 600 })),
+  items: Type.Array(ListItemBody, { minItems: 1, maxItems: 200 }),
+});
+
+const lists: FastifyPluginAsyncTypebox = async (fastify) => {
+  // ── public ────────────────────────────────────────────────────────────────
+
+  fastify.get(
+    "/lists/discover",
+    {
+      schema: {
+        tags: ["lists"],
+        summary: "Published reading lists, newest first",
+        description:
+          "What other readers chose. No ranking and no feed: a list is a finished " +
+          "thing somebody made, ordered by when it was published. Public.",
+        querystring: Type.Object({
+          limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 100, default: 30 })),
+        }),
+        response: { ...commonErrors, 200: Type.Any() },
+      },
+    },
+    async (request) => {
+      const { limit } = request.query as { limit?: number };
+      const data = await discoverLists(limit ?? 30);
+      useLogger().set({ discover: { lists: data.length } });
+      return { data };
+    },
+  );
+
+  fastify.get(
+    "/lists/mine",
+    {
+      preHandler: fastify.requireAuth,
+      schema: {
+        tags: ["lists"],
+        summary: "The reader's own lists",
+        security: [{ bearerAuth: [] }],
+        response: { ...commonErrors, 200: Type.Any() },
+      },
+    },
+    async (request) => {
+      const { scope } = authOf(request);
+      const data = await myLists(scope);
+      useLogger().set({ lists: { own: data.length } });
+      return { data };
+    },
+  );
+
+  fastify.post(
+    "/lists/suggest",
+    {
+      preHandler: fastify.requireAuth,
+      config: { rateLimit: { max: 30, timeWindow: "1 minute" } },
+      schema: {
+        tags: ["lists"],
+        summary: "Suggest a title and a description for a list",
+        description:
+          "The quiet model call behind the composer: it reads the picked pieces and " +
+          "returns a title and a one-line description, written from what those pieces " +
+          "already say. Null when there is nothing to write from or no model is wired — " +
+          "the composer has its own fallback and never shows a failure.",
+        security: [{ bearerAuth: [] }],
+        body: Type.Object({
+          documentIds: Type.Array(Type.Integer({ minimum: 1 }), { minItems: 1, maxItems: 40 }),
+        }),
+        response: { ...commonErrors, 200: Type.Any() },
+      },
+    },
+    async (request) => {
+      const { scope } = authOf(request);
+      const data = await suggestListCopy(scope, request.body.documentIds);
+      useLogger().set({
+        list_copy: {
+          pieces: request.body.documentIds.length,
+          suggested: Boolean(data),
+          // `fallback` means the model was unavailable or shrugged; the fields
+          // still fill, so a null here is the only real failure.
+          source: data?.source ?? null,
+        },
+      });
+      return { data };
+    },
+  );
+
+  fastify.get(
+    "/lists/mine/:id",
+    {
+      preHandler: fastify.requireAuth,
+      schema: {
+        tags: ["lists"],
+        summary: "One of the reader's own lists, with its pieces",
+        description: "For the edit screen. Works for an unpublished list.",
+        security: [{ bearerAuth: [] }],
+        params: IdParams,
+        response: { ...commonErrors, 200: Type.Any() },
+      },
+    },
+    async (request) => {
+      const { scope } = authOf(request);
+      const data = await myListWithItems(scope, request.params.id);
+      if (!data) {
+        throw createError({
+          status: 404,
+          message: "not found",
+          why: "No list with that id in this library",
+          fix: "List your own lists and use one of their ids.",
+        });
+      }
+      return { data };
+    },
+  );
+
+  fastify.get(
+    "/lists/:slug",
+    {
+      schema: {
+        tags: ["lists"],
+        summary: "One published list",
+        description:
+          "The public page. Title, description, author, and the pieces in reading " +
+          "order with the author's notes. No sign-in, and no path from here into " +
+          "anyone's library. Public.",
+        params: SlugParams,
+        response: { ...commonErrors, 200: Type.Any() },
+      },
+    },
+    async (request) => {
+      const { slug } = request.params;
+      const data = await getPublicList(slug);
+      if (!data) {
+        useLogger().set({ list: { slug, found: false } });
+        throw createError({
+          status: 404,
+          message: "not found",
+          why: "No published list with that slug",
+          fix: "Check the link, or browse Discover for lists that are up.",
+        });
+      }
+      useLogger().set({ list: { slug, pieces: data.items.length } });
+      return { data };
+    },
+  );
+
+  fastify.get(
+    "/profiles/:handle",
+    {
+      schema: {
+        tags: ["lists"],
+        summary: "A reader's public profile",
+        description:
+          "The handle, the display name, the bio, the avatar look, and the published lists.",
+        params: Type.Object({ handle: Type.String({ minLength: 1, maxLength: 32 }) }),
+        response: { ...commonErrors, 200: Type.Any() },
+      },
+    },
+    async (request) => {
+      const { handle } = request.params;
+      const data = await getPublicProfile(handle);
+      if (!data) {
+        throw createError({
+          status: 404,
+          message: "not found",
+          why: "No reader with that handle",
+          fix: "Handles are chosen when a reader first publishes a list.",
+        });
+      }
+      useLogger().set({ profile: { handle: data.handle, lists: data.lists.length } });
+      return { data };
+    },
+  );
+
+  // ── the reader's own ───────────────────────────────────────────────────────
+
+  fastify.post(
+    "/lists",
+    {
+      preHandler: fastify.requireAuth,
+      config: { rateLimit: { max: 20, timeWindow: "1 minute" } },
+      schema: {
+        tags: ["lists"],
+        summary: "Publish a list",
+        description:
+          "One screen: title, description, and the pieces in reading order. The " +
+          "handle is derived from the display name on the first publish and can " +
+          "be changed later in Settings. Publishing is not a commitment — the " +
+          "list can be edited or taken down and the link keeps working.",
+        security: [{ bearerAuth: [] }],
+        body: ListBody,
+        response: { ...commonErrors, 201: Type.Any() },
+      },
+    },
+    async (request, reply) => {
+      const { scope, user } = authOf(request);
+      const result = await publishList(scope, request.body);
+      if (!result.ok) {
+        useLogger().set({ list: { published: false, reason: result.reason } });
+        throw createError({
+          status: 400,
+          message: result.reason,
+          why: "The list could not be published as sent",
+          fix: "Give the list a title and at least one piece.",
+        });
+      }
+      useLogger().set({
+        user: { id: user.id },
+        list: { id: result.list.id, slug: result.list.slug, pieces: result.list.itemCount },
+      });
+      reply.code(201);
+      return {
+        data: { list: result.list, url: `/lists/${result.list.slug}`, handle: result.handle },
+      };
+    },
+  );
+
+  fastify.patch(
+    "/lists/:id",
+    {
+      preHandler: fastify.requireAuth,
+      schema: {
+        tags: ["lists"],
+        summary: "Edit a list",
+        description:
+          "Title, description, the pieces and their order, and the notes. The slug never moves.",
+        security: [{ bearerAuth: [] }],
+        params: IdParams,
+        body: ListBody,
+        response: { ...commonErrors, 200: Type.Any() },
+      },
+    },
+    async (request) => {
+      const { scope } = authOf(request);
+      const result = await publishList(scope, { ...request.body, id: request.params.id });
+      if (!result.ok) {
+        throw createError({
+          status: 400,
+          message: result.reason,
+          why: "The list could not be saved as sent",
+          fix: "Check the title, the pieces, and that you own this list.",
+        });
+      }
+      useLogger().set({
+        list: { id: result.list.id, edited: true, pieces: result.list.itemCount },
+      });
+      return {
+        data: { list: result.list, url: `/lists/${result.list.slug}`, handle: result.handle },
+      };
+    },
+  );
+
+  fastify.delete(
+    "/lists/:id",
+    {
+      preHandler: fastify.requireAuth,
+      schema: {
+        tags: ["lists"],
+        summary: "Unpublish a list",
+        description:
+          "Takes the public page down. The row, the slug and the pieces stay, and " +
+          "the pieces stay in the reader's library — publishing is not a commitment.",
+        security: [{ bearerAuth: [] }],
+        params: IdParams,
+        response: { ...commonErrors, 200: Type.Any() },
+      },
+    },
+    async (request) => {
+      const { scope } = authOf(request);
+      const result = await unpublishList(scope, request.params.id);
+      useLogger().set({ list: { id: request.params.id, unpublished: result.ok } });
+      return { data: result };
+    },
+  );
+
+  fastify.post(
+    "/lists/:slug/save",
+    {
+      preHandler: fastify.requireAuth,
+      config: { rateLimit: { max: 10, timeWindow: "1 minute" } },
+      schema: {
+        tags: ["lists"],
+        summary: "Add every piece in a list to my library",
+        description:
+          "Runs each piece through the normal pipeline and records where it came " +
+          "from. Idempotent by identity: a piece already in the library is a no-op.",
+        security: [{ bearerAuth: [] }],
+        params: SlugParams,
+        response: { ...commonErrors, 200: Type.Any() },
+      },
+    },
+    async (request) => {
+      const { scope, user } = authOf(request);
+      const result = await saveList(scope, request.params.slug);
+      if (!result.ok) {
+        throw createError({
+          status: 404,
+          message: result.reason,
+          why: "The list is not published",
+          fix: "Check the link, or browse Discover for lists that are up.",
+        });
+      }
+      useLogger().set({
+        user: { id: user.id },
+        saved_list: { slug: request.params.slug, added: result.added, skipped: result.skipped },
+      });
+      return { data: result };
+    },
+  );
+};
+
+export default lists;

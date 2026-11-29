@@ -31,6 +31,21 @@ export interface Me {
   id: string;
   email: string;
   name: string;
+  /** The public handle, without the `@`. Null until the first publish. */
+  handle: string | null;
+  bio: string | null;
+  /** The blobbies look, if the reader saved one. The handle seeds the rest. */
+  look: AvatarLook | null;
+}
+
+/** The blobbies avatar override stored on the library row. */
+export interface AvatarLook {
+  color?: string;
+  shape?: "tall" | "wide" | "squat" | "round" | "mid";
+  expression?: string;
+  blush?: boolean;
+  tilt?: number;
+  variant?: number;
 }
 
 export interface LibraryItem {
@@ -49,6 +64,8 @@ export interface LibraryItem {
   topics: string[] | null;
   questions: string[] | null;
   wordCount: number | null;
+  /** The handle a saved list came from, for the row's provenance line. */
+  sourceHandle: string | null;
   addedAt: string;
 }
 
@@ -293,6 +310,8 @@ export interface DocumentChange {
   topics: string[] | null;
   questions: string[] | null;
   wordCount: number | null;
+  /** The handle a saved list came from, for the row's provenance line. */
+  sourceHandle: string | null;
   addedAt: number;
   hidden: boolean;
   updatedAt: number;
@@ -318,4 +337,102 @@ export type SyncMutation =
 export interface Connections {
   edges: ConnectionEdge[];
   documents: ConnectedDocument[];
+}
+
+// ── reading lists ─────────────────────────────────────────────────────────────
+
+/** A reader's public identity: the handle, the display name, the avatar look. */
+export interface ListAuthor {
+  handle: string;
+  name: string;
+  look: AvatarLook | null;
+}
+
+/** One piece on a public list page. Never the owner's library row. */
+export interface PublicListItem {
+  position: number;
+  title: string;
+  url: string | null;
+  site: string;
+  author: string;
+  kind: string;
+  note: string;
+}
+
+/** The public page: `/l/<slug>`. */
+export interface PublicList {
+  slug: string;
+  title: string;
+  description: string;
+  publishedAt: string | null;
+  author: ListAuthor;
+  items: PublicListItem[];
+}
+
+/** A card in Discover. */
+export interface DiscoverList {
+  slug: string;
+  title: string;
+  description: string;
+  publishedAt: string | null;
+  itemCount: number;
+  preview: string[];
+  author: ListAuthor;
+}
+
+/** One of the reader's own lists, published or not. */
+export interface MyList {
+  id: number;
+  slug: string;
+  title: string;
+  description: string;
+  published: boolean;
+  publishedAt: string | null;
+  itemCount: number;
+  updatedAt: string;
+}
+
+/** One piece when publishing a list. */
+export interface ListItemInput {
+  documentId?: number | null;
+  externalId?: string;
+  kind?: string;
+  title: string;
+  url?: string | null;
+  site?: string;
+  author?: string;
+  note?: string;
+}
+
+/** The body of publish and edit — the same shape, because it is the same screen. */
+export interface ListInput {
+  title: string;
+  description?: string;
+  items: ListItemInput[];
+}
+
+/** What a save reports back, piece by piece. */
+export interface SavedList {
+  handle: string;
+  title: string;
+  added: number;
+  skipped: number;
+  pieces: { title: string; id: number | null; created: boolean; ok: boolean }[];
+}
+
+/** The quiet model call's answer: a title and a one-line description. */
+export interface ListCopy {
+  title: string;
+  description: string;
+  /** `model` when the model wrote it, `fallback` when the topics did. */
+  source: "model" | "fallback";
+}
+
+/** A public profile: `@handle`, the lists behind it. */
+export interface PublicProfile {
+  handle: string;
+  name: string;
+  bio: string | null;
+  look: AvatarLook | null;
+  lists: MyList[];
 }

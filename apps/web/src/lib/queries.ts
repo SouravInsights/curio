@@ -28,6 +28,9 @@ export const keys = {
   suggestions: ["suggestions"] as const,
   plan: ["plan"] as const,
   keys: ["keys"] as const,
+  discover: ["discover"] as const,
+  myLists: ["my-lists"] as const,
+  myList: (id: number) => ["my-list", id] as const,
 };
 
 /** Where the last-known identity is kept, so a cold start offline still renders. */
@@ -247,5 +250,105 @@ export function useSignOut() {
       clearSnapshots();
       client.removeQueries({ predicate: (query) => query.queryKey[0] !== "me" });
     },
+  });
+}
+
+// ── reading lists ─────────────────────────────────────────────────────────────
+
+/** Published lists from every reader, newest first. Public data. */
+export function useDiscoverLists(enabled = true) {
+  return useSnapshottedQuery(keys.discover, () => api.discoverLists(), {
+    enabled,
+    staleTime: 30_000,
+  });
+}
+
+/** The reader's own lists, published or not. */
+export function useMyLists(enabled = true) {
+  return useQuery({ queryKey: keys.myLists, queryFn: () => api.myLists(), enabled });
+}
+
+/** One of the reader's own lists with its pieces, for the edit screen. */
+export function useMyList(id: number | null) {
+  return useQuery({
+    queryKey: keys.myList(id ?? -1),
+    queryFn: () => api.myListWithItems(id as number),
+    enabled: id !== null,
+  });
+}
+
+/** Publish a new list. */
+export function usePublishList() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Parameters<typeof api.publishList>[0]) => api.publishList(body),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: keys.myLists });
+      void client.invalidateQueries({ queryKey: keys.discover });
+    },
+  });
+}
+
+/** Edit an existing list. The slug never moves. */
+export function useEditList() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: number; body: Parameters<typeof api.editList>[1] }) =>
+      api.editList(id, body),
+    onSuccess: (_, variables) => {
+      void client.invalidateQueries({ queryKey: keys.myLists });
+      void client.invalidateQueries({ queryKey: keys.myList(variables.id) });
+      void client.invalidateQueries({ queryKey: keys.discover });
+    },
+  });
+}
+
+/** Take a list's page down. The pieces stay in the library. */
+export function useUnpublishList() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api.unpublishList(id),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: keys.myLists });
+      void client.invalidateQueries({ queryKey: keys.discover });
+    },
+  });
+}
+
+/** Add every piece in a public list to the reader's library. */
+export function useSaveList() {
+  return useMutation({ mutationFn: (slug: string) => api.saveList(slug) });
+}
+
+/** Change the reader's public identity: name, handle, bio, avatar. */
+export function useUpdateMe() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (patch: Parameters<typeof api.updateMe>[0]) => api.updateMe(patch),
+    onSuccess: (me) => {
+      // A rejected handle comes back as `{ ok: false, reason }` with no identity;
+      // writing it into the cache would blank the profile.
+      if (me.ok === false || !me.id) return;
+      client.setQueryData(keys.me, me);
+      writeCachedMe(me);
+    },
+  });
+}
+
+/**
+ * The hidden title/description suggestion.
+ *
+ * Keyed by the picked ids, so changing the set is a new query and a repeat is a
+ * cache hit. `retry: false`: a suggestion is never worth a retry storm, and the
+ * composer keeps the title it already had when this returns nothing.
+ */
+export function useListCopySuggestion(documentIds: number[], enabled = true) {
+  const key = documentIds.join(",");
+  return useQuery({
+    queryKey: ["list-copy", key],
+    queryFn: () => api.suggestListCopy(documentIds),
+    enabled: enabled && documentIds.length > 0,
+    staleTime: 5 * 60_000,
+    retry: false,
   });
 }

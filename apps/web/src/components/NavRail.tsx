@@ -1,6 +1,7 @@
 import {
   Books,
   Cards,
+  Compass,
   GearSix,
   Highlighter,
   MagnifyingGlass,
@@ -17,13 +18,15 @@ import { cn } from "@curio/ui/lib/utils";
 
 /**
  * The rail's destinations. Each one is a surface the app actually has — the
- * library and its two ways in (search, browse), and the marks you left. A
- * destination that is a dead end is worse than no destination.
+ * library and its ways in (search your own, discover everyone else's), the
+ * marks you left, and the agent. A destination that is a dead end is worse than
+ * no destination.
  */
 const ITEMS = [
   { id: "today", label: "Today", Icon: SunHorizon },
   { id: "library", label: "Library", Icon: Books },
   { id: "search", label: "Search", Icon: MagnifyingGlass },
+  { id: "discover", label: "Discover", Icon: Compass },
   { id: "curio", label: "Ask", Icon: Sparkle },
   { id: "highlights", label: "Highlights", Icon: Highlighter },
   { id: "review", label: "Review", Icon: Cards },

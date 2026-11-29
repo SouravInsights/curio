@@ -4,15 +4,25 @@ import {
   type Annotation,
   type AnnotationChange,
   type AnnotationSummary,
+  type AvatarLook,
   type Connections,
+  type DiscoverList,
   type DocumentChange,
   type DocumentDetail,
   type LibraryItem,
+  type ListAuthor,
+  type ListCopy,
+  type ListInput,
+  type ListItemInput,
   type Me,
+  type MyList,
   type ApiKey,
   type CreatedApiKey,
   type PlanDelivery,
   type PlanSettings,
+  type PublicList,
+  type PublicListItem,
+  type PublicProfile,
   type ReadingPlan,
   type ReadingPlanRead,
   type ReadingPlanRemember,
@@ -20,6 +30,7 @@ import {
   type ReviewCard,
   type ReviewGrade,
   type ReviewStats,
+  type SavedList,
   type SearchHit,
   type Suggestion,
   type SyncMutation,
@@ -32,15 +43,25 @@ export type {
   Annotation,
   AnnotationChange,
   AnnotationSummary,
+  AvatarLook,
   Connections,
+  DiscoverList,
   DocumentChange,
   DocumentDetail,
   LibraryItem,
+  ListAuthor,
+  ListCopy,
+  ListInput,
+  ListItemInput,
   Me,
+  MyList,
   ApiKey,
   CreatedApiKey,
   PlanDelivery,
   PlanSettings,
+  PublicList,
+  PublicListItem,
+  PublicProfile,
   ReadingPlan,
   ReadingPlanRead,
   ReadingPlanRemember,
@@ -48,6 +69,7 @@ export type {
   ReviewCard,
   ReviewGrade,
   ReviewStats,
+  SavedList,
   SearchHit,
   Suggestion,
   SyncMutation,
@@ -75,6 +97,57 @@ export async function me(): Promise<Me | null> {
     throw error;
   }
 }
+
+/** Change the display name, the handle, the bio or the avatar look. */
+export const updateMe = (patch: {
+  name?: string;
+  handle?: string;
+  bio?: string | null;
+  look?: AvatarLook | null;
+}): Promise<Me & { ok: boolean; reason?: string }> => api.me.update(patch);
+
+// ── reading lists ─────────────────────────────────────────────────────────────
+
+/** Published lists from every reader, newest first. Public. */
+export const discoverLists = (limit?: number): Promise<DiscoverList[]> => api.lists.discover(limit);
+
+/** The reader's own lists, published or not. */
+export const myLists = (): Promise<MyList[]> => api.lists.mine();
+
+/** One of the reader's own lists with its pieces, for the edit screen. */
+export const myListWithItems = (id: number): Promise<{ list: MyList; items: ListItemInput[] }> =>
+  api.lists.mineOne(id);
+
+/** One published list. Public — the shareable link. */
+export const getPublicList = (slug: string): Promise<PublicList> => api.lists.get(slug);
+
+/** Publish a new list. */
+export const publishList = (
+  body: ListInput,
+): Promise<{ list: MyList; url: string; handle: string }> => api.lists.publish(body);
+
+/** Edit an existing list. The slug never moves. */
+export const editList = (
+  id: number,
+  body: ListInput,
+): Promise<{ list: MyList; url: string; handle: string }> => api.lists.edit(id, body);
+
+/** Take the page down; the pieces stay in the library. */
+export const unpublishList = (id: number): Promise<{ ok: boolean }> => api.lists.unpublish(id);
+
+/** Add every piece in a list to the reader's library. */
+export const saveList = (slug: string): Promise<SavedList> => api.lists.save(slug);
+
+/**
+ * The quiet model call behind the composer: a title and a one-line description
+ * for the picked pieces, written from what those pieces already say. Null when
+ * there is nothing to write from or no model is wired.
+ */
+export const suggestListCopy = (documentIds: number[]): Promise<ListCopy | null> =>
+  api.lists.suggest(documentIds);
+
+/** A reader's public profile. */
+export const getProfile = (handle: string): Promise<PublicProfile> => api.profiles.get(handle);
 
 export async function signIn(email: string, password: string): Promise<void> {
   const res = await fetch("/api/auth/sign-in/email", {
@@ -110,13 +183,15 @@ export interface LibraryCounts {
   starred: number;
 }
 
-export const listDocuments = (params: {
-  state?: string;
-  kind?: string;
-  sort?: "newest" | "oldest";
-  favorite?: boolean;
-  topic?: string;
-} = {}): Promise<{ documents: LibraryItem[]; counts: LibraryCounts }> =>
+export const listDocuments = (
+  params: {
+    state?: string;
+    kind?: string;
+    sort?: "newest" | "oldest";
+    favorite?: boolean;
+    topic?: string;
+  } = {},
+): Promise<{ documents: LibraryItem[]; counts: LibraryCounts }> =>
   api.library.list(params).then((r) => {
     const c = r.meta?.counts ?? {};
     return {
@@ -155,8 +230,10 @@ export const markRead = (id: number, state: "read" | "unread"): Promise<unknown>
 export const setFavorite = (id: number, favorite: boolean): Promise<unknown> =>
   api.documents.patch(id, { favorite });
 
-export const setReadState = (id: number, state: "unread" | "reading" | "read" | "archived"): Promise<unknown> =>
-  api.documents.patch(id, { readState: state });
+export const setReadState = (
+  id: number,
+  state: "unread" | "reading" | "read" | "archived",
+): Promise<unknown> => api.documents.patch(id, { readState: state });
 
 export const archiveDocument = (id: number): Promise<unknown> => setReadState(id, "archived");
 

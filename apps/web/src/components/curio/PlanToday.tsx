@@ -1,5 +1,8 @@
 "use client";
 
+import { Compass, Plus } from "@phosphor-icons/react";
+import { Button } from "@curio/ui/components/button";
+import { Curio } from "@curio/ui/components/curio/mascot";
 import { usePlan, useRefreshPlan } from "@/lib/queries";
 import type { AgentSource } from "@/lib/api";
 import { PlanCard } from "./PlanCard";
@@ -14,8 +17,20 @@ import { PlanCard } from "./PlanCard";
  * The library stays where it always is, on the left, so picking from the pile
  * is the same motion as picking from the plan. Opening a pick leaves this view
  * for the reader, which is the plan doing its job.
+ *
+ * With nothing in the library there is no plan to write, so the empty state is
+ * a front door rather than a shrug: the two ways in are somebody else's list and
+ * a link of your own.
  */
-export function PlanToday({ onOpen }: { onOpen: (source: AgentSource) => void }) {
+export function PlanToday({
+  onOpen,
+  onDiscover,
+  onAddLink,
+}: {
+  onOpen: (source: AgentSource) => void;
+  onDiscover?: () => void;
+  onAddLink?: () => void;
+}) {
   const plan = usePlan();
   const refresh = useRefreshPlan();
 
@@ -32,13 +47,47 @@ export function PlanToday({ onOpen }: { onOpen: (source: AgentSource) => void })
             onRefresh={() => refresh.mutate(false)}
             refreshing={refresh.isPending}
           />
+        ) : plan.isLoading ? (
+          <p className="type-caption">Reading your library…</p>
         ) : (
-          <p className="type-caption">
-            {plan.isLoading
-              ? "Reading your library…"
-              : "No plan yet. The agent writes one a day, on its own."}
-          </p>
+          <EmptyToday onDiscover={onDiscover} onAddLink={onAddLink} />
         )}
+      </div>
+    </div>
+  );
+}
+
+/** No plan yet, and the reason is usually an empty library. Say what to do. */
+function EmptyToday({
+  onDiscover,
+  onAddLink,
+}: {
+  onDiscover?: () => void;
+  onAddLink?: () => void;
+}) {
+  return (
+    <div className="flex max-w-[440px] flex-col items-start">
+      <span className="text-green-600 dark:text-green-500">
+        <Curio size={34} still />
+      </span>
+      <h1 className="type-title mt-5">Nothing to plan yet</h1>
+      <p className="type-body mt-2 text-muted-foreground">
+        The agent writes a plan from what you have read, and it never reads for you. Give it
+        something to work from: pick up a list another reader published, or add your first link.
+      </p>
+      <div className="mt-6 flex flex-wrap items-center gap-2">
+        {onDiscover ? (
+          <Button onClick={onDiscover} className="gap-2">
+            <Compass className="h-4 w-4" weight="bold" />
+            Browse Discover
+          </Button>
+        ) : null}
+        {onAddLink ? (
+          <Button variant="outline" onClick={onAddLink} className="gap-2">
+            <Plus className="h-4 w-4" />
+            Add a link
+          </Button>
+        ) : null}
       </div>
     </div>
   );

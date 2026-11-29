@@ -126,7 +126,7 @@ That is the fastest possible path, and it is how most lists will be made.
 
 ## The list page
 
-`/l/<slug>`, public, no sign-in. It has to stand alone, because it is the link
+`/lists/<slug>`, public, no sign-in. It has to stand alone, because it is the link
 people share.
 
 ```
@@ -166,7 +166,7 @@ is the smallest set that makes it work.
 
 ### Pages
 
-- **The profile**, `@handle`. Avatar, name, bio, and the lists they published. If
+- **The profile**, `/readers/<handle>` (shown as `@handle`). Avatar, name, bio, and the lists they published. If
   it is yours, each list has edit and unpublish.
 - **Discover**, described above.
 - **Settings › Profile**, for the handle, the display name, the bio, and the
@@ -290,3 +290,59 @@ half-done, and half-done means somebody loses a reading list.
 A feed. No endless list of new things, no algorithm, no unread count that grows on
 its own. If a feature makes the pile bigger without the reader choosing it, it is
 working against the product.
+
+## Built
+
+What shipped, and the two places it moved from the plan above.
+
+- **Discover** is a rail destination beside Search. Cards carry the author, the
+  title, the description, the count and the first three titles, with one action:
+  *Save to my library*.
+- **Publishing** is one dialog, opened from the library header or a topic. Picking
+  is one tap per piece; the picked pieces sit in a tray at the top, numbered,
+  draggable into reading order, with an inline note. The title is suggested from
+  the most common topic. On publish the link is copied and *View list* is beside
+  it. The handle is never asked for here — see below.
+- **Selecting in the library.** The header's *Select pieces* action turns the list
+  pane into a picker: every row is tappable, the picks carry their place in the
+  reading order on the same numbered badge the composer uses, and a footer bar
+  takes the selection into the composer pre-filled. Escape leaves the mode. It is
+  the in-context way in; the composer keeps its own picker, so neither path is a
+  prerequisite for the other.
+- **The title and description write themselves.** A topic-derived title appears
+  with the first pick, then a quiet model call (`services/list-copy.ts`) reads the
+  pieces' own titles, topics and summaries and writes a better pair — a short,
+  plain, reading-list title and a one-line first-person description. It fills
+  only the fields the reader has not typed in, never blocks publishing, and
+  always produces something: a title that is one filler word, or a description
+  that echoes the title, is discarded, and if the model is unavailable or shrugs
+  the same call falls back to the pieces' most common topic. The answer says
+  which it was (`source: model | fallback`), so an unreachable model is visible
+  in the response and the request log rather than in an empty field.
+- **The list page** is `/lists/<slug>` — public, no sign-in, self-contained.
+  *Add all N to my library* hands a signed-out visitor to the app with
+  `?save=<slug>`, which adds the pieces after sign-in.
+- **The profile** is `/readers/<handle>`. The avatar is blobbies, seeded from the
+  handle, with an optional saved look in **Settings › Profile**. Your lists are
+  managed there: edit reopens the same publish screen, unpublish takes the page
+  down and leaves the pieces.
+- **Provenance** is one column (`documents.source_handle`). A saved piece reads
+  *from @handle* in the library row.
+
+Two deviations:
+
+1. **The routes are named, not single-letter.** The plan said `/l/<slug>` and
+   `@handle`; the build uses `/lists/<slug>` and `/readers/<handle>`. A
+   one-letter segment reads as cryptic in a shared link, and Next reserves a
+   folder beginning `@` for a parallel-route slot, so `@handle` is not available
+   as a path segment.
+2. **Order is changed by dragging the handle**, with the arrow keys on the
+   focused handle as the keyboard path. The plan asked for drag; the keyboard
+   path is the addition.
+3. **The handle is derived, not asked for.** The plan had it asked for once, in
+   the publish screen. The build derives it from the reader's email on the first
+   publish and lets them change it on the profile page, so publishing never stops
+   for identity setup.
+
+The two gaps the plan named are still gaps: there is no report action and no way
+to take down somebody else's list, and importing is not built.

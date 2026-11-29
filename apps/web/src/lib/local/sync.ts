@@ -285,6 +285,7 @@ function toItem(change: DocumentChange): LocalItem {
     topics: change.topics,
     questions: change.questions,
     wordCount: change.wordCount,
+    sourceHandle: change.sourceHandle,
     addedAt: change.addedAt,
     updatedAt: change.updatedAt,
   };

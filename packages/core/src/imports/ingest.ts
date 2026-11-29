@@ -24,6 +24,8 @@ export async function addDocument(
     author?: string;
     description?: string;
     markdown?: string;
+    /** The handle whose list this piece arrived from, when it came from one. */
+    sourceHandle?: string;
     addedAt?: Date;
   },
 ): Promise<{ id: number; created: boolean }> {
@@ -40,6 +42,7 @@ export async function addDocument(
         ...(input.title ? { title: input.title } : {}),
         ...(input.url ? { url: input.url } : {}),
         ...(input.markdown ? { markdown: input.markdown } : {}),
+        ...(input.sourceHandle ? { sourceHandle: input.sourceHandle } : {}),
         updatedAt: new Date(),
       })
       .where(eq(documents.id, existing.id));
@@ -57,6 +60,7 @@ export async function addDocument(
       author: input.author ?? "",
       description: input.description ?? "",
       markdown: input.markdown ?? null,
+      sourceHandle: input.sourceHandle ?? null,
       addedAt: input.addedAt ?? new Date(),
     })
     .returning({ id: documents.id });

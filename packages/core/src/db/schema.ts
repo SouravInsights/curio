@@ -70,6 +70,22 @@ export interface ReadingPlan {
   } | null;
 }
 
+/**
+ * The blobbies look a reader saved, if any.
+ *
+ * Every field is optional and the handle seeds the rest, so a reader who never
+ * opens the picker still has a stable, recognisable face. It is one JSON column:
+ * no upload, no object storage, no moderation of images.
+ */
+export interface AvatarLook {
+  color?: string;
+  shape?: "tall" | "wide" | "squat" | "round" | "mid";
+  expression?: string;
+  blush?: boolean;
+  tilt?: number;
+  variant?: number;
+}
+
 /** A user's library. One per user today; the row keeps the door open for more. */
 export const libraries = pgTable(
   "libraries",
@@ -87,6 +103,16 @@ export const libraries = pgTable(
      */
     profile: text("profile"),
     profileUpdatedAt: timestamp("profile_updated_at", { withTimezone: true }),
+    /**
+     * The public identity. `handle` is asked for once, at the moment the reader
+     * first publishes — never before — and is the seed for the avatar. Nullable
+     * because most readers never publish, and an account should not need a
+     * profile to hold a library.
+     */
+    handle: text("handle"),
+    bio: text("bio"),
+    /** The avatar override. Null means the handle's seeded look. */
+    look: jsonb("look").$type<AvatarLook>(),
     /**
      * The Ask tab's questions: written from the library by a model, kept until
      * they go stale. A question that does not retrieve real material never
@@ -114,7 +140,10 @@ export const libraries = pgTable(
     planEmail: text("plan_email"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [unique("libraries_user_unique").on(table.userId)],
+  (table) => [
+    unique("libraries_user_unique").on(table.userId),
+    unique("libraries_handle_unique").on(table.handle),
+  ],
 );
 
 // ── documents ────────────────────────────────────────────────────────────────
@@ -148,6 +177,13 @@ export const documents = pgTable(
     /** Starter questions the co-reader shows, written with the summary. */
     questions: text("questions").array(),
     promptVersion: smallint("prompt_version"),
+
+    /**
+     * Provenance: the handle whose list this piece arrived from. One column, and
+     * it is what makes a saved list feel like a recommendation rather than an
+     * import. Null for anything the reader added themselves.
+     */
+    sourceHandle: text("source_handle"),
 
     // reading state
     readState: text("read_state").notNull().default("unread"),
@@ -329,9 +365,12 @@ export const connections = pgTable(
       () => annotations.id,
       { onDelete: "set null" },
     ),
-    toAnnotationId: bigint("to_annotation_id", { mode: "number" }).references(() => annotations.id, {
-      onDelete: "set null",
-    }),
+    toAnnotationId: bigint("to_annotation_id", { mode: "number" }).references(
+      () => annotations.id,
+      {
+        onDelete: "set null",
+      },
+    ),
     /** agrees | contradicts | extends | references | related */
     kind: text("kind").notNull().default("related"),
     note: text("note").notNull().default(""),
@@ -431,4 +470,83 @@ export const apiKeys = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index("api_keys_user_idx").on(table.userId)],
+);
+
+// ── reading lists ────────────────────────────────────────────────────────────
+
+/**
+ * A published reading list — the one thing in Curio another reader can see.
+ *
+ * The rule the whole feature is built on: *nothing arrives that the reader did
+ * not choose.* A list is a finished thing a person made, not a stream, so there
+ * is no feed here, no ranking, and nothing that grows on its own. Publishing is
+ * not a commitment: a list can be renamed, reordered or taken down at any time,
+ * and the slug keeps working.
+ *
+ * `slug` is the public address and is minted once from the title; renaming the
+ * list does not move the link. `published` is the only thing standing between
+ * the owner's private library and the public page.
+ */
+export const readingLists = pgTable(
+  "reading_lists",
+  {
+    id: bigint("id", { mode: "number" }).generatedAlwaysAsIdentity().primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** The public address: `/l/<slug>`. Stable across a rename. */
+    slug: text("slug").notNull().unique(),
+    title: text("title").notNull().default(""),
+    description: text("description").notNull().default(""),
+    /** Whether the public page is up. Unpublishing keeps the row and the slug. */
+    published: boolean("published").notNull().default(false),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    // Discover: published lists, newest first.
+    index("reading_lists_published_idx").on(table.published, table.publishedAt.desc()),
+    // A profile: this reader's lists.
+    index("reading_lists_user_idx").on(table.userId, table.updatedAt.desc()),
+  ],
+);
+
+/**
+ * One piece in a list, as the public page renders it.
+ *
+ * A snapshot, not a join into the owner's library. The page shows the title, the
+ * source and the note the author wrote, and nothing else — never the owner's
+ * highlights, notes, reading state or persona. Keeping the fields here is what
+ * makes that privacy line structural rather than a promise about which columns a
+ * query selects.
+ *
+ * `documentId` is a convenience for the owner's edit screen; it is nullable and
+ * the public page never reads it.
+ */
+export const readingListItems = pgTable(
+  "reading_list_items",
+  {
+    id: bigint("id", { mode: "number" }).generatedAlwaysAsIdentity().primaryKey(),
+    listId: bigint("list_id", { mode: "number" })
+      .notNull()
+      .references(() => readingLists.id, { onDelete: "cascade" }),
+    /** The reading order. This is the one editorial decision a list has. */
+    position: integer("position").notNull().default(0),
+    /** The identity a save reuses, so a piece already in your library is a no-op. */
+    externalId: text("external_id").notNull(),
+    kind: text("kind").notNull().default("article"),
+    title: text("title").notNull().default(""),
+    url: text("url"),
+    site: text("site").notNull().default(""),
+    author: text("author").notNull().default(""),
+    /** The author's one line about this piece. Optional. */
+    note: text("note").notNull().default(""),
+    /** The owner's own row, when the piece came from their library. */
+    documentId: bigint("document_id", { mode: "number" }).references(() => documents.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("reading_list_items_list_idx").on(table.listId, table.position)],
 );

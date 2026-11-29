@@ -3,18 +3,27 @@ import {
   type AnnotationChange,
   type AnnotationSummary,
   type ApiErrorBody,
+  type AvatarLook,
   type Connections,
+  type DiscoverList,
   type DocumentChange,
   type DocumentDetail,
   type LibraryItem,
+  type ListInput,
+  type ListCopy,
+  type ListItemInput,
   type Me,
+  type MyList,
   type ApiKey,
   type CreatedApiKey,
   type PlanSettings,
+  type PublicList,
+  type PublicProfile,
   type ReadingPlanState,
   type ReviewCard,
   type ReviewGrade,
   type ReviewStats,
+  type SavedList,
   type SearchHit,
   type Suggestion,
   type SyncMutation,
@@ -109,6 +118,105 @@ export function createCurioApi(options: ApiClientOptions) {
     me: {
       get: (init?: ApiFetchInit) =>
         client.request<{ data: Me }>("/api/v1/me", init).then((r) => r.data),
+
+      /** Change the display name, the handle, the bio or the avatar look. */
+      update: (
+        patch: { name?: string; handle?: string; bio?: string | null; look?: AvatarLook | null },
+        init?: ApiFetchInit,
+      ) =>
+        client
+          .request<{ data: Me & { ok: boolean; reason?: string } }>("/api/v1/me", {
+            method: "PATCH",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify(patch),
+            ...init,
+          })
+          .then((r) => r.data),
+    },
+
+    lists: {
+      /** Published lists from every reader, newest first. Public. */
+      discover: (limit?: number, init?: ApiFetchInit) =>
+        client
+          .request<{ data: DiscoverList[] }>(`/api/v1/lists/discover${query({ limit })}`, init)
+          .then((r) => r.data),
+
+      /** The reader's own lists, published or not. */
+      mine: (init?: ApiFetchInit) =>
+        client.request<{ data: MyList[] }>("/api/v1/lists/mine", init).then((r) => r.data),
+
+      /** One of the reader's own lists with its pieces, for the edit screen. */
+      mineOne: (id: number, init?: ApiFetchInit) =>
+        client
+          .request<{ data: { list: MyList; items: ListItemInput[] } }>(
+            `/api/v1/lists/mine/${id}`,
+            init,
+          )
+          .then((r) => r.data),
+
+      /** One published list. Public — no credential needed. */
+      get: (slug: string, init?: ApiFetchInit) =>
+        client
+          .request<{ data: PublicList }>(`/api/v1/lists/${encodeURIComponent(slug)}`, init)
+          .then((r) => r.data),
+
+      /** Publish a new list. */
+      publish: (body: ListInput, init?: ApiFetchInit) =>
+        client
+          .request<{ data: { list: MyList; url: string; handle: string } }>("/api/v1/lists", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify(body),
+            ...init,
+          })
+          .then((r) => r.data),
+
+      /** Edit an existing list. The slug never moves. */
+      edit: (id: number, body: ListInput, init?: ApiFetchInit) =>
+        client
+          .request<{ data: { list: MyList; url: string; handle: string } }>(`/api/v1/lists/${id}`, {
+            method: "PATCH",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify(body),
+            ...init,
+          })
+          .then((r) => r.data),
+
+      /** Take the page down. The pieces stay in the library. */
+      unpublish: (id: number, init?: ApiFetchInit) =>
+        client
+          .request<{ data: { ok: boolean } }>(`/api/v1/lists/${id}`, {
+            method: "DELETE",
+            ...init,
+          })
+          .then((r) => r.data),
+
+      /** Add every piece in a list to the reader's library. */
+      save: (slug: string, init?: ApiFetchInit) =>
+        client
+          .request<{ data: SavedList }>(`/api/v1/lists/${encodeURIComponent(slug)}/save`, {
+            method: "POST",
+            ...init,
+          })
+          .then((r) => r.data),
+      /** A title and a description for the picked pieces, or null. */
+      suggest: (documentIds: number[], init?: ApiFetchInit) =>
+        client
+          .request<{ data: ListCopy | null }>("/api/v1/lists/suggest", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ documentIds }),
+            ...init,
+          })
+          .then((r) => r.data),
+    },
+
+    profiles: {
+      /** A reader's public profile. Public. */
+      get: (handle: string, init?: ApiFetchInit) =>
+        client
+          .request<{ data: PublicProfile }>(`/api/v1/profiles/${encodeURIComponent(handle)}`, init)
+          .then((r) => r.data),
     },
 
     library: {
@@ -132,14 +240,17 @@ export function createCurioApi(options: ApiClientOptions) {
     topics: {
       /** The subjects in the library, with counts — the browse index. */
       list: (init?: ApiFetchInit) =>
-        client
-          .request<{ data: TopicCount[] }>("/api/v1/topics", init)
-          .then((r) => r.data),
+        client.request<{ data: TopicCount[] }>("/api/v1/topics", init).then((r) => r.data),
     },
 
     search: {
       query: (
-        params: { q: string; mode?: "hybrid" | "semantic" | "exact"; kind?: string; limit?: number },
+        params: {
+          q: string;
+          mode?: "hybrid" | "semantic" | "exact";
+          kind?: string;
+          limit?: number;
+        },
         init?: ApiFetchInit,
       ) =>
         client
@@ -180,7 +291,9 @@ export function createCurioApi(options: ApiClientOptions) {
         }),
 
       get: (id: number, init?: ApiFetchInit) =>
-        client.request<{ data: DocumentDetail }>(`/api/v1/documents/${id}`, init).then((r) => r.data),
+        client
+          .request<{ data: DocumentDetail }>(`/api/v1/documents/${id}`, init)
+          .then((r) => r.data),
 
       /** Just the stored markdown, for the reader's content cache. */
       body: (id: number, init?: ApiFetchInit) =>
@@ -271,10 +384,7 @@ export function createCurioApi(options: ApiClientOptions) {
 
     sync: {
       /** Apply a batch of local mutations. Idempotent on each mutation's id. */
-      push: (
-        mutations: SyncMutation[],
-        init?: ApiFetchInit,
-      ) =>
+      push: (mutations: SyncMutation[], init?: ApiFetchInit) =>
         client
           .request<{
             data: {
@@ -294,7 +404,10 @@ export function createCurioApi(options: ApiClientOptions) {
         client
           .request<{
             data: { cursor: string | null; hasMore: boolean; annotations: AnnotationChange[] };
-          }>(`/api/v1/sync/pull${query({ entity: "annotation", cursor: cursor ?? undefined })}`, init)
+          }>(
+            `/api/v1/sync/pull${query({ entity: "annotation", cursor: cursor ?? undefined })}`,
+            init,
+          )
           .then((r) => r.data),
 
       /** Document (library list) changes since a cursor. */
@@ -334,7 +447,12 @@ export function createCurioApi(options: ApiClientOptions) {
       get: (id: number, init?: ApiFetchInit) =>
         client
           .request<{
-            data: { id: number; documentId: number | null; title: string; messages: ThreadMessage[] };
+            data: {
+              id: number;
+              documentId: number | null;
+              title: string;
+              messages: ThreadMessage[];
+            };
           }>(`/api/v1/threads/${id}`, init)
           .then((r) => r.data),
 
@@ -394,9 +512,7 @@ export function createCurioApi(options: ApiClientOptions) {
     plan: {
       /** Today's plan, as the scheduled run wrote it. No model call. */
       get: (init?: ApiFetchInit) =>
-        client
-          .request<{ data: ReadingPlanState }>("/api/v1/plan", init)
-          .then((r) => r.data),
+        client.request<{ data: ReadingPlanState }>("/api/v1/plan", init).then((r) => r.data),
 
       /** Write a new plan now. `deliver` also emails it. Costs a model call. */
       refresh: (deliver = false, init?: ApiFetchInit) =>
@@ -429,6 +545,8 @@ export type {
   Annotation,
   AnnotationChange,
   AnnotationSummary,
+  AvatarLook,
+  DiscoverList,
   DocumentChange,
   ApiErrorBody,
   ConnectedDocument,
@@ -436,11 +554,19 @@ export type {
   Connections,
   DocumentDetail,
   LibraryItem,
+  ListAuthor,
+  ListCopy,
+  ListInput,
+  ListItemInput,
   Me,
+  MyList,
   ApiKey,
   CreatedApiKey,
   PlanDelivery,
   PlanSettings,
+  PublicList,
+  PublicListItem,
+  PublicProfile,
   ReadingPlan,
   ReadingPlanRead,
   ReadingPlanRemember,
@@ -448,6 +574,7 @@ export type {
   ReviewCard,
   ReviewGrade,
   ReviewStats,
+  SavedList,
   SearchHit,
   Suggestion,
   SyncMutation,

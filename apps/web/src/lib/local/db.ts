@@ -56,6 +56,8 @@ export interface LocalItem {
   topics: string[] | null;
   questions: string[] | null;
   wordCount: number | null;
+  /** The handle a saved list came from, shown as provenance on the row. */
+  sourceHandle: string | null;
   addedAt: number;
   updatedAt: number;
 }

@@ -12,13 +12,25 @@ import { Kbd } from "@curio/ui/components/ui/kbd";
 import { Button } from "@curio/ui/components/button";
 import { Curio } from "@curio/ui/components/curio/mascot";
 import { cn } from "@curio/ui/lib/utils";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@curio/ui/components/ui/tooltip";
-import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@curio/ui/components/ui/drawer";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@curio/ui/components/ui/tooltip";
+import {
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerTitle,
+} from "@curio/ui/components/ui/drawer";
 import { useIsMobile } from "@curio/ui/hooks/use-mobile";
 import {
   Books,
   Cards,
+  Check,
   ClockCounterClockwise,
+  Compass,
   GearSix,
   Highlighter,
   MagnifyingGlass,
@@ -32,6 +44,8 @@ import type { CreatePayload } from "@curio/ui/components/highlight/highlight";
 import {
   type LibraryCounts,
   type LibraryItem,
+  type ListItemInput,
+  saveList as addListToLibrary,
 } from "@/lib/api";
 import type { AgentSource } from "@/lib/api";
 import { ListPane } from "./ListPane";
@@ -45,6 +59,8 @@ import { CurioChat } from "./curio/CurioChat";
 import { PlanToday } from "./curio/PlanToday";
 import { TopicsPane } from "./TopicsPane";
 import { SettingsPane } from "./SettingsPane";
+import { DiscoverPane } from "./DiscoverPane";
+import { PublishListDialog } from "./PublishListDialog";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { CommandPalette } from "./CommandPalette";
 import { isDark, toggleTheme } from "@/lib/theme";
@@ -55,12 +71,7 @@ import { useUiState } from "@/lib/store";
 import { useAddLink, useMe, useSearchResults } from "@/lib/queries";
 import { useLocal } from "@/lib/local/provider";
 import { useBody, prefetchBody } from "@/lib/local/content";
-import {
-  createMark,
-  recolorMark,
-  removeMark,
-  useDocumentMarks,
-} from "@/lib/local/annotations";
+import { createMark, recolorMark, removeMark, useDocumentMarks } from "@/lib/local/annotations";
 import {
   patchItem,
   toReaderDoc,
@@ -122,6 +133,18 @@ export function Shell() {
   );
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [chatsOpen, setChatsOpen] = useState(false);
+  /** The publish screen, and what it opens with. */
+  const [publish, setPublish] = useState<{
+    title?: string;
+    items?: ListItemInput[];
+  } | null>(null);
+  /** A one-line confirmation after a list is added or saved. */
+  const [notice, setNotice] = useState<string | null>(null);
+  /** The share link's slug, held until the reader and the local store are ready. */
+  const [pendingList, setPendingList] = useState<string | null>(null);
+  /** The library's select mode, and the pieces picked in it, in tap order. */
+  const [selectMode, setSelectMode] = useState(false);
+  const [selected, setSelected] = useState<LibraryItem[]>([]);
   const isMobile = useIsMobile();
 
   // Server state: search and the agent, which have no local copy. Everything
@@ -170,6 +193,7 @@ export function Shell() {
         summary: null,
         topics: null,
         questions: null,
+        sourceHandle: null,
         addedAt: "",
         wordCount: null,
       }))
@@ -189,6 +213,7 @@ export function Shell() {
         topics: row.topics,
         questions: row.questions,
         wordCount: row.wordCount,
+        sourceHandle: row.sourceHandle,
         addedAt: new Date(row.addedAt).toISOString(),
       }));
   const searching = results.isFetching;
@@ -197,12 +222,59 @@ export function Shell() {
   // Size the loading skeleton to the view we already have counts for rather
   // than drawing a fixed stack; an Unread filter with three draws three.
   const knownCount =
-    state === "starred" ? counts.starred : state ? counts[state as keyof LibraryCounts] : counts.all;
+    state === "starred"
+      ? counts.starred
+      : state
+        ? counts[state as keyof LibraryCounts]
+        : counts.all;
   const skeletonCount = listLoading ? (knownCount > 0 ? Math.min(knownCount, 8) : 2) : 0;
 
   useEffect(() => {
     setDark(isDark());
   }, []);
+
+  /**
+   * A list picked up from a public page arrives here as `?save=<slug>`.
+   *
+   * The public page has no session, so the button hands the visitor to the app;
+   * this is where the list is actually added — after sign-in, through the normal
+   * pipeline, with the author recorded as the source. The param is read once and
+   * dropped, so a reload does not add it twice.
+   *
+   * Two steps, because sign-in and the local store open at different moments: a
+   * reader who was already signed in has no `sync` engine on the first render,
+   * and adding before it exists would leave the new pieces unpulled.
+   */
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const slug = params.get("save");
+    if (!slug) return;
+    setPendingList(slug);
+    window.history.replaceState({}, "", window.location.pathname);
+  }, []);
+
+  useEffect(() => {
+    if (!pendingList || !signedIn || !sync) return;
+    const slug = pendingList;
+    setPendingList(null);
+    setNotice("Adding the list to your library…");
+    void (async () => {
+      try {
+        const result = await addListToLibrary(slug);
+        await sync.run();
+        chooseView("library");
+        setNotice(
+          result.added > 0
+            ? `Added ${result.added} ${result.added === 1 ? "piece" : "pieces"} from @${result.handle}.`
+            : `Everything from @${result.handle} was already in your library.`,
+        );
+      } catch {
+        setNotice(null);
+        setAddError("Could not add that list. Check the link and try again.");
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingList, signedIn, sync]);
 
   // A citation on the full-screen /curio page opens the reader here, at the
   // line. The params are read once and dropped, so a reload does not re-jump.
@@ -313,6 +385,13 @@ export function Shell() {
         target?.isContentEditable === true;
       if (typing) return;
 
+      // Escape leaves the library's picker before anything else claims it.
+      if (event.key === "Escape" && selectMode) {
+        event.preventDefault();
+        exitSelect();
+        return;
+      }
+
       const mod = event.metaKey || event.ctrlKey;
       const key = event.key.toLowerCase();
       const match = SHORTCUTS.find(
@@ -363,7 +442,7 @@ export function Shell() {
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [selectedId, doc, items, focus, askOpen]);
+  }, [selectedId, doc, items, focus, askOpen, selectMode]);
 
   async function handleAddLink(url: string) {
     setAddError(null);
@@ -476,6 +555,45 @@ export function Shell() {
     // Leaving a destination clears the browse selection so Topics opens on the
     // index, not on whatever was open last time.
     if (next !== "topics") setBrowse({});
+    // Picking belongs to the library. Leaving it ends the mode rather than
+    // leaving a hidden selection behind.
+    if (next !== "library") exitSelect();
+  }
+
+  /** The library becomes a picker: every row tappable, the picks numbered. */
+  function enterSelect() {
+    setSelectMode(true);
+    setSelected([]);
+  }
+
+  function exitSelect() {
+    setSelectMode(false);
+    setSelected([]);
+  }
+
+  function toggleSelect(item: LibraryItem) {
+    setSelected((current) =>
+      current.some((row) => row.id === item.id)
+        ? current.filter((row) => row.id !== item.id)
+        : [...current, item],
+    );
+  }
+
+  /** Hand the picked pieces to the composer, which is where the list is finished. */
+  function publishSelection() {
+    if (selected.length === 0) return;
+    setPublish({
+      items: selected.map((item) => ({
+        documentId: item.id,
+        externalId: item.externalId,
+        kind: item.kind,
+        title: item.title || item.url || "Untitled",
+        url: item.url,
+        site: item.site,
+        author: item.author,
+      })),
+    });
+    exitSelect();
   }
 
   /**
@@ -512,6 +630,8 @@ export function Shell() {
       <HighlightsPane onOpen={openMark} />
     ) : view === "review" ? (
       <ReviewPane onOpen={openMark} />
+    ) : view === "discover" ? (
+      <DiscoverPane onOpenLibrary={() => chooseView("library")} />
     ) : view === "curio" ? (
       <ChatsPane
         selectedId={curioThreadId}
@@ -524,10 +644,15 @@ export function Shell() {
         onBrowse={setBrowse}
         onOpen={(id) => setSelectedId(id)}
         onPrefetch={prefetch}
+        onPublish={(topic, items) => setPublish({ title: topic, items })}
       />
     ) : (
       <ListPane
-        title={query.trim() ? `Search · ${searching ? "…" : items.length}` : (VIEW_TITLES[view] ?? "Library")}
+        title={
+          query.trim()
+            ? `Search · ${searching ? "…" : items.length}`
+            : (VIEW_TITLES[view] ?? "Library")
+        }
         items={items}
         counts={counts}
         selectedId={selectedId}
@@ -548,6 +673,14 @@ export function Shell() {
         loading={listLoading}
         pendingUrl={pendingUrl}
         skeletonCount={skeletonCount}
+        onPublish={() => setPublish({})}
+        onDiscover={() => chooseView("discover")}
+        selectMode={selectMode}
+        selectedIds={selected.map((item) => item.id)}
+        onEnterSelect={enterSelect}
+        onExitSelect={exitSelect}
+        onToggleSelect={toggleSelect}
+        onPublishSelected={publishSelection}
       />
     );
 
@@ -585,7 +718,9 @@ export function Shell() {
   // Signing in changes the identity, so every cached answer is about nobody.
   if (!user) return <SignIn onDone={() => void client.invalidateQueries()} />;
 
-  const settings = <SettingsPane user={user} appearance={appearance} onAppearance={setAppearance} />;
+  const settings = (
+    <SettingsPane user={user} appearance={appearance} onAppearance={setAppearance} />
+  );
 
   /**
    * Mobile is a different layout, not a narrower one: one column, the list or
@@ -623,7 +758,11 @@ export function Shell() {
                 </div>
               </div>
             ) : view === "today" ? (
-              <PlanToday onOpen={openFromPlan} />
+              <PlanToday
+                onOpen={openFromPlan}
+                onDiscover={() => chooseView("discover")}
+                onAddLink={() => setPaletteOpen(true)}
+              />
             ) : reading ? (
               <div className="flex h-full min-h-0 flex-col">
                 <MobileReaderHeader
@@ -692,6 +831,15 @@ export function Shell() {
               onClick={() => {
                 setSelectedId(null);
                 chooseView("search");
+              }}
+            />
+            <MobileTab
+              icon={<Compass className="h-5 w-5" />}
+              label="Discover"
+              active={!reading && view === "discover"}
+              onClick={() => {
+                setSelectedId(null);
+                chooseView("discover");
               }}
             />
             <MobileTab
@@ -786,6 +934,20 @@ export function Shell() {
         />
 
         <AddErrorToast error={addError} onDismiss={() => setAddError(null)} />
+        <NoticeToast message={notice} onDismiss={() => setNotice(null)} />
+
+        <PublishListDialog
+          open={publish !== null}
+          onOpenChange={(open) => {
+            if (!open) setPublish(null);
+          }}
+          initialTitle={publish?.title}
+          initialItems={publish?.items}
+          onOpenLibrary={() => {
+            setPublish(null);
+            chooseView("library");
+          }}
+        />
       </TooltipProvider>
     );
   }
@@ -890,9 +1052,7 @@ export function Shell() {
                       it, and those actions are all peers. */}
                   {!isSettings && !isCurio && !isToday ? (
                     <>
-                      {doc ? (
-                        <span aria-hidden="true" className="h-4 w-px bg-border" />
-                      ) : null}
+                      {doc ? <span aria-hidden="true" className="h-4 w-px bg-border" /> : null}
                       <Tooltip>
                         <TooltipTrigger asChild>
                           <Button
@@ -929,7 +1089,11 @@ export function Shell() {
                     onOpenSource={openFromChat}
                   />
                 ) : isToday ? (
-                  <PlanToday onOpen={openFromPlan} />
+                  <PlanToday
+                    onOpen={openFromPlan}
+                    onDiscover={() => chooseView("discover")}
+                    onAddLink={() => setPaletteOpen(true)}
+                  />
                 ) : (
                   <ReaderPane
                     doc={doc}
@@ -991,6 +1155,20 @@ export function Shell() {
       />
 
       <AddErrorToast error={addError} onDismiss={() => setAddError(null)} />
+      <NoticeToast message={notice} onDismiss={() => setNotice(null)} />
+
+      <PublishListDialog
+        open={publish !== null}
+        onOpenChange={(open) => {
+          if (!open) setPublish(null);
+        }}
+        initialTitle={publish?.title}
+        initialItems={publish?.items}
+        onOpenLibrary={() => {
+          setPublish(null);
+          chooseView("library");
+        }}
+      />
     </TooltipProvider>
   );
 }
@@ -1016,6 +1194,33 @@ function ConnectError({ onRetry }: { onRetry: () => void }) {
           The server could not be reached. Check your connection, then try again.
         </p>
         <Button onClick={onRetry}>Try again</Button>
+      </div>
+    </div>
+  );
+}
+
+/** A one-line confirmation. Same surface as the failure toast, quieter. */
+function NoticeToast({ message, onDismiss }: { message: string | null; onDismiss: () => void }) {
+  if (!message) return null;
+  return (
+    <div className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex justify-center px-4">
+      <div
+        role="status"
+        aria-live="polite"
+        className="pointer-events-auto flex max-w-md items-start gap-2.5 rounded-[var(--radius-card)] bg-popover px-3.5 py-2.5 text-foreground shadow-float"
+      >
+        <Check
+          className="mt-0.5 h-4 w-4 flex-none text-green-600 dark:text-green-500"
+          weight="bold"
+        />
+        <p className="type-caption text-foreground">{message}</p>
+        <button
+          onClick={onDismiss}
+          aria-label="Dismiss"
+          className="ml-1 grid h-5 w-5 flex-none place-items-center rounded-[var(--radius-control)] text-faint-foreground hover:bg-[var(--hover)] hover:text-foreground"
+        >
+          <X className="h-3.5 w-3.5" />
+        </button>
       </div>
     </div>
   );

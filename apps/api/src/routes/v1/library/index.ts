@@ -18,6 +18,8 @@ const DocumentSummary = Type.Object({
   summary: Type.Union([Type.String(), Type.Null()]),
   topics: Type.Union([Type.Array(Type.String()), Type.Null()]),
   wordCount: Type.Union([Type.Number(), Type.Null()]),
+  /** The handle a saved list came from, for the row's provenance line. */
+  sourceHandle: Type.Union([Type.String(), Type.Null()]),
   addedAt: Type.String(),
 });
 

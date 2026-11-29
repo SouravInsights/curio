@@ -1,18 +1,17 @@
 import {
   CaretDown,
+  Compass,
   FunnelSimple,
+  ListChecks,
   MagnifyingGlass,
+  NotePencil,
   Plus,
   Star,
   X,
 } from "@phosphor-icons/react";
 import type { LibraryCounts, LibraryItem } from "@/lib/api";
 import { Button } from "@curio/ui/components/ui/button";
-import {
-  HoverCard,
-  HoverCardContent,
-  HoverCardTrigger,
-} from "@curio/ui/components/ui/hover-card";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@curio/ui/components/ui/hover-card";
 import { Input } from "@curio/ui/components/ui/input";
 import { Kbd } from "@curio/ui/components/ui/kbd";
 import { Popover, PopoverContent, PopoverTrigger } from "@curio/ui/components/ui/popover";
@@ -70,6 +69,13 @@ function MetaLine({ item }: { item: LibraryItem }) {
   return (
     <span className="flex w-full items-baseline justify-between gap-3">
       <span className="type-meta fade-truncate min-w-0 flex-1 text-faint-foreground">
+        {/* A saved list reads as a recommendation, not an import: the handle
+            that recommended it comes first. */}
+        {item.sourceHandle ? (
+          <span className="text-green-600/80 dark:text-green-500/80">
+            from @{item.sourceHandle} ·{" "}
+          </span>
+        ) : null}
         {provenanceOf(item)}
       </span>
       {time ? (
@@ -120,6 +126,14 @@ export function ListPane({
   onQuery,
   onOpenPalette,
   onPrefetch,
+  onPublish,
+  onDiscover,
+  selectMode = false,
+  selectedIds = [],
+  onEnterSelect,
+  onExitSelect,
+  onToggleSelect,
+  onPublishSelected,
   mode = "library",
   searching = false,
   loading = false,
@@ -137,6 +151,22 @@ export function ListPane({
   onQuery: (value: string) => void;
   onOpenPalette: () => void;
   onPrefetch: (id: number) => void;
+  /** Open the publish screen. The library header's second action. */
+  onPublish?: () => void;
+  /** The empty library's front door: other readers' lists. */
+  onDiscover?: () => void;
+  /**
+   * Select mode. The library becomes a picker: every row is tappable, the picked
+   * ones carry their place in the reading order, and a footer takes the
+   * selection into the publish screen.
+   */
+  selectMode?: boolean;
+  /** The picked document ids, in tap order. */
+  selectedIds?: number[];
+  onEnterSelect?: () => void;
+  onExitSelect?: () => void;
+  onToggleSelect?: (item: LibraryItem) => void;
+  onPublishSelected?: () => void;
   /** `search` replaces the list with a search surface, rather than a field parked above it. */
   mode?: "library" | "search";
   searching?: boolean;
@@ -174,55 +204,109 @@ export function ListPane({
             ) : null}
           </div>
         </div>
+      ) : selectMode ? (
+        <header className="header-bar flex shrink-0 items-center gap-1 border-b border-border px-2">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Cancel selection"
+            onClick={onExitSelect}
+          >
+            <X className="h-4 w-4" />
+          </Button>
+          <h1 className="type-heading min-w-0 flex-1 truncate">Select pieces</h1>
+          <span className="type-meta pr-1.5 tabular-nums text-faint-foreground">
+            {selectedIds.length}
+          </span>
+        </header>
       ) : (
-      <header className="header-bar flex shrink-0 items-center justify-between gap-2 border-b border-border px-3">
-        <h1 className="type-heading min-w-0 truncate">{title}</h1>
+        <header className="header-bar flex shrink-0 items-center justify-between gap-2 border-b border-border px-3">
+          <h1 className="type-heading min-w-0 truncate">{title}</h1>
 
-        <div className="flex shrink-0 items-center gap-0.5">
-          {/* The filter is a popover, not a row of chips: it is a setting, not
+          <div className="flex shrink-0 items-center gap-0.5">
+            {/* The filter is a popover, not a row of chips: it is a setting, not
               something you switch while reading. */}
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button
-                variant="ghost"
-                size="sm"
-                aria-label="Filter by reading state"
-                className="h-8 gap-1.5 px-2 text-muted-foreground hover:text-foreground"
-              >
-                <FunnelSimple className="h-4 w-4" />
-                <span className="text-[13px]">{active.label}</span>
-                <CaretDown className="h-3 w-3 opacity-60" />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent align="end" sideOffset={6} className="w-48 p-1">
-              {FILTERS.map((filter) => (
-                <button
-                  key={filter.label}
-                  onClick={() => onState(filter.id)}
-                  data-active={state === filter.id}
-                  className="flex w-full items-center justify-between rounded-[var(--radius-row)] px-2.5 py-1.5 text-[13px] text-muted-foreground transition-colors hover:bg-[var(--hover)] data-[active=true]:bg-foreground/[0.06] data-[active=true]:text-foreground"
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label="Filter by reading state"
+                  className="h-8 gap-1.5 px-2 text-muted-foreground hover:text-foreground"
                 >
-                  <span>{filter.label}</span>
-                  {counts[filter.key] ? (
-                    <span className="text-[12px] text-faint-foreground">{counts[filter.key]}</span>
-                  ) : null}
-                </button>
-              ))}
-            </PopoverContent>
-          </Popover>
+                  <FunnelSimple className="h-4 w-4" />
+                  <span className="text-[13px]">{active.label}</span>
+                  <CaretDown className="h-3 w-3 opacity-60" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="end" sideOffset={6} className="w-48 p-1">
+                {FILTERS.map((filter) => (
+                  <button
+                    key={filter.label}
+                    onClick={() => onState(filter.id)}
+                    data-active={state === filter.id}
+                    className="flex w-full items-center justify-between rounded-[var(--radius-row)] px-2.5 py-1.5 text-[13px] text-muted-foreground transition-colors hover:bg-[var(--hover)] data-[active=true]:bg-foreground/[0.06] data-[active=true]:text-foreground"
+                  >
+                    <span>{filter.label}</span>
+                    {counts[filter.key] ? (
+                      <span className="text-[12px] text-faint-foreground">
+                        {counts[filter.key]}
+                      </span>
+                    ) : null}
+                  </button>
+                ))}
+              </PopoverContent>
+            </Popover>
 
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button variant="ghost" size="icon-sm" aria-label="Add a link" onClick={onOpenPalette}>
-                <Plus className="h-4 w-4" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="bottom" className="flex items-center gap-2">
-              Add a link <Kbd>{keyFor("palette")}</Kbd>
-            </TooltipContent>
-          </Tooltip>
-        </div>
-      </header>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Add a link"
+                  onClick={onOpenPalette}
+                >
+                  <Plus className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" className="flex items-center gap-2">
+                Add a link <Kbd>{keyFor("palette")}</Kbd>
+              </TooltipContent>
+            </Tooltip>
+
+            {onEnterSelect ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Select pieces to publish"
+                    onClick={onEnterSelect}
+                  >
+                    <ListChecks className="h-4 w-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">Select pieces</TooltipContent>
+              </Tooltip>
+            ) : null}
+
+            {onPublish ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Publish a list"
+                    onClick={onPublish}
+                  >
+                    <NotePencil className="h-4 w-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">Publish a list</TooltipContent>
+              </Tooltip>
+            ) : null}
+          </div>
+        </header>
       )}
 
       <div className="flex min-h-0 flex-1 flex-col gap-1 scroll-contain overflow-y-auto p-1 pb-6">
@@ -232,85 +316,186 @@ export function ListPane({
           <>
             {pendingUrl ? <PendingRow url={pendingUrl} /> : null}
             {items.length === 0 ? (
-              <p className="type-caption px-3 py-6">
-                {mode === "search"
-                  ? searching
-                    ? "Searching…"
-                    : query.trim()
-                      ? "Nothing matched. Search runs over the contents of everything you have saved, not just titles."
-                      : "Type to search everything you have saved, by meaning or by exact words."
-                  : "Nothing here. Press + to add a link, or press ⌘K."}
-              </p>
+              counts.all === 0 && !query.trim() ? (
+                <EmptyLibrary
+                  onAddLink={onOpenPalette}
+                  onDiscover={onDiscover}
+                  onPublish={onPublish}
+                />
+              ) : (
+                <p className="type-caption px-3 py-6">
+                  {mode === "search"
+                    ? searching
+                      ? "Searching…"
+                      : query.trim()
+                        ? "Nothing matched. Search runs over the contents of everything you have saved, not just titles."
+                        : "Type to search everything you have saved, by meaning or by exact words."
+                    : "Nothing here. Press + to add a link, or press ⌘K."}
+                </p>
+              )
             ) : (
-              items.map((item) => (
-                // The preview is a HoverCard: Radix owns the delay and the
-                // positioning, and the panel is portaled so the list's scroll
-                // container cannot clip it.
-                <HoverCard key={item.id} openDelay={350} closeDelay={80}>
-                  <HoverCardTrigger asChild>
-                    <button
-                      onClick={() => onSelect(item.id)}
-                      onMouseEnter={() => onPrefetch(item.id)}
-                      onFocus={() => onPrefetch(item.id)}
-                      aria-current={item.id === selectedId}
-                      className={cn("list-row", item.id === selectedId && "bg-foreground/5")}
-                    >
-                      <span className="flex w-full items-center gap-2.5">
-                        <Favicon item={item} />
-                        {item.favorite ? (
-                          <Star
-                            weight="fill"
-                            aria-label="Starred"
-                            className="h-3.5 w-3.5 flex-none text-[var(--favorite)]"
-                          />
-                        ) : null}
-                        <span className="type-body fade-truncate min-w-0 flex-1 text-foreground">
-                          {item.title || item.url || "Untitled"}
+              items.map((item) => {
+                // The place in the reading order, or 0 when not picked. In select
+                // mode this is the only thing that says "chosen" — the same
+                // numbered badge the composer uses, so the two agree.
+                const order = selectedIds.indexOf(item.id) + 1;
+                const picked = selectMode && order > 0;
+                return (
+                  // The preview is a HoverCard: Radix owns the delay and the
+                  // positioning, and the panel is portaled so the list's scroll
+                  // container cannot clip it. Suppressed while picking, because a
+                  // preview opening under the pointer is noise.
+                  <HoverCard
+                    key={item.id}
+                    openDelay={350}
+                    closeDelay={80}
+                    open={selectMode ? false : undefined}
+                  >
+                    <HoverCardTrigger asChild>
+                      <button
+                        onClick={() => (selectMode ? onToggleSelect?.(item) : onSelect(item.id))}
+                        onMouseEnter={() => !selectMode && onPrefetch(item.id)}
+                        onFocus={() => !selectMode && onPrefetch(item.id)}
+                        aria-current={!selectMode && item.id === selectedId}
+                        aria-pressed={selectMode ? picked : undefined}
+                        className={cn(
+                          "list-row",
+                          !selectMode && item.id === selectedId && "bg-foreground/5",
+                          picked && "bg-foreground/[0.06]",
+                        )}
+                      >
+                        <span className="flex w-full items-center gap-2.5">
+                          <Favicon item={item} />
+                          {item.favorite ? (
+                            <Star
+                              weight="fill"
+                              aria-label="Starred"
+                              className="h-3.5 w-3.5 flex-none text-[var(--favorite)]"
+                            />
+                          ) : null}
+                          <span className="type-body fade-truncate min-w-0 flex-1 text-foreground">
+                            {item.title || item.url || "Untitled"}
+                          </span>
+                          {selectMode ? (
+                            <span
+                              className={cn(
+                                "grid h-5 w-5 flex-none place-items-center rounded-full text-[11px] font-semibold tabular-nums transition-colors",
+                                picked
+                                  ? "bg-foreground text-background"
+                                  : "border border-border text-faint-foreground",
+                              )}
+                            >
+                              {picked ? order : <Plus className="h-3 w-3" weight="bold" />}
+                            </span>
+                          ) : null}
                         </span>
-                      </span>
-                      <MetaLine item={item} />
-                      {/* How far in, at a glance — momentum, and a reason to resume. */}
-                      {item.readProgress > 0 && item.readProgress < 100 ? (
-                        <span
-                          aria-hidden="true"
-                          className="absolute inset-x-2 bottom-0.5 h-[2px] overflow-hidden rounded-full bg-foreground/[0.08]"
-                        >
+                        <MetaLine item={item} />
+                        {/* How far in, at a glance — momentum, and a reason to resume. */}
+                        {item.readProgress > 0 && item.readProgress < 100 ? (
                           <span
-                            className="block h-full rounded-full bg-green-600/70 dark:bg-green-500/70"
-                            style={{ width: `${item.readProgress}%` }}
-                          />
-                        </span>
-                      ) : null}
-                    </button>
-                  </HoverCardTrigger>
-                  <HoverCardContent side="right" className="flex flex-col gap-2">
-                    <p className="type-heading line-clamp-2">{item.title || item.url}</p>
-                    <p className="type-caption text-faint-foreground">
-                      {[
-                        item.kind,
-                        item.readState !== "unread" ? item.readState : null,
-                        item.wordCount ? `${item.wordCount.toLocaleString()} words` : null,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </p>
-                    <p className="type-caption line-clamp-[9] text-muted-foreground">
-                      {item.summary ||
-                        "No summary yet. It is written when the document is read through the pipeline."}
-                    </p>
-                    {item.topics?.length ? (
+                            aria-hidden="true"
+                            className="absolute inset-x-2 bottom-0.5 h-[2px] overflow-hidden rounded-full bg-foreground/[0.08]"
+                          >
+                            <span
+                              className="block h-full rounded-full bg-green-600/70 dark:bg-green-500/70"
+                              style={{ width: `${item.readProgress}%` }}
+                            />
+                          </span>
+                        ) : null}
+                      </button>
+                    </HoverCardTrigger>
+                    <HoverCardContent side="right" className="flex flex-col gap-2">
+                      <p className="type-heading line-clamp-2">{item.title || item.url}</p>
                       <p className="type-caption text-faint-foreground">
-                        {item.topics.slice(0, 5).join(" · ")}
+                        {[
+                          item.kind,
+                          item.readState !== "unread" ? item.readState : null,
+                          item.wordCount ? `${item.wordCount.toLocaleString()} words` : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </p>
-                    ) : null}
-                  </HoverCardContent>
-                </HoverCard>
-              ))
+                      <p className="type-caption line-clamp-[9] text-muted-foreground">
+                        {item.summary ||
+                          "No summary yet. It is written when the document is read through the pipeline."}
+                      </p>
+                      {item.topics?.length ? (
+                        <p className="type-caption text-faint-foreground">
+                          {item.topics.slice(0, 5).join(" · ")}
+                        </p>
+                      ) : null}
+                    </HoverCardContent>
+                  </HoverCard>
+                );
+              })
             )}
           </>
         )}
       </div>
+
+      {/* The picker's action bar. It appears only while picking, and it is the
+          one place the selection goes anywhere. */}
+      {selectMode ? (
+        <div className="shrink-0 border-t border-border bg-sidebar px-3 py-2.5">
+          <div className="flex items-center gap-2">
+            <span
+              aria-live="polite"
+              className="type-caption min-w-0 flex-1 truncate text-muted-foreground"
+            >
+              {selectedIds.length === 0
+                ? "Tap pieces to add them"
+                : `${selectedIds.length} ${selectedIds.length === 1 ? "piece" : "pieces"} selected`}
+            </span>
+            <Button
+              size="sm"
+              disabled={selectedIds.length === 0}
+              onClick={onPublishSelected}
+              className="flex-none"
+            >
+              Publish list
+            </Button>
+          </div>
+        </div>
+      ) : null}
     </aside>
+  );
+}
+
+/**
+ * The empty library as a front door.
+ *
+ * A new reader has nothing, so "nothing here" is the wrong thing to say. The
+ * two real ways in are a list somebody else made, and a link of your own. Once
+ * there are a few pieces, publishing one is the third.
+ */
+function EmptyLibrary({
+  onAddLink,
+  onDiscover,
+}: {
+  onAddLink: () => void;
+  onDiscover?: () => void;
+  onPublish?: () => void;
+}) {
+  return (
+    <div className="px-3 py-8">
+      <p className="type-heading">Your library is empty</p>
+      <p className="type-caption mt-1.5 text-muted-foreground">
+        Start from a list another reader published, or add your first link. Once you have a few
+        pieces, you can publish a list of your own.
+      </p>
+      <div className="mt-5 flex flex-col gap-2">
+        {onDiscover ? (
+          <Button onClick={onDiscover} className="justify-start gap-2">
+            <Compass className="h-4 w-4" weight="bold" />
+            Browse Discover
+          </Button>
+        ) : null}
+        <Button variant="outline" onClick={onAddLink} className="justify-start gap-2">
+          <Plus className="h-4 w-4" />
+          Add a link
+        </Button>
+      </div>
+    </div>
   );
 }
 

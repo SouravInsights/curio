@@ -25,6 +25,7 @@ import {
   useUpdatePlanSettings,
 } from "@/lib/queries";
 import { TextSizeStepper } from "./TextSizeStepper";
+import { ProfileSettings } from "./ProfileSettings";
 import type { Appearance } from "./ReaderAppearance";
 import type { ApiKey, Me } from "@/lib/api";
 
@@ -236,7 +237,8 @@ export function SettingsPane({
               onChange={(event) => setEmail(event.target.value)}
               onBlur={() => {
                 const next = email.trim();
-                if (next !== (settings?.email ?? "")) updateSettings.mutate({ email: next || null });
+                if (next !== (settings?.email ?? ""))
+                  updateSettings.mutate({ email: next || null });
               }}
               className="h-7 w-[180px] text-[12.5px]"
             />
@@ -275,6 +277,8 @@ export function SettingsPane({
             />
           </Row>
         </Section>
+
+        <ProfileSettings user={user} />
 
         <Section title="Account">
           <div className="flex items-center gap-3 py-3.5">
@@ -341,9 +345,7 @@ export function SettingsPane({
               {keys.data.map((key) => (
                 <div key={key.id} className="flex items-center justify-between gap-4 py-3">
                   <div className="min-w-0">
-                    <p className="type-caption truncate font-mono text-foreground">
-                      {key.prefix}…
-                    </p>
+                    <p className="type-caption truncate font-mono text-foreground">{key.prefix}…</p>
                     <p className="type-meta text-muted-foreground">{keyAge(key)}</p>
                   </div>
                   <Button
@@ -364,10 +366,7 @@ export function SettingsPane({
         </Section>
 
         <Section title="Elsewhere">
-          <a
-            href="/docs"
-            className="group flex items-center justify-between gap-4 py-3.5"
-          >
+          <a href="/docs" className="group flex items-center justify-between gap-4 py-3.5">
             <span className="min-w-0">
               <span className="block type-body text-foreground">The API and the harness</span>
               <span className="mt-0.5 block type-caption text-faint-foreground">
