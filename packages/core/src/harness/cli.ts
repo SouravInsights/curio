@@ -12,6 +12,8 @@ import { documents } from "@curio/core/db/schema";
 import { eq, sql } from "drizzle-orm";
 import { serveStdio } from "@curio/core/harness/mcp";
 import { buildPlan, deliverPlan, recipientFor, renderPlan, runScheduledPlans } from "@curio/core/services/plan";
+import { inboxConfigured, syncInbox } from "@curio/core/services/inbox";
+import { scoutFor } from "@curio/core/services/scout";
 import { resolveScope } from "@curio/core/harness/scope";
 import { importDocuments, pendingDocuments } from "@curio/core/imports/ingest";
 import {
@@ -28,6 +30,8 @@ import type { ImportedDocument } from "@curio/core/imports/types";
  *   curio mcp                     speak MCP over stdio
  *   curio plan [--force] [--deliver]
  *                                 write today's plan; --watch keeps writing it
+ *   curio inbox [--watch]         file the mail that arrived at the agent's address
+ *   curio scout "query"           find new reading on the web and add it
  *   curio build [--limit 20]      read → understand → embed the pending queue
  *   curio search "query" [--exact]
  *   curio ask "question"          one answer through the real agent [--skill <name>]
@@ -135,6 +139,39 @@ async function plan(force: boolean, deliver: boolean): Promise<void> {
 }
 
 /**
+ * The agent's second loop: check the inbox, file what is new. A Sprite service
+ * runs this; it never exits. Dedupe is the database's — a poll that re-sees the
+ * same mail files nothing twice.
+ */
+const INBOX_INTERVAL_MS = 15 * 60 * 1000;
+
+async function inbox(watch: boolean): Promise<void> {
+  if (!inboxConfigured()) {
+    console.log(
+      "No inbox configured. Set CURIO_INBOX plus the AgentMail connector " +
+        "(SPRITES_AGENTMAIL_URL) or AGENTMAIL_API_KEY.",
+    );
+    return;
+  }
+  const scope = await resolveScope();
+  for (;;) {
+    try {
+      const result = await syncInbox(scope);
+      for (const item of result.added) {
+        console.log(`✓ ${item.title} · from ${item.from} · document ${item.documentId}`);
+      }
+      if (result.added.length === 0 && result.skipped === 0) {
+        console.log(`[${new Date().toISOString()}] nothing new (${result.existing} already filed)`);
+      }
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : error);
+    }
+    if (!watch) break;
+    await new Promise((resolve) => setTimeout(resolve, INBOX_INTERVAL_MS));
+  }
+}
+
+/**
  * The scheduled run: one plan a day per reader, at the hour they chose. A Sprite
  * service runs this; it never exits. The freshness check inside `runScheduledPlans`
  * is what keeps it to one a day, however often the loop ticks.
@@ -171,6 +208,31 @@ async function main(): Promise<void> {
         return;
       }
       await plan(Boolean(flags.force), Boolean(flags.deliver));
+      await closeDb();
+      return;
+    }
+    case "inbox": {
+      await inbox(Boolean(flags.watch));
+      if (!flags.watch) await closeDb();
+      return;
+    }
+    case "scout": {
+      const scope = await resolveScope();
+      const query = positional.join(" ");
+      if (!query) throw new Error('usage: curio scout "what you want to read about" [--limit N]');
+      const outcome = await scoutFor(scope, query, { limit: Number(flags.limit ?? 3) });
+      if (!outcome) {
+        console.log(
+          "Scouting is not configured. Set the Firecrawl connector (SPRITES_FIRECRAWL_URL) " +
+            "or FIRECRAWL_API_KEY.",
+        );
+        return;
+      }
+      console.log(`${outcome.found} candidate(s) for "${outcome.query}"`);
+      for (const doc of outcome.added) {
+        mark(doc.read, doc.url, doc.passages);
+        console.log(`  → document ${doc.documentId}${doc.created ? "" : " (already in library)"}`);
+      }
       await closeDb();
       return;
     }
@@ -246,6 +308,8 @@ async function main(): Promise<void> {
           "curio <command>",
           "  mcp                 speak MCP over stdio",
           "  plan [--force]      write today's plan [--deliver] [--watch]",
+          "  inbox [--watch]     file mail from the agent's address into the library",
+          "  scout <query>       find new reading on the web and add it [--limit N]",
           "  build [--limit N]   read → understand → embed the pending queue",
           "  search <query>      hybrid search [--exact] [--kind] [--limit]",
           "  ask <question>      one answer through the real agent [--skill <name>]",

@@ -124,6 +124,7 @@ can open.
 | `connect` | an edge between two documents |
 | `set_read_state` | unread · reading · read · archived |
 | `save_document` · `save_note` | add a link, or write a note into the library |
+| `scout_web` | search the open web, import the best hits through the same pipeline |
 | `list_topics` | topics with counts |
 | `get_persona` · `save_persona` | the reader's profile |
 | `plan_reading` | today's plan: one to read, one to remember |

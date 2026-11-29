@@ -68,6 +68,20 @@ export const env = {
   CURIO_FROM_EMAIL: str(process.env.CURIO_FROM_EMAIL),
   SPRITES_EMAIL_URL: str(process.env.SPRITES_EMAIL_URL),
   RESEND_API_KEY: str(process.env.RESEND_API_KEY),
+  /**
+   * The agent's own inbox, the way newsletters and forwards come in. AgentMail:
+   * `CURIO_INBOX` is the inbox address; the way in is the AgentMail connector
+   * (`SPRITES_AGENTMAIL_URL`, no key on the box) or a direct `AGENTMAIL_API_KEY`.
+   */
+  CURIO_INBOX: str(process.env.CURIO_INBOX),
+  SPRITES_AGENTMAIL_URL: str(process.env.SPRITES_AGENTMAIL_URL),
+  AGENTMAIL_API_KEY: str(process.env.AGENTMAIL_API_KEY),
+  /**
+   * The scout's way out to the open web. Firecrawl search: the connector
+   * (`SPRITES_FIRECRAWL_URL`, no key on the box) or a direct `FIRECRAWL_API_KEY`.
+   */
+  SPRITES_FIRECRAWL_URL: str(process.env.SPRITES_FIRECRAWL_URL),
+  FIRECRAWL_API_KEY: str(process.env.FIRECRAWL_API_KEY),
   NODE_ENV: str(process.env.NODE_ENV) || "development",
 } as const;
 

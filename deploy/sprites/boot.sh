@@ -34,8 +34,8 @@ fi
 echo "curio is a service: sprite-env services list"
 
 # The plan service: the agent's own daily job. It writes one piece to read and
-# one highlight to remember, and delivers the plan to CURIO_PLAN_WEBHOOK. The
-# freshness check inside `curio plan` is what keeps it to one plan a day, however
+# one highlight to remember, and emails it to each reader at the hour they set.
+# The freshness check inside `curio plan` is what keeps it to one a day, however
 # often the loop ticks.
 echo "registering the plan service…"
 if sprite-env services get curio-plan >/dev/null 2>&1; then
@@ -46,3 +46,18 @@ else
     --args "run,cli,plan,--watch,--deliver" \
     --dir "$(pwd)"
 fi
+
+# The inbox service: the agent's own mailbox. It polls the AgentMail inbox every
+# 15 minutes and files each new issue into the library. Dedupe is the database's,
+# so a poll that re-sees the same mail files nothing twice. Needs CURIO_INBOX
+# plus the AgentMail connector (or a direct AGENTMAIL_API_KEY) in .env.
+echo "registering the inbox service…"
+if sprite-env services get curio-inbox >/dev/null 2>&1; then
+  sprite-env services restart curio-inbox
+else
+  sprite-env services create curio-inbox \
+    --cmd "$(command -v bun)" \
+    --args "run,cli,inbox,--watch" \
+    --dir "$(pwd)"
+fi
+echo "all services: sprite-env services list"

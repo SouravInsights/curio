@@ -9,6 +9,7 @@ import {
 } from "@curio/core/services/annotations";
 import { searchLibrary } from "@curio/core/services/search";
 import { addLink, saveNote } from "@curio/core/imports/ingest";
+import { scoutFor } from "@curio/core/services/scout";
 import { getProfile, saveProfile } from "@curio/core/services/profile";
 import { buildPlan, renderPlan } from "@curio/core/services/plan";
 import {
@@ -155,6 +156,32 @@ export const saveDocumentTool = (scope: Scope) =>
       kind: z.enum(KINDS).optional(),
     }),
     execute: async ({ url, kind }) => await addLink(scope.libraryId, url, { kind }),
+  });
+
+/** Fetch the open web for the reader — the scout, the one tool that reaches past the library. */
+export const scoutWebTool = (scope: Scope) =>
+  tool({
+    description:
+      "Find new reading on the open web and add the best hits to the library. Each " +
+      "result is fetched, read, summarised and embedded, so it comes back as a real " +
+      "document you can pitch and cite. Use it when the reader asks for something to " +
+      "read about a topic, for fresh links, or when the library has nothing on the " +
+      "subject — but search the library first.",
+    inputSchema: z.object({
+      query: z.string().describe("What the reader wants to read about, in plain words"),
+      limit: z.number().int().min(1).max(5).optional(),
+    }),
+    execute: async ({ query, limit }) => {
+      const outcome = await scoutFor(scope, query, { limit: limit ?? 3 });
+      if (!outcome) {
+        return {
+          added: [],
+          note: "Web scouting is not configured (needs the Firecrawl connector or a " +
+            "FIRECRAWL_API_KEY). Say so, and offer from the library instead.",
+        };
+      }
+      return outcome;
+    },
   });
 
 /** Write a note back into the library, as a first-class document. */
@@ -329,6 +356,7 @@ export function curioTools(scope: Scope) {
     list_topics: listTopicsTool(scope),
     save_document: saveDocumentTool(scope),
     save_note: saveNoteTool(scope),
+    scout_web: scoutWebTool(scope),
     get_persona: getPersonaTool(scope),
     save_persona: savePersonaTool(scope),
     review_queue: reviewQueueTool(scope),

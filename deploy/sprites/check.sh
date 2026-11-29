@@ -15,4 +15,7 @@ echo "— gateway connectors —"
 curl -fsS https://api.sprites.dev/v1/gateway/list | head -c 800 && echo
 
 echo "— env —"
-grep -E '^(SPRITES_GATEWAY_URL|BETTER_AUTH_URL)=' .env || true
+grep -E '^(SPRITES_GATEWAY_URL|SPRITES_EMAIL_URL|SPRITES_AGENTMAIL_URL|SPRITES_FIRECRAWL_URL|CURIO_INBOX|BETTER_AUTH_URL)=' .env || true
+
+echo "— services —"
+sprite-env services list

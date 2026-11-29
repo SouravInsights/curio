@@ -26,6 +26,11 @@ flowchart LR
 | `RESEND_API_KEY` | email, unless connector | Sends the briefing. Not needed on a Sprite that routes through the Resend connector. |
 | `SPRITES_EMAIL_URL` | on a Sprite | The Resend connector gateway base. Replaces the key. |
 | `CURIO_FROM_EMAIL` | optional | The sender. Defaults to Resend's `onboarding@resend.dev`. |
+| `CURIO_INBOX` | inbox | The agent's own address — where newsletters and forwards land. |
+| `AGENTMAIL_API_KEY` | inbox, unless connector | Reads the mailbox. Not needed on a Sprite that routes through the AgentMail connector. |
+| `SPRITES_AGENTMAIL_URL` | inbox, on a Sprite | The AgentMail connector gateway base. Replaces the key. |
+| `FIRECRAWL_API_KEY` | scout, unless connector | Searches the web for the `scout_web` tool. Not needed on a Sprite with the Firecrawl connector. |
+| `SPRITES_FIRECRAWL_URL` | scout, on a Sprite | The Firecrawl connector gateway base. Replaces the key. |
 | `EMBEDDING_DIM` | always | 1536 unless you re-embed everything. |
 | `PORT` | app | Default 8787. |
 | `CHROME_PATH` | optional | System Chrome for the JS-page render fallback. |
@@ -117,9 +122,17 @@ sprite exec -s curio-agent -- bash -lc "cd /srv/curio && sprite-env services cre
 sprite exec -s curio-agent -- bash -lc "cd /srv/curio && sprite-env services create curio-plan \
   --cmd /.sprite/bin/bun --args 'run,cli,plan,--watch,--deliver' --dir /srv/curio"
 
-# 5. Public, so the web can reach it. The API still 401s without a session.
+# 5. The inbox service: the agent's own mailbox. It polls AgentMail every 15
+#    minutes and files each new issue into the library. Also a loop, no port.
+sprite exec -s curio-agent -- bash -lc "cd /srv/curio && sprite-env services create curio-inbox \
+  --cmd /.sprite/bin/bun --args 'run,cli,inbox,--watch' --dir /srv/curio"
+
+# 6. Public, so the web can reach it. The API still 401s without a session.
 sprite url update -s curio-agent --auth public
 ```
+
+`deploy/sprites/boot.sh` registers all three idempotently — rerun it after a
+deploy instead of typing these.
 
 ### The connector (required, and genuinely used)
 
@@ -162,6 +175,38 @@ Briefing**), so one deploy serves every reader. `services/email.ts` posts the
 same Resend shape either way; the connector only changes the base and the
 credential. Without the connector, a direct `RESEND_API_KEY` works the same.
 
+### The third connector: the agent's own inbox
+
+Mail also comes *in* — to an address the agent owns. Add an **AgentMail**
+connector (BYOK: an API key scoped to the one inbox, send + read) and grant it
+to the Sprite, then set:
+
+```
+SPRITES_AGENTMAIL_URL=https://api.sprites.dev/v1/gateway/agentmail/<connection_id>
+CURIO_INBOX=curio@agentmail.to
+```
+
+`curio inbox --watch` is the loop: every 15 minutes it lists the mailbox, files
+each new message as a newsletter through the same `read` seam a web page takes,
+and lets the database's unique `(library, external_id)` make re-polls no-ops.
+Newsletters are subscribed to this address; the reader never exports or
+forwards anything. A direct `AGENTMAIL_API_KEY` works the same off-Sprite —
+`services/inbox.ts` reads the env, like the other two.
+
+### The fourth connector: the scout
+
+The agent also reaches *out* — `scout_web` searches the open web and imports
+the best hits through the same pipeline. Add a **Firecrawl** connector (BYOK),
+grant it to the Sprite:
+
+```
+SPRITES_FIRECRAWL_URL=https://api.sprites.dev/v1/gateway/firecrawl/<connection_id>
+```
+
+Unset everywhere, the tool degrades honestly — it tells the reader scouting
+isn't configured and offers from the library instead. A direct
+`FIRECRAWL_API_KEY` works the same.
+
 ### Verify
 
 ```bash
@@ -181,9 +226,12 @@ curl -s -X POST https://curio-agent-boyyn.sprites.app/api/v1/documents \
 | Where | What |
 | :--- | :--- |
 | `curio` (Fly Machine) | the web, at `https://curio.souravinsights.com` |
-| `curio-agent` (Sprite) | the API **and the agent** — one process, one port |
+| `curio-agent` (Sprite) | the API **and the agent** — one process, one port — plus two loops: `curio-plan` (the daily pick) and `curio-inbox` (the agent's mailbox) |
 | Neon | documents, passages, annotations |
 | Sprites gateway → OpenRouter | model calls, no key on the box |
+| Sprites gateway → Resend | the briefing, out |
+| Sprites gateway → AgentMail | newsletters and forwards, into `curio@agentmail.to` |
+| Sprites gateway → Firecrawl | web search for the scout |
 
 The browser only ever talks to the web's domain; the web proxies `/api/*` to the
 Sprite server-side. So no client needs an API hostname, and Sprites do not offer

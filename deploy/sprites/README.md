@@ -13,18 +13,30 @@ bash deploy/sprites/boot.sh
 bash deploy/sprites/check.sh
 ```
 
-## The connector
+## The connectors
 
-1. Fly organization → **Connectors** → add **OpenRouter** (managed, or BYOK).
-2. Grant access to the Sprite by name prefix or label. Deny-by-default.
-3. Set the gateway base in `.env`:
+Four connectors, one rule: the credential lives at the gateway and never enters
+the box. Each one below is added in the Fly organization (Connectors), granted
+to the Sprite by name prefix or label (deny-by-default), and named in `.env` as
+a gateway base URL.
 
-   ```
-   SPRITES_GATEWAY_URL=https://api.sprites.dev/v1/gateway/openrouter/<connection_id>/v1
-   ```
+| Connector | Job | Env |
+| :--- | :--- | :--- |
+| **OpenRouter** (managed or BYOK) | every model call — chat + embeddings | `SPRITES_GATEWAY_URL` |
+| **Resend** (BYOK) | the daily briefing, emailed | `SPRITES_EMAIL_URL` |
+| **AgentMail** (BYOK) | the agent's own inbox — newsletters and forwards come in | `SPRITES_AGENTMAIL_URL` + `CURIO_INBOX` |
+| **Firecrawl** (BYOK) | web search for the `scout_web` tool | `SPRITES_FIRECRAWL_URL` |
 
-No OpenRouter key enters the box. `src/kb/model.ts` reads that variable and uses
-the gateway instead of a key; it is the only place that changes.
+Gateway bases look like:
 
-Optional second connector: **GitHub**, so the agent can commit a reading digest —
-and so the connector is visibly doing work, not standing in for one.
+```
+SPRITES_GATEWAY_URL=https://api.sprites.dev/v1/gateway/openrouter/<connection_id>/v1
+SPRITES_EMAIL_URL=https://api.sprites.dev/v1/gateway/resend/<connection_id>
+SPRITES_AGENTMAIL_URL=https://api.sprites.dev/v1/gateway/agentmail/<connection_id>
+SPRITES_FIRECRAWL_URL=https://api.sprites.dev/v1/gateway/firecrawl/<connection_id>
+CURIO_INBOX=curio@agentmail.to
+```
+
+Every one is env-selected, not code-selected: unset, the same code takes a
+direct key (`OPENROUTER_API_KEY`, `RESEND_API_KEY`, `AGENTMAIL_API_KEY`,
+`FIRECRAWL_API_KEY`), so nothing here is Fly-shaped.

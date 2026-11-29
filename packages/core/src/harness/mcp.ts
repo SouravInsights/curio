@@ -11,6 +11,7 @@ import {
 } from "@curio/core/services/annotations";
 import { searchLibrary } from "@curio/core/services/search";
 import { addLink, saveNote } from "@curio/core/imports/ingest";
+import { scoutFor } from "@curio/core/services/scout";
 import { getProfile, saveProfile } from "@curio/core/services/profile";
 import { buildPlan, renderPlan } from "@curio/core/services/plan";
 import {
@@ -189,6 +190,34 @@ export function createCurioServer(scope: Scope): McpServer {
       },
     },
     async ({ url, kind }) => ({ content: text(await addLink(scope.libraryId, url, { kind })) }),
+  );
+
+  register(
+    server,
+    "scout_web",
+    {
+      title: "Scout the web",
+      description:
+        "Find new reading on the open web and add the best hits to the library. " +
+        "Each result is fetched, read, summarised and embedded — a real document, " +
+        "not a bare link. Search the library first; scout for what is missing.",
+      inputSchema: {
+        query: z.string().describe("What the reader wants to read about, in plain words"),
+        limit: z.number().int().min(1).max(5).optional(),
+      },
+    },
+    async ({ query, limit }) => {
+      const outcome = await scoutFor(scope, query, { limit: limit ?? 3 });
+      if (!outcome) {
+        return {
+          content: text(
+            "Web scouting is not configured (needs the Firecrawl connector or a FIRECRAWL_API_KEY). " +
+              "Say so rather than guessing, and offer from the library instead.",
+          ),
+        };
+      }
+      return { content: text(outcome) };
+    },
   );
 
   register(

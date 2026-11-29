@@ -40,13 +40,30 @@ twice and it is a no-op; a bookmark that is also an article stays one row.
 | Markdown / text files | note | file label | **built** (own text) |
 | RSS / Atom feeds | article | entry URL | next (a fetch loop over `get`+`read`) |
 | Instapaper / Pocket / Raindrop CSV | article | normalized URL | next (same parser as Readwise) |
-| Newsletter by email (forward to an inbox) | newsletter | `Message-ID` | next (parse HTML body → `read`) |
+| Newsletter by email (the agent's own address) | newsletter | `newsletter:<message_id>` | **built** — the `curio inbox` poll reads the AgentMail mailbox, the body takes the same `read` seam as a page |
 | EPUB | book | OPF identifier | next (chapter → passage, TOC in `heading`) |
 | PDF | pdf | file hash / DOI | next (text layer → markdown) |
 | Browser extension / share sheet | article | normalized URL | next (POST to `/api/import`) |
 
 Each "next" row is a parser plus an `addDocument` call — the schema, the
 pipeline and retrieval already accept the result. Nothing downstream changes.
+
+## The agent's inbox
+
+The newsletter row deserves a paragraph, because it is not a file the reader
+hands over. The agent owns an email address (an AgentMail inbox), and
+`curio inbox` — a poll, or a `--watch` loop the Sprite runs as a service —
+files every new message itself. The deployment source of identity is
+AgentMail's `message_id`, not the RFC `Message-ID` header: the list endpoint
+returns the former for free, and fetching the latter costs one request per
+message. Both are stable and unique per message; the cheap one wins, and the
+spec above says which.
+
+The body — AgentMail's `extracted_html`, stripped of quoted reply history —
+goes through the same `readPage` seam a web page takes, so a newsletter issue
+and an article end as the same shape: markdown, passages, one summary vector.
+`sourceHandle` holds the sender's address, so "everything Slow Boring sent" is
+one filter.
 
 ## Why the shape is source-agnostic
 
