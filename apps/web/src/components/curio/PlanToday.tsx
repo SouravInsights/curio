@@ -47,7 +47,7 @@ export function PlanToday({
             onRefresh={() => refresh.mutate(false)}
             refreshing={refresh.isPending}
           />
-        ) : plan.isLoading ? (
+        ) : plan.isPending ? (
           <p className="type-caption">Reading your library…</p>
         ) : (
           <EmptyToday onDiscover={onDiscover} onAddLink={onAddLink} />

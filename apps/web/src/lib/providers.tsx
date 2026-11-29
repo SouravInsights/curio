@@ -58,6 +58,6 @@ export function Providers({ children }: { children: React.ReactNode }) {
  */
 function Gate({ children }: { children: React.ReactNode }) {
   const account = useMe();
-  if (account.isLoading) return <div className="min-h-dvh bg-background" aria-hidden />;
+  if (account.isPending) return <div className="min-h-dvh bg-background" aria-hidden />;
   return <>{children}</>;
 }

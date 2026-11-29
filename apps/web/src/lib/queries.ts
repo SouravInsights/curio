@@ -2,7 +2,15 @@
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as api from "@/lib/api";
-import type { Me, PlanSettings, ReadingPlanState, ReviewGrade } from "@/lib/api";
+import type {
+  DiscoverList,
+  Me,
+  PlanSettings,
+  PublicProfile,
+  ReaderCard,
+  ReadingPlanState,
+  ReviewGrade,
+} from "@/lib/api";
 import { clearSnapshots, useSnapshottedQuery } from "@/lib/snapshot";
 
 /**
@@ -271,7 +279,13 @@ export function useDiscoverLists(enabled = true) {
  * carries whether the viewer follows them, so the button never guesses.
  */
 export function useReaders(enabled = true) {
-  return useQuery({ queryKey: keys.readers, queryFn: () => api.listReaders(), enabled, staleTime: 30_000 });
+  return useQuery({
+    queryKey: keys.readers,
+    queryFn: () => api.listReaders(),
+    enabled,
+    staleTime: 30_000,
+    placeholderData: keepPreviousData,
+  });
 }
 
 /** The same feed, filtered to the readers this reader follows. */
@@ -281,16 +295,77 @@ export function useFollowingLists(enabled = true) {
     queryFn: () => api.followingLists(),
     enabled,
     staleTime: 30_000,
+    placeholderData: keepPreviousData,
   });
 }
 
-/** One reader's public profile, for Discover's middle column. */
+/** The three ways to look at Discover. */
+export type DiscoverSegment = "lists" | "people" | "following";
+
+/** Everything the Discover panes read, fetched once and handed down. */
+export interface DiscoverFeed {
+  lists: DiscoverList[];
+  readers: ReaderCard[];
+  following: DiscoverList[];
+  /** The reader's own list slugs, so a feed row can say "yours". */
+  myListSlugs: Set<string>;
+  /** How many rows the active segment has. */
+  count: number;
+  loading: boolean;
+}
+
+/**
+ * Discover's data, for the segment that is showing. Only the active segment
+ * fetches; the other two are idle, so switching tabs is the only thing that
+ * costs a request.
+ */
+export function useDiscoverFeed(segment: DiscoverSegment, enabled = true): DiscoverFeed {
+  const lists = useDiscoverLists(enabled && segment === "lists");
+  const readers = useReaders(enabled && segment === "people");
+  const following = useFollowingLists(enabled && segment === "following");
+  const mine = useMyLists(enabled);
+
+  const count =
+    segment === "lists"
+      ? (lists.data?.length ?? 0)
+      : segment === "people"
+        ? (readers.data?.length ?? 0)
+        : (following.data?.length ?? 0);
+  // `isPending`, not `isLoading`: a query starts fetching in an effect, so its
+  // very first render is neither loading nor done. `isLoading` is false for
+  // that frame, which flashes the empty state before the skeleton. `isPending`
+  // is true for the whole wait and false the moment data or an error lands.
+  const loading =
+    segment === "lists"
+      ? lists.isPending
+      : segment === "people"
+        ? readers.isPending
+        : following.isPending;
+
+  return {
+    lists: lists.data ?? [],
+    readers: readers.data ?? [],
+    following: following.data ?? [],
+    myListSlugs: new Set((mine.data ?? []).map((list) => list.slug)),
+    count,
+    loading,
+  };
+}
+
+/**
+ * One reader's public profile, for Discover's middle column.
+ *
+ * `keepPreviousData` is what stops the flash: switching readers keeps the one
+ * already on screen until the next arrives, instead of dropping to a skeleton
+ * (and, before the first byte, an empty state that is briefly wrong).
+ */
 export function usePublicProfile(handle: string | null) {
   return useQuery({
     queryKey: keys.profile(handle ?? ""),
     queryFn: () => api.getProfile(handle as string),
     enabled: handle !== null,
     staleTime: 60_000,
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -301,13 +376,35 @@ export function usePublicProfile(handle: string | null) {
  */
 export function useFollowReader() {
   const client = useQueryClient();
+  const flip = (followers: number, follow: boolean) =>
+    Math.max(0, followers + (follow ? 1 : -1));
   return useMutation({
     mutationFn: ({ handle, follow }: { handle: string; follow: boolean }) =>
       follow ? api.followReader(handle) : api.unfollowReader(handle),
-    onSuccess: (_result, variables) => {
+    // The row and the open profile flip on the tap, so the button never lies
+    // for a round trip. The server reconciles on settle; the counts are its.
+    onMutate: ({ handle, follow }) => {
+      client.setQueryData<ReaderCard[]>(keys.readers, (prev) =>
+        prev?.map((row) =>
+          row.handle === handle
+            ? { ...row, following: follow, followers: flip(row.followers, follow) }
+            : row,
+        ),
+      );
+      client.setQueryData<PublicProfile>(keys.profile(handle), (prev) =>
+        prev
+          ? { ...prev, following: follow, followers: flip(prev.followers, follow) }
+          : prev,
+      );
+    },
+    onError: (_error, { handle }) => {
+      void client.invalidateQueries({ queryKey: keys.readers });
+      void client.invalidateQueries({ queryKey: keys.profile(handle) });
+    },
+    onSettled: (_data, _error, { handle }) => {
       void client.invalidateQueries({ queryKey: keys.readers });
       void client.invalidateQueries({ queryKey: keys.following });
-      void client.invalidateQueries({ queryKey: keys.profile(variables.handle) });
+      void client.invalidateQueries({ queryKey: keys.profile(handle) });
     },
   });
 }
@@ -407,7 +504,9 @@ export function useListCopySuggestion(documentIds: number[], enabled = true) {
 
 /**
  * One published list, for the Discover detail column. Keyed by slug, so picking
- * another list is another query and coming back is a cache hit.
+ * another list is another query and coming back is a cache hit. `keepPreviousData`
+ * keeps the list on screen while the next one loads, so a click never flashes a
+ * skeleton between two rows of the same feed.
  */
 export function usePublicList(slug: string | null) {
   return useQuery({
@@ -415,5 +514,6 @@ export function usePublicList(slug: string | null) {
     queryFn: () => api.getPublicList(slug as string),
     enabled: slug !== null,
     staleTime: 60_000,
+    placeholderData: keepPreviousData,
   });
 }

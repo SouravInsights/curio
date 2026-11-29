@@ -61,7 +61,7 @@ export function ReviewPane({
       </header>
 
       <div className="min-h-0 flex-1 scroll-contain scroll-thin overflow-y-auto px-3 pb-6 pt-3">
-        {reviews.isLoading ? (
+        {reviews.isPending ? (
           <SkeletonGroup label="Loading your review">
             <Skeleton className="h-44 rounded-[var(--radius-card)]" />
           </SkeletonGroup>

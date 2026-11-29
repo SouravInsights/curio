@@ -33,7 +33,7 @@ export function ChatsPane({
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col gap-1 scroll-contain scroll-thin overflow-y-auto p-1 pb-6">
-        {threads.isLoading ? (
+        {threads.isPending ? (
           <SkeletonGroup label="Loading your chats">
             {Array.from({ length: 5 }).map((_, i) => (
               <div

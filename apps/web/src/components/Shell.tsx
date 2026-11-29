@@ -61,6 +61,7 @@ import { PlanToday } from "./curio/PlanToday";
 import { TopicsPane } from "./TopicsPane";
 import { SettingsPane } from "./SettingsPane";
 import { DiscoverDetail, DiscoverPane, type DiscoverSelection } from "./DiscoverPane";
+import { useDiscoverFeed, type DiscoverSegment } from "@/lib/queries";
 import { PublishListDialog } from "./PublishListDialog";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { CommandPalette } from "./CommandPalette";
@@ -148,8 +149,9 @@ export function Shell() {
   /** The library's select mode, and the pieces picked in it, in tap order. */
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<LibraryItem[]>([]);
-  /** The list or reader open in Discover. The index is in the list pane. */
+  /** The list or reader open in Discover, and which segment the index is on. */
   const [discover, setDiscover] = useState<DiscoverSelection>(null);
+  const [discoverSegment, setDiscoverSegment] = useState<DiscoverSegment>("lists");
   const isMobile = useIsMobile();
 
   // Server state: search and the agent, which have no local copy. Everything
@@ -159,6 +161,9 @@ export function Shell() {
   const user = account.data;
   const signedIn = user != null;
   const results = useSearchResults(query, signedIn);
+  // Discover's rows, fetched once here and handed to both panes, so the middle
+  // column knows how much is behind the segment it is describing.
+  const discoverFeed = useDiscoverFeed(discoverSegment, view === "discover");
 
   const addLink = useAddLink();
   // Local truth: the list, the marks, and the outbox they write through. The
@@ -223,7 +228,10 @@ export function Shell() {
       }));
   const searching = results.isFetching;
   const selectedItem = items.find((item) => item.id === selectedId);
-  const listLoading = query.trim() ? results.isLoading && !results.data : localItems === undefined;
+  // `isPending`, not `isLoading`: a fresh query's first render is neither loading
+  // nor done, and `isLoading` is false for that frame — which renders the empty
+  // search state for a beat before the skeleton. Same trap as the detail panes.
+  const listLoading = query.trim() ? results.isPending : localItems === undefined;
   // Size the loading skeleton to the view we already have counts for rather
   // than drawing a fixed stack; an Unread filter with three draws three.
   const knownCount =
@@ -561,7 +569,11 @@ export function Shell() {
     // index, not on whatever was open last time.
     if (next !== "topics") setBrowse({});
     // Discover keeps its index in the list pane, like every other destination.
-    if (next !== "discover") setDiscover(null);
+    // Leaving it forgets the segment and the open item, so it opens fresh.
+    if (next !== "discover") {
+      setDiscover(null);
+      setDiscoverSegment("lists");
+    }
     // Picking belongs to the library. Leaving it ends the mode rather than
     // leaving a hidden selection behind.
     if (next !== "library") exitSelect();
@@ -638,7 +650,17 @@ export function Shell() {
     ) : view === "review" ? (
       <ReviewPane onOpen={openMark} />
     ) : view === "discover" ? (
-      <DiscoverPane selection={discover} onSelect={setDiscover} autoSelect={!isMobile} />
+      <DiscoverPane
+        segment={discoverSegment}
+        feed={discoverFeed}
+        onSegment={(next) => {
+          setDiscoverSegment(next);
+          setDiscover(null);
+        }}
+        selection={discover}
+        onSelect={setDiscover}
+        autoSelect={!isMobile}
+      />
     ) : view === "curio" ? (
       <ChatsPane
         selectedId={curioThreadId}
@@ -773,10 +795,14 @@ export function Shell() {
             ) : view === "discover" ? (
               discover ? (
                 <DiscoverDetail
+                  segment={discoverSegment}
+                  count={discoverFeed.count}
+                  loading={discoverFeed.loading}
                   selection={discover}
                   onOpenLibrary={() => chooseView("library")}
                   onNavigate={setDiscover}
                   onEdit={(list) => setPublish({ editing: list })}
+                  onFindPeople={() => setDiscoverSegment("people")}
                   onBack={() => setDiscover(null)}
                 />
               ) : (
@@ -1119,10 +1145,14 @@ export function Shell() {
                   />
                 ) : isDiscover ? (
                   <DiscoverDetail
+                    segment={discoverSegment}
+                    count={discoverFeed.count}
+                    loading={discoverFeed.loading}
                     selection={discover}
                     onOpenLibrary={() => chooseView("library")}
                     onNavigate={setDiscover}
                     onEdit={(list) => setPublish({ editing: list })}
+                    onFindPeople={() => setDiscoverSegment("people")}
                   />
                 ) : (
                   <ReaderPane

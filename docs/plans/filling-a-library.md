@@ -59,6 +59,11 @@ What is in it, in three segments:
   avatar, the display name and handle, the bio, and a *Follow* button.
 - **Following**: the same feed, filtered to the readers you chose.
 
+You are left out of **People**: a directory of readers to follow is not where you
+belong. Your own lists do stay in **Lists**, grouped under a *Your lists* heading
+above *From other readers*. Ownership is a group, not a per-row badge, which is
+how a library or a files app has always separated "mine" from "theirs".
+
 It is not a feed. A list is a finished thing somebody made, not a stream, and
 nothing appears in Discover because it is new. There is no infinite scroll and no
 ranking; if it grows past a screen, it grows by lists being published, and it can

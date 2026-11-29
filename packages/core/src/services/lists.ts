@@ -516,6 +516,10 @@ async function publishedLists(filter: ReturnType<typeof sql>, limit: number): Pr
  * Discover: published lists, newest first. No ranking and no infinite scroll —
  * a list is a finished thing, and if this grows past a screen it grows by lists
  * being published.
+ *
+ * Your own lists stay in: a published list is a thing you made, and seeing it
+ * among the others is how you know it is live. Only **People** leaves you out,
+ * because a directory of readers to follow is not where you belong.
  */
 export async function discoverLists(limit = 30): Promise<DiscoverList[]> {
   return publishedLists(sql``, limit);
@@ -546,6 +550,8 @@ export async function discoverReaders(
   limit = 50,
 ): Promise<ReaderCard[]> {
   const viewerId = viewer ? await userIdOf(viewer) : null;
+  // You are not a person to discover. The directory is other readers.
+  const excludeSelf = viewerId ? sql`and lib.user_id <> ${viewerId}` : sql``;
   const rows = await db.execute<{
     handle: string;
     name: string;
@@ -571,7 +577,7 @@ export async function discoverReaders(
     from libraries lib
     join "user" u on u.id = lib.user_id
     join reading_lists l on l.user_id = lib.user_id and l.published = true
-    where lib.handle is not null
+    where lib.handle is not null ${excludeSelf}
     group by lib.user_id, lib.handle, u.name, lib.bio, lib.look
     order by max(l.published_at) desc nulls last
     limit ${limit}
