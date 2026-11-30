@@ -93,8 +93,8 @@ library, the same as Discover's button.
 
 Closed since this plan was written: password reset, account download and
 deletion, a share card and sitemap for the app root, a funnel signal for the
-landing, a cache for the guest reader, migration progress and a report of what
-it could not carry, and a way to start fresh on a shared device.
+landing, a cache for the guest reader, and migration progress with a report of
+what it could not carry.
 
 Still open, in rough priority order.
 
@@ -112,8 +112,6 @@ Still open, in rough priority order.
 7. **Deep links do not resolve for guests.** `?doc=` carries a server id, and a
    guest's documents have local ids, so a citation link lands nowhere.
 8. **Moderation.** Public lists still have no report action and no takedown path.
-9. **One guest store per browser.** Start fresh is the way out; two people on one
-   profile still share a store until one of them clears it.
-10. Smaller: the note and gates are not live regions, which is deliberate, since
-    a note that changes on every navigation should not be announced; and the
-    guest read cache lives in process memory, so it is lost on restart.
+9. Smaller: the note and gates are not live regions, which is deliberate, since
+   a note that changes on every navigation should not be announced; and the
+   guest read cache lives in process memory, so it is lost on restart.
