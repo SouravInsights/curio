@@ -1,6 +1,6 @@
 "use client";
 
-import { useLiveQuery } from "dexie-react-hooks";
+import { useCachedLiveQuery } from "./live";
 import type { CurioDb } from "./db";
 
 export interface LocalTopic {
@@ -16,7 +16,8 @@ export interface LocalTopic {
  * the marks: if the data has a local row, read the local row.
  */
 export function useLocalTopics(db: CurioDb | null): LocalTopic[] | undefined {
-  return useLiveQuery(
+  return useCachedLiveQuery(
+    `topics|${db?.name ?? ""}`,
     async () => {
       if (!db) return [];
       const counts = new Map<string, number>();

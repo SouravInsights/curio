@@ -1,6 +1,7 @@
 "use client";
 
 import { useLiveQuery } from "dexie-react-hooks";
+import { useCachedLiveQuery } from "./live";
 import type { CurioDb, LocalItem } from "./db";
 
 /**
@@ -77,7 +78,9 @@ export interface LibraryCounts {
 
 /** `undefined` until the first read lands, so the list can tell empty from loading. */
 export function useLibraryItems(db: CurioDb | null, filter: ItemFilter): LocalItem[] | undefined {
-  return useLiveQuery(
+  const key = `items|${db?.name ?? ""}|${filter.state ?? ""}|${filter.sort ?? ""}|${filter.favorite ?? ""}|${filter.topic ?? ""}|${filter.kind ?? ""}`;
+  return useCachedLiveQuery(
+    key,
     async () => {
       if (!db) return [];
       const rows = await db.items.toArray();

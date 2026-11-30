@@ -1,6 +1,6 @@
 "use client";
 
-import { useLiveQuery } from "dexie-react-hooks";
+import { useCachedLiveQuery } from "./live";
 import type { CurioDb } from "./db";
 
 export type MarkScope = "library" | "archived" | "all";
@@ -34,7 +34,8 @@ export function useLocalHighlights(
   db: CurioDb | null,
   { query, scope }: { query: string; scope: MarkScope },
 ): LocalHighlight[] | undefined {
-  return useLiveQuery(
+  return useCachedLiveQuery(
+    `highlights|${db?.name ?? ""}|${query}|${scope}`,
     async () => {
       if (!db) return [];
       const [marks, items] = await Promise.all([db.annotations.toArray(), db.items.toArray()]);
