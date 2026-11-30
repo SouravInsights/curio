@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Toaster } from "@curio/ui/components/toast";
 import { LocalProvider } from "@/lib/local/provider";
 import { ServiceWorker } from "@/components/ServiceWorker";
 import { InstallPrompt } from "@/components/InstallPrompt";
@@ -47,6 +48,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       </LocalProvider>
       <ServiceWorker />
       <InstallPrompt />
+      <Toaster />
     </QueryClientProvider>
   );
 }
