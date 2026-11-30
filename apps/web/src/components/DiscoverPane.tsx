@@ -27,6 +27,7 @@ import {
   type DiscoverSegment,
 } from "@/lib/queries";
 import { useLocal } from "@/lib/local/provider";
+import { guestSaveList } from "@/lib/local/guest";
 import { ReaderAvatar } from "./ReaderAvatar";
 import { Skeleton, SkeletonGroup } from "./Loading";
 import type { DiscoverList, MyList, ReaderCard } from "@/lib/api";
@@ -68,6 +69,8 @@ export function DiscoverPane({
   selection,
   onSelect,
   autoSelect = true,
+  guest = false,
+  onSignIn,
 }: {
   segment: DiscoverSegment;
   feed: DiscoverFeed;
@@ -80,9 +83,13 @@ export function DiscoverPane({
    * detail replaces the index, so auto-opening would fight the back button.
    */
   autoSelect?: boolean;
+  /** A visitor with no account. Following needs one, so the tab is not offered. */
+  guest?: boolean;
+  onSignIn?: () => void;
 }) {
   const activeHandle = selection?.kind === "reader" ? selection.handle : null;
   const activeSlug = selection?.kind === "list" ? selection.slug : null;
+  const segments = guest ? SEGMENTS.filter((item) => item.value !== "following") : SEGMENTS;
 
   // The first row of the active segment, as a primitive, so the effect below
   // fires when the data arrives and not on every render.
@@ -106,7 +113,7 @@ export function DiscoverPane({
           active one is the one with the rule under it. */}
       <header className="header-bar flex shrink-0 items-stretch border-b border-border">
         <div role="tablist" aria-label="Discover sections" className="flex w-full items-stretch">
-          {SEGMENTS.map((item) => {
+          {segments.map((item) => {
             const active = segment === item.value;
             return (
               <button
@@ -146,6 +153,8 @@ export function DiscoverPane({
             loading={feed.loading}
             selectedHandle={activeHandle}
             onSelect={onSelect}
+            guest={guest}
+            onSignIn={onSignIn}
           />
         ) : segment === "following" ? (
           <FollowingList
@@ -290,11 +299,15 @@ function ReaderList({
   loading,
   selectedHandle,
   onSelect,
+  guest = false,
+  onSignIn,
 }: {
   readers: ReaderCard[];
   loading: boolean;
   selectedHandle: string | null;
   onSelect: (next: DiscoverSelection) => void;
+  guest?: boolean;
+  onSignIn?: () => void;
 }) {
   if (loading) return <RowsSkeleton />;
   if (readers.length === 0) {
@@ -337,7 +350,12 @@ function ReaderList({
                 ) : null}
               </span>
             </button>
-            <FollowButton handle={reader.handle} following={reader.following} />
+            <FollowButton
+              handle={reader.handle}
+              following={reader.following}
+              guest={guest}
+              onSignIn={onSignIn}
+            />
           </div>
         );
       })}
@@ -400,19 +418,25 @@ function FollowButton({
   handle,
   following,
   size = "sm",
+  guest = false,
+  onSignIn,
 }: {
   handle: string;
   following: boolean;
   size?: "sm" | "default";
+  guest?: boolean;
+  onSignIn?: () => void;
 }) {
   const follow = useFollowReader();
+  // A guest cannot follow — that is the one edge that needs an account. The
+  // button still appears, and it is the invitation rather than a dead control.
   return (
     <Button
       size={size}
       variant={following ? "outline" : "default"}
       aria-pressed={following}
-      disabled={follow.isPending}
-      onClick={() => follow.mutate({ handle, follow: !following })}
+      disabled={!guest && follow.isPending}
+      onClick={() => (guest ? onSignIn?.() : follow.mutate({ handle, follow: !following }))}
       className={cn("flex-none", following && "text-muted-foreground")}
     >
       {following ? "Following" : "Follow"}
@@ -452,6 +476,9 @@ export function DiscoverDetail({
   onEdit,
   onFindPeople,
   onBack,
+  guest = false,
+  onSignIn,
+  onOpenPiece,
 }: {
   segment: DiscoverSegment;
   /** How many rows the active segment has, so the empty state can be honest. */
@@ -466,6 +493,11 @@ export function DiscoverDetail({
   onFindPeople?: () => void;
   /** On a phone the detail replaces the index, so it needs a way back. */
   onBack?: () => void;
+  /** A visitor with no account. */
+  guest?: boolean;
+  onSignIn?: () => void;
+  /** Read a piece in the app, before the list is saved. Guests only. */
+  onOpenPiece?: (url: string) => void;
 }) {
   if (!selection) {
     // Auto-select is about to open the first row; until it does, show the shape
@@ -474,7 +506,15 @@ export function DiscoverDetail({
     return <EmptyDetail segment={segment} count={count} onFindPeople={onFindPeople} />;
   }
   if (selection.kind === "reader") {
-    return <ReaderProfile handle={selection.handle} onNavigate={onNavigate} onBack={onBack} />;
+    return (
+      <ReaderProfile
+        handle={selection.handle}
+        onNavigate={onNavigate}
+        onBack={onBack}
+        guest={guest}
+        onSignIn={onSignIn}
+      />
+    );
   }
   return (
     <ListDetail
@@ -484,6 +524,9 @@ export function DiscoverDetail({
       onOpenLibrary={onOpenLibrary}
       onEdit={onEdit}
       onBack={onBack}
+      guest={guest}
+      onSignIn={onSignIn}
+      onOpenPiece={onOpenPiece}
     />
   );
 }
@@ -616,10 +659,14 @@ function ReaderProfile({
   handle,
   onNavigate,
   onBack,
+  guest = false,
+  onSignIn,
 }: {
   handle: string;
   onNavigate: (next: DiscoverSelection) => void;
   onBack?: () => void;
+  guest?: boolean;
+  onSignIn?: () => void;
 }) {
   const profile = usePublicProfile(handle);
   const data = profile.data;
@@ -651,7 +698,13 @@ function ReaderProfile({
           {data.bio ? <p className="type-body mt-5 text-muted-foreground">{data.bio}</p> : null}
 
           <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
-            <FollowButton handle={data.handle} following={data.following} size="default" />
+            <FollowButton
+              handle={data.handle}
+              following={data.following}
+              size="default"
+              guest={guest}
+              onSignIn={onSignIn}
+            />
             <span className="type-meta tabular-nums text-muted-foreground">
               {data.lists.length} {data.lists.length === 1 ? "list" : "lists"} · {data.followers}{" "}
               {data.followers === 1 ? "follower" : "followers"}
@@ -703,6 +756,9 @@ function ListDetail({
   onOpenLibrary,
   onEdit,
   onBack,
+  guest = false,
+  onSignIn,
+  onOpenPiece,
 }: {
   segment: DiscoverSegment;
   slug: string;
@@ -710,9 +766,13 @@ function ListDetail({
   onOpenLibrary: () => void;
   onEdit?: (list: MyList) => void;
   onBack?: () => void;
+  guest?: boolean;
+  onSignIn?: () => void;
+  onOpenPiece?: (url: string) => void;
 }) {
   const list = usePublicList(slug);
-  const mine = useMyLists();
+  // A guest has no own lists, and the endpoint needs a session: skip it.
+  const mine = useMyLists(!guest);
   const me = useMe();
   // The feed is what the arrows move through. It only matches the index on the
   // Lists segment, so the arrows show only there.
@@ -814,6 +874,8 @@ function ListDetail({
               <FollowButton
                 handle={data.author.handle}
                 following={author.data?.following ?? false}
+                guest={guest}
+                onSignIn={onSignIn}
               />
             ) : null}
           </div>
@@ -831,7 +893,12 @@ function ListDetail({
                 </Button>
               </>
             ) : (
-              <SaveListButton key={data.slug} slug={data.slug} onOpenLibrary={onOpenLibrary} />
+              <SaveListButton
+                key={data.slug}
+                slug={data.slug}
+                onOpenLibrary={onOpenLibrary}
+                guest={guest}
+              />
             )}
             <Button
               asChild
@@ -868,7 +935,15 @@ function ListDetail({
                     <span className="mt-[3px] h-4 w-4 flex-none rounded-[var(--radius-sm)] bg-muted" />
                   )}
                   <div className="min-w-0 flex-1">
-                    {item.url ? (
+                    {item.url && onOpenPiece ? (
+                      <button
+                        type="button"
+                        onClick={() => onOpenPiece(item.url as string)}
+                        className="type-body block text-left text-foreground underline-offset-4 hover:underline"
+                      >
+                        {item.title}
+                      </button>
+                    ) : item.url ? (
                       <a
                         href={item.url}
                         target="_blank"
@@ -898,12 +973,32 @@ function ListDetail({
 }
 
 /** One action, and it says what happened: the pieces land in your library. */
-function SaveListButton({ slug, onOpenLibrary }: { slug: string; onOpenLibrary: () => void }) {
+function SaveListButton({
+  slug,
+  onOpenLibrary,
+  guest = false,
+}: {
+  slug: string;
+  onOpenLibrary: () => void;
+  guest?: boolean;
+}) {
   const save = useSaveList();
-  const { sync } = useLocal();
+  const { db, sync } = useLocal();
   const [saved, setSaved] = useState<{ added: number; skipped: number } | null>(null);
+  const [busy, setBusy] = useState(false);
 
   function take() {
+    // A guest's save is local and instant: the list is read from the public
+    // endpoint and its pieces land in the guest library, with no account and no
+    // pipeline run. Signing in later brings them through the real pipeline.
+    if (guest) {
+      if (!db) return;
+      setBusy(true);
+      void guestSaveList(db, slug)
+        .then((result) => setSaved({ added: result.added, skipped: result.skipped }))
+        .finally(() => setBusy(false));
+      return;
+    }
     save.mutate(slug, {
       onSuccess: (result) => {
         setSaved({ added: result.added, skipped: result.skipped });
@@ -911,6 +1006,8 @@ function SaveListButton({ slug, onOpenLibrary }: { slug: string; onOpenLibrary: 
       },
     });
   }
+
+  const pending = guest ? busy : save.isPending;
 
   if (saved) {
     return (
@@ -924,9 +1021,9 @@ function SaveListButton({ slug, onOpenLibrary }: { slug: string; onOpenLibrary: 
   }
 
   return (
-    <Button size="sm" onClick={take} disabled={save.isPending} className="gap-1.5">
+    <Button size="sm" onClick={take} disabled={pending} className="gap-1.5">
       <Plus className="h-3.5 w-3.5" weight="bold" />
-      {save.isPending ? "Adding…" : "Save to my library"}
+      {pending ? "Adding…" : "Save to my library"}
     </Button>
   );
 }

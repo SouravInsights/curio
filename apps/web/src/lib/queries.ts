@@ -319,11 +319,12 @@ export interface DiscoverFeed {
  * fetches; the other two are idle, so switching tabs is the only thing that
  * costs a request.
  */
-export function useDiscoverFeed(segment: DiscoverSegment, enabled = true): DiscoverFeed {
+export function useDiscoverFeed(segment: DiscoverSegment, enabled = true, signedIn = true): DiscoverFeed {
   const lists = useDiscoverLists(enabled && segment === "lists");
   const readers = useReaders(enabled && segment === "people");
-  const following = useFollowingLists(enabled && segment === "following");
-  const mine = useMyLists(enabled);
+  const following = useFollowingLists(enabled && segment === "following" && signedIn);
+  // Your own lists need a session; a guest has none, and the group is simply absent.
+  const mine = useMyLists(enabled && signedIn);
 
   const count =
     segment === "lists"

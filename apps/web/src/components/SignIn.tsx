@@ -1,12 +1,35 @@
 import { useState, type FormEvent } from "react";
 import { me, signIn, signUp, type Me } from "@/lib/api";
 import { Button } from "@curio/ui/components/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@curio/ui/components/card";
+import { DialogDescription, DialogTitle } from "@curio/ui/components/ui/dialog";
 import { Input } from "@curio/ui/components/input";
 
-/** A library belongs to an account, so the shell starts here. */
-export function SignIn({ onDone }: { onDone: (user: Me) => void }) {
-  const [mode, setMode] = useState<"in" | "up">("in");
+/**
+ * Creating an account, as a dialog body, never a page.
+ *
+ * It opens over the app, not in place of it: the guest keeps the piece they
+ * were reading and the room they were in, and the account is an addition to
+ * that. The parent supplies the `DialogContent` and owns the open state; this
+ * owns only the form.
+ *
+ * The line under the title is the reason, and it is the true one: an account
+ * keeps the reading *and* lets the agent answer from it. Not "sync": a first
+ * reader has one device.
+ */
+export function SignIn({
+  onDone,
+  onCancel,
+  initialMode = "up",
+  reason,
+}: {
+  onDone: (user: Me) => void;
+  /** A guest can decline: the app is still usable without an account. */
+  onCancel?: () => void;
+  initialMode?: "in" | "up";
+  /** Why the dialog opened, the thing the guest just reached for. */
+  reason?: string;
+}) {
+  const [mode, setMode] = useState<"in" | "up">(initialMode);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
@@ -31,57 +54,66 @@ export function SignIn({ onDone }: { onDone: (user: Me) => void }) {
   }
 
   return (
-    <div className="grid h-screen place-items-center bg-background">
-      <Card className="w-[340px]">
-        <CardHeader className="pb-4">
-          <CardTitle className="type-title">
-            {mode === "in" ? "Sign in to Curio" : "Create your library"}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={submit} className="flex flex-col gap-3">
-            {mode === "up" ? (
-              <Input
-                placeholder="Name"
-                autoComplete="name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-            ) : null}
-            <Input
-              type="email"
-              required
-              placeholder="Email"
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-            <Input
-              type="password"
-              required
-              minLength={8}
-              placeholder="Password"
-              autoComplete={mode === "in" ? "current-password" : "new-password"}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-            {error ? <p className="type-caption text-destructive">{error}</p> : null}
-            <Button type="submit" disabled={busy}>
-              {busy ? "…" : mode === "in" ? "Sign in" : "Create account"}
-            </Button>
-            <p className="type-caption text-center">
-              {mode === "in" ? "No account yet? " : "Already have one? "}
-              <button
-                type="button"
-                className="text-foreground underline underline-offset-4"
-                onClick={() => setMode(mode === "in" ? "up" : "in")}
-              >
-                {mode === "in" ? "Create one" : "Sign in"}
-              </button>
-            </p>
-          </form>
-        </CardContent>
-      </Card>
-    </div>
+    <>
+      <DialogTitle className="type-title">
+        {mode === "in" ? "Sign in to Curio" : "Create your account"}
+      </DialogTitle>
+      <DialogDescription className="type-caption text-muted-foreground">
+        {mode === "in"
+          ? "Welcome back."
+          : (reason ?? "So I can answer from everything you read.")}
+      </DialogDescription>
+
+      <form onSubmit={submit} className="flex flex-col gap-3">
+        {mode === "up" ? (
+          <Input
+            placeholder="Name"
+            autoComplete="name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        ) : null}
+        <Input
+          type="email"
+          required
+          placeholder="Email"
+          autoComplete="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+        <Input
+          type="password"
+          required
+          minLength={8}
+          placeholder="Password"
+          autoComplete={mode === "in" ? "current-password" : "new-password"}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+        {error ? <p className="type-caption text-destructive">{error}</p> : null}
+        <Button type="submit" disabled={busy}>
+          {busy ? "…" : mode === "in" ? "Sign in" : "Create account"}
+        </Button>
+        <p className="type-caption text-center">
+          {mode === "in" ? "No account yet? " : "Already have one? "}
+          <button
+            type="button"
+            className="text-foreground underline underline-offset-4"
+            onClick={() => setMode(mode === "in" ? "up" : "in")}
+          >
+            {mode === "in" ? "Create one" : "Sign in"}
+          </button>
+        </p>
+        {onCancel ? (
+          <button
+            type="button"
+            onClick={onCancel}
+            className="type-caption w-full text-center text-faint-foreground underline-offset-4 hover:text-foreground hover:underline"
+          >
+            Keep reading as a guest
+          </button>
+        ) : null}
+      </form>
+    </>
   );
 }

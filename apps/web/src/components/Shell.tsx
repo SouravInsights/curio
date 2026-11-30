@@ -12,6 +12,7 @@ import { ShareQuoteDialog } from "@curio/ui/quote/dialog";
 import { Kbd } from "@curio/ui/components/ui/kbd";
 import { Button } from "@curio/ui/components/button";
 import { Curio } from "@curio/ui/components/curio/mascot";
+import { toast } from "@curio/ui/components/toast";
 import { cn } from "@curio/ui/lib/utils";
 import {
   Tooltip,
@@ -25,11 +26,11 @@ import {
   DrawerDescription,
   DrawerTitle,
 } from "@curio/ui/components/ui/drawer";
+import { Dialog, DialogContent } from "@curio/ui/components/ui/dialog";
 import { useIsMobile } from "@curio/ui/hooks/use-mobile";
 import {
   Books,
   Cards,
-  Check,
   ClockCounterClockwise,
   Compass,
   DotsThreeOutline,
@@ -41,8 +42,7 @@ import {
   Sparkle,
   SunHorizon,
   Tag,
-  Warning,
-  X,
+  UserPlus,
 } from "@phosphor-icons/react";
 import type { CreatePayload } from "@curio/ui/components/highlight/highlight";
 import {
@@ -76,7 +76,11 @@ import { SignIn } from "./SignIn";
 import { useQueryClient } from "@tanstack/react-query";
 import { useUiState } from "@/lib/store";
 import { useAddLink, useMe, useSearchResults } from "@/lib/queries";
-import { useLocal } from "@/lib/local/provider";
+import { useLocal, dropGuestStores } from "@/lib/local/provider";
+import { guestAddLink, guestOpenPiece, migrateGuest, useGuestSignal } from "@/lib/local/guest";
+import { clearNudge, reasonFor, type GuestContext, type GuestIntent, type GuestSurface } from "@/lib/nudges";
+import { GuestNote } from "./GuestNote";
+import { GuestGate } from "./GuestGate";
 import { useBody, prefetchBody } from "@/lib/local/content";
 import { createMark, recolorMark, removeMark, useDocumentMarks } from "@/lib/local/annotations";
 import {
@@ -187,6 +191,12 @@ function usePanelSheet(movingEdge: "left" | "right") {
  * surface — a settings room included.
  */
 export function Shell() {
+  const account = useMe();
+  const user = account.data;
+  const signedIn = user != null;
+  // Settled, and there is no session: a visitor, not an error and not loading.
+  const guest = account.isSuccess && user == null;
+
   const {
     view,
     setView,
@@ -210,10 +220,31 @@ export function Shell() {
     setAppearance,
   } = useUiState();
 
+  const client = useQueryClient();
+  /** The sign-in screen, opened from the rail or a guest's invitation. */
+  const [signInOpen, setSignInOpen] = useState(false);
+  /**
+   * The account-only thing the guest just reached for, if any. It leads the
+   * note and the dialog's reason for a few minutes, answering what they asked
+   * for beats any general reminder.
+   */
+  const [guestIntent, setGuestIntent] = useState<{ kind: GuestIntent; at: number } | null>(null);
+
+  /*
+   * A guest lands in the room, not in an empty library, and it happens during
+   * render, not in an effect, so "Today" (which needs an account) never paints
+   * for a frame first. Adjusting state during render is the supported way to
+   * react to a prop-like change; the guard makes it a one-shot.
+   */
+  const [wasGuest, setWasGuest] = useState(false);
+  if (guest !== wasGuest) {
+    setWasGuest(guest);
+    if (guest && view !== "discover" && view !== "library") setView("discover");
+  }
+
   const [sort] = useState<"newest" | "oldest">("newest");
   const [share, setShare] = useState<{ quote: string; context: string } | null>(null);
   const [pendingUrl, setPendingUrl] = useState<string | null>(null);
-  const [addError, setAddError] = useState<string | null>(null);
   const [dark, setDark] = useState(true);
   const [jumpTo, setJumpTo] = useState<string | null>(null);
   const [jumpToLine, setJumpToLine] = useState<{ documentId: number; startLine: number } | null>(
@@ -253,8 +284,6 @@ export function Shell() {
     /** Set when the publish screen is reopening an existing list to edit. */
     editing?: MyList;
   } | null>(null);
-  /** A one-line confirmation after a list is added or saved. */
-  const [notice, setNotice] = useState<string | null>(null);
   /** The share link's slug, held until the reader and the local store are ready. */
   const [pendingList, setPendingList] = useState<string | null>(null);
   /** The library's select mode, and the pieces picked in it, in tap order. */
@@ -267,19 +296,58 @@ export function Shell() {
 
   // Server state: search and the agent, which have no local copy. Everything
   // the reader owns — the library list, read state, marks — is local-first.
-  const client = useQueryClient();
-  const account = useMe();
-  const user = account.data;
-  const signedIn = user != null;
   const results = useSearchResults(query, signedIn);
   // Discover's rows, fetched once here and handed to both panes, so the middle
   // column knows how much is behind the segment it is describing.
-  const discoverFeed = useDiscoverFeed(discoverSegment, view === "discover");
+  const discoverFeed = useDiscoverFeed(discoverSegment, view === "discover", signedIn);
 
   const addLink = useAddLink();
   // Local truth: the list, the marks, and the outbox they write through. The
   // document body is the one thing cached separately.
   const { db, sync, content } = useLocal();
+  // What the guest has actually done: the nudge signal. Always called; empty
+  // for a signed-in reader.
+  const guestSignal = useGuestSignal(guest ? db : null);
+
+  /** The account dialog, and the intent that opened it. */
+  function openAccount(intent: GuestIntent | null = null) {
+    setGuestIntent(intent ? { kind: intent, at: Date.now() } : null);
+    setSignInOpen(true);
+  }
+
+  /**
+   * Where the note is speaking from. It sits in the left column, so it names
+   * that column's destination. Nothing about the middle column enters here: a
+   * stale selection while Discover or Today is up is not a place.
+   */
+  const guestSurface: GuestSurface = viewToSurface(view);
+
+  /**
+   * What the note is about. Assembled here from what the guest owns and where
+   * they are; `resolveNudge` turns it into a line. A blocked action is not part
+   * of it: that reason belongs to the dialog, which sits on top of the note.
+   */
+  const guestContext: GuestContext = {
+    surface: guestSurface,
+    items: guestSignal.items,
+    marks: guestSignal.marks,
+    read: guestSignal.read,
+    intent: guestIntent?.kind ?? null,
+    intentAt: guestIntent?.at,
+  };
+
+  /**
+   * The phone's More sheet holds every destination. A guest also gets Today and
+   * Ask there, because those have no bottom tab on a guest's bar.
+   */
+  const moreItems: readonly { id: string; label: string; hint: string; Icon: TabIcon }[] = guest
+    ? [
+        { id: "today", label: "Today", hint: "One piece, chosen for you", Icon: SunHorizon },
+        { id: "curio", label: "Ask", hint: "Ask your reading anything", Icon: Sparkle },
+        ...MORE_ITEMS,
+      ]
+    : MORE_ITEMS;
+
   const marks = useDocumentMarks(db, selectedId);
   const localItem = useItem(db, selectedId);
   const localItems = useLibraryItems(db, filterParams(state, sort));
@@ -381,24 +449,59 @@ export function Shell() {
     if (!pendingList || !signedIn || !sync) return;
     const slug = pendingList;
     setPendingList(null);
-    setNotice("Adding the list to your library…");
     void (async () => {
       try {
         const result = await addListToLibrary(slug);
         await sync.run();
         chooseView("library");
-        setNotice(
+        toast.success(
           result.added > 0
             ? `Added ${result.added} ${result.added === 1 ? "piece" : "pieces"} from @${result.handle}.`
             : `Everything from @${result.handle} was already in your library.`,
         );
       } catch {
-        setNotice(null);
-        setAddError("Could not add that list. Check the link and try again.");
+        toast.error("Could not add that list. Check the link and try again.");
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingList, signedIn, sync]);
+
+  /**
+   * Bring a guest's reading into the new account, once.
+   *
+   * The note promises that what they kept survives sign-up, so this moves all of
+   * it: the lists they saved, the pieces they opened or pasted, and their
+   * highlights. `migrateGuest` does the work; the guest stores are dropped only
+   * after it returns, so a failure leaves them for the next attempt rather than
+   * losing them.
+   */
+  const [migratedGuest, setMigratedGuest] = useState(false);
+  useEffect(() => {
+    if (!signedIn || !user || !sync || !db || migratedGuest) return;
+    setMigratedGuest(true);
+    void (async () => {
+      try {
+        const result = await migrateGuest(db, () => sync.run());
+        await dropGuestStores();
+        clearNudge();
+        if (result.pieces > 0 || result.marks > 0) {
+          const parts = [
+            result.pieces > 0
+              ? `${result.pieces} piece${result.pieces === 1 ? "" : "s"}`
+              : null,
+            result.marks > 0
+              ? `${result.marks} highlight${result.marks === 1 ? "" : "s"}`
+              : null,
+          ].filter(Boolean);
+          toast.success(`Brought your ${parts.join(" and ")} into your account.`);
+        }
+      } catch {
+        // The move failed. Keep the guest stores so nothing is lost and the next
+        // sign-in can try again.
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signedIn, user, sync, db]);
 
   // A citation on the full-screen /curio page opens the reader here, at the
   // line. The params are read once and dropped, so a reload does not re-jump.
@@ -675,14 +778,22 @@ export function Shell() {
   }, [selectedId, doc, items, focus, askOpen, selectMode, shortcutsOpen, view]);
 
   async function handleAddLink(url: string) {
-    setAddError(null);
+    if (!db) return;
     setPendingUrl(url);
     try {
+      // A guest's link is read through the public reader and kept locally, no
+      // account, no library row, and the same reader opens it.
+      if (guest) {
+        const created = await guestAddLink(db, url);
+        setSelectedId(created.id);
+        chooseView("library");
+        return;
+      }
       const created = await addLink.mutateAsync(url);
       setSelectedId(created.id);
       void sync?.run(); // the new document has to land in the local list
     } catch (error) {
-      setAddError(
+      toast.error(
         error instanceof Error && error.message
           ? error.message
           : "Could not read that link. Check the address and try again.",
@@ -690,6 +801,21 @@ export function Shell() {
     } finally {
       setPendingUrl(null);
     }
+  }
+
+  /**
+   * Read a piece straight from a list, before saving the list.
+   *
+   * A guest's reader is local, so this is one minted row and an on-demand body
+   * read, no pipeline, no account. A signed-in reader has no such shortcut
+   * (a piece needs the server pipeline), so their list rows keep opening at the
+   * source; `onOpenPiece` is only handed down for a guest.
+   */
+  async function openPieceFromList(url: string) {
+    if (!db) return;
+    const id = await guestOpenPiece(db, url);
+    setSelectedId(id);
+    chooseView("library");
   }
 
   async function handleCreate(payload: CreatePayload): Promise<string | null> {
@@ -781,6 +907,9 @@ export function Shell() {
   }
 
   function chooseView(next: string) {
+    // The blocked-action intent is about the moment it happened. Once the reader
+    // moves on, the note goes back to describing where they are.
+    setGuestIntent(null);
     setView(next);
     // Leaving a destination clears the browse selection so Topics opens on the
     // index, not on whatever was open last time.
@@ -915,25 +1044,38 @@ export function Shell() {
       }}
     />
   );
-  const agentRail = (onClose: () => void) => (
-    <RightPane
-      doc={doc}
-      annotations={marks}
-      onClose={onClose}
-      onJumpToMark={(clientId) => setJumpTo(clientId)}
-      onOpenDocument={(id) => setSelectedId(id)}
-      onOpenSource={openSource}
-    />
-  );
+  const agentRail = (onClose: () => void) =>
+    guest ? (
+      <GuestAgentPanel onSignIn={() => openAccount()} />
+    ) : (
+      <RightPane
+        doc={doc}
+        annotations={marks}
+        onClose={onClose}
+        onJumpToMark={(clientId) => setJumpTo(clientId)}
+        onOpenDocument={(id) => setSelectedId(id)}
+        onOpenSource={openSource}
+      />
+    );
 
   /** The left column, by destination. */
+  /* A gated surface, in place. The destination stays; what it is and why it
+     needs an account are said where the feature would be. */
+  const gate = (key: keyof typeof GUEST_GATES) => (
+    <GuestGate {...GUEST_GATES[key]!} onSignIn={() => openAccount()} />
+  );
+
   const destination =
     view === "settings" ? (
       settingsIndex
     ) : view === "highlights" ? (
       <HighlightsPane onOpen={openMark} />
     ) : view === "review" ? (
-      <ReviewPane onOpen={openMark} />
+      guest ? (
+        gate("review")
+      ) : (
+        <ReviewPane onOpen={openMark} />
+      )
     ) : view === "discover" ? (
       <DiscoverPane
         segment={discoverSegment}
@@ -945,8 +1087,10 @@ export function Shell() {
         selection={discover}
         onSelect={setDiscover}
         autoSelect={!isMobile}
+        guest={guest}
+        onSignIn={() => openAccount("follow")}
       />
-    ) : view === "curio" ? (
+    ) : view === "curio" && !guest ? (
       <ChatsPane
         selectedId={curioThreadId}
         onSelect={setCurioThreadId}
@@ -960,6 +1104,8 @@ export function Shell() {
         onPrefetch={prefetch}
         onPublish={(topic, items) => setPublish({ title: topic, items })}
       />
+    ) : guest && view === "search" ? (
+      gate("search")
     ) : (
       <ListPane
         title={
@@ -996,11 +1142,11 @@ export function Shell() {
         loading={listLoading}
         pendingUrl={pendingUrl}
         skeletonCount={skeletonCount}
-        onPublish={() => setPublish({})}
+        onPublish={guest ? undefined : () => setPublish({})}
         onDiscover={() => chooseView("discover")}
         selectMode={selectMode}
         selectedIds={selected.map((item) => item.id)}
-        onEnterSelect={enterSelect}
+        onEnterSelect={guest ? undefined : enterSelect}
         onExitSelect={exitSelect}
         onToggleSelect={toggleSelect}
         onPublishSelected={publishSelection}
@@ -1042,13 +1188,12 @@ export function Shell() {
   );
 
   // The session check gates everything below it, so its three states are
-  // distinct: in flight, unreachable, signed out.
+  // distinct: in flight, unreachable, and nobody signed in. The last is a
+  // guest, not a wall: the app renders with the guest's own local library.
   if (account.isError) return <ConnectError onRetry={() => void account.refetch()} />;
   if (user === undefined) return <Connecting />;
-  // Signing in changes the identity, so every cached answer is about nobody.
-  if (!user) return <SignIn onDone={() => void client.invalidateQueries()} />;
 
-  const settingsRoom = (
+  const settingsRoom = user ? (
     <SettingsRoom
       pane={settingsPane}
       user={user}
@@ -1056,9 +1201,39 @@ export function Shell() {
       onAppearance={setAppearance}
       onBack={() => setSettingsRoomOpen(false)}
     />
-  );
+  ) : null;
   // The phone shows one at a time: the index, or the room it opened.
   const settings = settingsRoomOpen ? settingsRoom : settingsIndex;
+
+  /*
+   * The account dialog. It opens over whatever the guest was doing (the room,
+   * the reader) and closes back to it. The app is never replaced: a sign-up is
+   * an addition to the page, not a different page. Signing in flips the
+   * identity, which flips `guest`, which closes this.
+   */
+  const signInDialog = (
+    <Dialog
+      open={guest && signInOpen}
+      onOpenChange={(open) => {
+        // Closing the dialog is not moving on: the intent stays, so the note
+        // keeps the reason the dialog gave until the reader changes destination.
+        if (!open) setSignInOpen(false);
+      }}
+    >
+      <DialogContent className="w-[calc(100%-2rem)] max-w-[380px] gap-3">
+        <SignIn
+          initialMode="up"
+          reason={reasonFor(guestIntent?.kind ?? null)}
+          onCancel={() => setSignInOpen(false)}
+          onDone={() => {
+            setSignInOpen(false);
+            setGuestIntent(null);
+            void client.invalidateQueries();
+          }}
+        />
+      </DialogContent>
+    </Dialog>
+  );
 
   /**
    * Mobile is a different layout, not a narrower one: one column, the list or
@@ -1071,8 +1246,12 @@ export function Shell() {
       <TooltipProvider delayDuration={250}>
         <div className="flex h-[100dvh] flex-col overflow-hidden bg-background text-foreground">
           <div className="relative min-h-0 flex-1">
-            {view === "settings" ? (
+            {view === "settings" && guest ? (
+              gate("settings")
+            ) : view === "settings" ? (
               settings
+            ) : view === "curio" && guest ? (
+              gate("curio")
             ) : view === "curio" ? (
               <div className="flex h-full min-h-0 flex-col">
                 <header className="header-bar flex shrink-0 items-center justify-between gap-2 border-b border-border bg-sidebar px-3">
@@ -1095,6 +1274,8 @@ export function Shell() {
                   />
                 </div>
               </div>
+            ) : view === "today" && guest ? (
+              gate("today")
             ) : view === "today" ? (
               <PlanToday
                 onOpen={openFromPlan}
@@ -1113,6 +1294,9 @@ export function Shell() {
                   onEdit={(list) => setPublish({ editing: list })}
                   onFindPeople={() => setDiscoverSegment("people")}
                   onBack={() => setDiscover(null)}
+                  guest={guest}
+                  onSignIn={() => openAccount("follow")}
+                  onOpenPiece={guest ? openPieceFromList : undefined}
                 />
               ) : (
                 destination
@@ -1163,16 +1347,37 @@ export function Shell() {
           {/* Five, not eight. Eight tabs is 48px each on a phone — icon and
               label pressed together, every one of them a mis-tap. The five you
               open daily keep the bar; the rest are one tap away in the panel. */}
+          {/* The note rides above the tab bar on a phone, in the same margin as
+              the desk's list column, a sibling of the content, so it never
+              covers the last row. It stays put; it is not tied to the reader. */}
+          <GuestNote context={guestContext} onSignIn={() => openAccount()} />
+
           <nav className="flex h-[var(--tabbar-space)] shrink-0 items-stretch border-t border-border bg-sidebar pb-[env(safe-area-inset-bottom,0px)]">
-            <MobileTab
-              Icon={SunHorizon}
-              label="Today"
-              active={!reading && view === "today"}
-              onClick={() => {
-                setSelectedId(null);
-                chooseView("today");
-              }}
-            />
+            {guest ? null : (
+              <MobileTab
+                Icon={SunHorizon}
+                label="Today"
+                active={!reading && view === "today"}
+                onClick={() => {
+                  setSelectedId(null);
+                  chooseView("today");
+                }}
+              />
+            )}
+            {/* A guest arrives in Discover, so it leads and the library follows
+                it. A signed-in reader's pile is the working surface, so it
+                leads. */}
+            {guest ? (
+              <MobileTab
+                Icon={Compass}
+                label="Discover"
+                active={!reading && view === "discover"}
+                onClick={() => {
+                  setSelectedId(null);
+                  chooseView("discover");
+                }}
+              />
+            ) : null}
             <MobileTab
               Icon={Books}
               label="Library"
@@ -1182,28 +1387,32 @@ export function Shell() {
                 chooseView("library");
               }}
             />
-            <MobileTab
-              Icon={Compass}
-              label="Discover"
-              active={!reading && view === "discover"}
-              onClick={() => {
-                setSelectedId(null);
-                chooseView("discover");
-              }}
-            />
-            <MobileTab
-              Icon={Sparkle}
-              label="Ask"
-              active={view === "curio"}
-              onClick={() => {
-                setSelectedId(null);
-                chooseView("curio");
-              }}
-            />
+            {guest ? null : (
+              <MobileTab
+                Icon={Compass}
+                label="Discover"
+                active={!reading && view === "discover"}
+                onClick={() => {
+                  setSelectedId(null);
+                  chooseView("discover");
+                }}
+              />
+            )}
+            {guest ? null : (
+              <MobileTab
+                Icon={Sparkle}
+                label="Ask"
+                active={view === "curio"}
+                onClick={() => {
+                  setSelectedId(null);
+                  chooseView("curio");
+                }}
+              />
+            )}
             <MobileTab
               Icon={DotsThreeOutline}
               label="More"
-              active={moreOpen || (!reading && MORE_ITEMS.some((item) => item.id === view))}
+              active={moreOpen || (!reading && moreItems.some((item) => item.id === view))}
               onClick={() => setMoreOpen((open) => !open)}
             />
           </nav>
@@ -1236,7 +1445,7 @@ export function Shell() {
                   className="mx-auto mt-1.5 h-1 w-9 rounded-full bg-foreground/15"
                 />
                 <div className="pt-1">
-                  {MORE_ITEMS.map(({ id, label, hint, Icon }) => (
+                  {moreItems.map(({ id, label, hint, Icon }) => (
                     <button
                       key={id}
                       type="button"
@@ -1263,6 +1472,30 @@ export function Shell() {
                       </span>
                     </button>
                   ))}
+
+                  {guest ? (
+                    <>
+                      <div className="mx-3 my-1 border-t border-border" />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMoreOpen(false);
+                          openAccount();
+                        }}
+                        className="flex w-full items-center gap-3.5 rounded-[var(--radius-row)] px-3 py-3 text-left transition-colors hover:bg-foreground/[0.03] active:bg-foreground/[0.06]"
+                      >
+                        <UserPlus className="h-5 w-5 flex-none text-green-600 dark:text-green-500" />
+                        <span className="min-w-0 flex-1">
+                          <span className="type-body block truncate text-foreground">
+                            Create an account
+                          </span>
+                          <span className="type-meta block truncate text-faint-foreground">
+                            Keep your reading, and ask the agent
+                          </span>
+                        </span>
+                      </button>
+                    </>
+                  ) : null}
 
                   {/* Help is a real page, not a view, so it is a real link — the
                       same one the rail's question mark opens on a desk. */}
@@ -1337,8 +1570,9 @@ export function Shell() {
           source={doc?.site || doc?.url || ""}
         />
 
-        <AddErrorToast error={addError} onDismiss={() => setAddError(null)} />
-        <NoticeToast message={notice} onDismiss={() => setNotice(null)} />
+
+
+        {signInDialog}
 
         <PublishListDialog
           open={publish !== null}
@@ -1364,7 +1598,13 @@ export function Shell() {
         onOpenChange={(open) => setFocus(!open)}
         className="h-[100dvh] overflow-hidden bg-background text-foreground"
       >
-        <NavRail view={view} onView={chooseView} />
+        <NavRail
+          view={view}
+          onView={chooseView}
+          guest={guest}
+          onSignIn={() => openAccount()}
+          showSignInHint={guestSignal.items > 0}
+        />
 
         {/* The panels resize, so the reading column keeps the width you give
             it. The two side panels never unmount: closing one is a layout set
@@ -1396,6 +1636,9 @@ export function Shell() {
               className="absolute inset-y-0 left-0 right-0 flex flex-col"
             >
               {destination}
+              {/* The note lives at the foot of the list column, in the margin of
+                  the pile it is about. It stays put while a piece is open. */}
+              <GuestNote context={guestContext} onSignIn={() => openAccount()} />
             </div>
           </ResizablePanel>
           <ResizableHandle
@@ -1483,8 +1726,12 @@ export function Shell() {
               </header>
 
               <div className="min-h-0 flex-1">
-                {isSettings ? (
+                {isSettings && guest ? (
+                  gate("settings")
+                ) : isSettings ? (
                   settingsRoom
+                ) : isCurio && guest ? (
+                  gate("curio")
                 ) : isCurio ? (
                   <CurioChat
                     threadId={curioThreadId}
@@ -1492,6 +1739,8 @@ export function Shell() {
                     onThreadCreated={setCurioThreadId}
                     onOpenSource={openFromChat}
                   />
+                ) : isToday && guest ? (
+                  gate("today")
                 ) : isToday ? (
                   <PlanToday
                     onOpen={openFromPlan}
@@ -1508,6 +1757,9 @@ export function Shell() {
                     onNavigate={setDiscover}
                     onEdit={(list) => setPublish({ editing: list })}
                     onFindPeople={() => setDiscoverSegment("people")}
+                    guest={guest}
+                    onSignIn={() => openAccount("follow")}
+                    onOpenPiece={guest ? openPieceFromList : undefined}
                   />
                 ) : (
                   <ReaderPane
@@ -1585,8 +1837,9 @@ export function Shell() {
         source={doc?.site || doc?.url || ""}
       />
 
-      <AddErrorToast error={addError} onDismiss={() => setAddError(null)} />
-      <NoticeToast message={notice} onDismiss={() => setNotice(null)} />
+
+
+      {signInDialog}
 
       <PublishListDialog
         open={publish !== null}
@@ -1602,6 +1855,31 @@ export function Shell() {
         }}
       />
     </TooltipProvider>
+  );
+}
+
+/**
+ * The agent rail, for a guest.
+ *
+ * Asking needs a library to cite from, and a guest has none on the server. So
+ * the rail is an invitation rather than an empty question box: it says what the
+ * agent is, and it is one place on the desk a visitor can sign up.
+ */
+function GuestAgentPanel({ onSignIn }: { onSignIn: () => void }) {
+  return (
+    <div className="flex h-full min-w-0 flex-col items-center justify-center bg-sidebar px-8 text-center">
+      <span className="grid h-12 w-12 place-items-center rounded-full bg-foreground/[0.04] text-green-600 dark:text-green-500">
+        <Sparkle className="h-5 w-5" weight="fill" />
+      </span>
+      <p className="type-heading mt-4">Ask your reading anything</p>
+      <p className="type-caption mt-1.5 text-muted-foreground">
+        Once you have a library, Curio answers from it: every claim a passage you saved, opening
+        on the exact line. Create an account to keep what you have picked up and ask.
+      </p>
+      <Button onClick={onSignIn} className="mt-5">
+        Create an account
+      </Button>
+    </div>
   );
 }
 
@@ -1631,54 +1909,55 @@ function ConnectError({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-/** A one-line confirmation. Same surface as the failure toast, quieter. */
-function NoticeToast({ message, onDismiss }: { message: string | null; onDismiss: () => void }) {
-  if (!message) return null;
-  return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex justify-center px-4">
-      <div
-        role="status"
-        aria-live="polite"
-        className="pointer-events-auto flex max-w-md items-start gap-2.5 rounded-[var(--radius-card)] bg-popover px-3.5 py-2.5 text-foreground shadow-float"
-      >
-        <Check
-          className="mt-0.5 h-4 w-4 flex-none text-green-600 dark:text-green-500"
-          weight="bold"
-        />
-        <p className="type-caption text-foreground">{message}</p>
-        <button
-          onClick={onDismiss}
-          aria-label="Dismiss"
-          className="ml-1 grid h-5 w-5 flex-none place-items-center rounded-[var(--radius-control)] text-faint-foreground hover:bg-[var(--hover)] hover:text-foreground"
-        >
-          <X className="h-3.5 w-3.5" />
-        </button>
-      </div>
-    </div>
-  );
-}
+/**
+ * The gated destinations: what each one is, said honestly in its own place.
+ * These are the surfaces that need a server-side library or a model call.
+ */
+const GUEST_GATES: Record<string, { title: string; body: string }> = {
+  today: {
+    title: "One piece a day, chosen for you",
+    body: "Every morning, Curio picks one piece from your library and sends it to you. To do that, it needs an account.",
+  },
+  search: {
+    title: "Search inside everything you read",
+    body: "Search looks through everything you have saved, not just the titles. That only works when your reading is saved to an account.",
+  },
+  review: {
+    title: "Remember what you marked",
+    body: "Review shows your highlights back to you a few at a time, so you remember them. That needs an account.",
+  },
+  curio: {
+    title: "Ask your reading anything",
+    body: "Curio answers from your own library and shows the exact line for every answer. It can only read what is in your account.",
+  },
+  settings: {
+    title: "Your account and profile",
+    body: "Your name, your handle, a picture, and keys other apps can use to read your library.",
+  },
+};
 
-/** The one failure the app cannot show in place: a link that could not be read. */
-function AddErrorToast({ error, onDismiss }: { error: string | null; onDismiss: () => void }) {
-  if (!error) return null;
-  return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex justify-center px-4">
-      <div
-        role="alert"
-        className="pointer-events-auto flex max-w-md items-start gap-2.5 rounded-[var(--radius-card)] bg-popover px-3.5 py-2.5 text-foreground shadow-float"
-      >
-        <Warning className="mt-0.5 h-4 w-4 flex-none text-destructive" />
-        <p className="type-caption text-foreground">{error}</p>
-        <button
-          onClick={onDismiss}
-          aria-label="Dismiss"
-          className="ml-1 grid h-5 w-5 flex-none place-items-center rounded-[var(--radius-control)] text-faint-foreground hover:bg-[var(--hover)] hover:text-foreground"
-        >
-          <X className="h-3.5 w-3.5" />
-        </button>
-      </div>
-    </div>
-  );
+/** The note's vocabulary maps one destination onto one surface. */
+function viewToSurface(view: string): GuestSurface {
+  switch (view) {
+    case "discover":
+      return "discover";
+    case "highlights":
+      return "highlights";
+    case "topics":
+      return "topics";
+    case "today":
+      return "today";
+    case "search":
+      return "search";
+    case "review":
+      return "review";
+    case "curio":
+      return "ask";
+    case "settings":
+      return "settings";
+    default:
+      return "library";
+  }
 }
 
 /** The icon component a tab renders: a Phosphor glyph, filled when active. */

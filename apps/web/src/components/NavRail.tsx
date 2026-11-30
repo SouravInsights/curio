@@ -9,6 +9,7 @@ import {
   Sparkle,
   SunHorizon,
   Tag,
+  UserPlus,
 } from "@phosphor-icons/react";
 import { Button } from "@curio/ui/components/button";
 import { Kbd } from "@curio/ui/components/kbd";
@@ -35,8 +36,40 @@ const ITEMS = [
   { id: "topics", label: "Topics", Icon: Tag, keys: keyFor("topics") },
 ] as const;
 
+/**
+ * A guest's rail: the same order as everyone's, with Discover promoted to the
+ * front. Nothing is hidden — a guest should see what Curio is — and the surfaces
+ * that need an account are gated in place.
+ */
+const GUEST_ITEMS = [
+  { id: "discover", label: "Discover", Icon: Compass, keys: keyFor("discover") },
+  { id: "today", label: "Today", Icon: SunHorizon, keys: keyFor("today") },
+  { id: "library", label: "Library", Icon: Books, keys: keyFor("library") },
+  { id: "search", label: "Search", Icon: MagnifyingGlass, keys: keyFor("search") },
+  { id: "curio", label: "Ask", Icon: Sparkle, keys: keyFor("curio") },
+  { id: "highlights", label: "Highlights", Icon: Highlighter, keys: keyFor("highlights") },
+  { id: "review", label: "Review", Icon: Cards, keys: keyFor("review") },
+  { id: "topics", label: "Topics", Icon: Tag, keys: keyFor("topics") },
+] as const;
+
 /** The global rail. Destinations are Curio's; the frame is the app's. */
-export function NavRail({ view, onView }: { view: string; onView: (view: string) => void }) {
+export function NavRail({
+  view,
+  onView,
+  guest = false,
+  onSignIn,
+  showSignInHint = false,
+}: {
+  view: string;
+  onView: (view: string) => void;
+  /** A visitor with no account: two destinations, and an invitation. */
+  guest?: boolean;
+  onSignIn?: () => void;
+  /** Quiet mark on the invitation while the guest has something worth keeping. */
+  showSignInHint?: boolean;
+}) {
+  // A guest gets the room and their own pile, nothing that needs an account.
+  const items = guest ? GUEST_ITEMS : ITEMS;
   return (
     <nav
       aria-label="Primary"
@@ -46,7 +79,7 @@ export function NavRail({ view, onView }: { view: string; onView: (view: string)
         <Curio size={30} still />
       </div>
 
-      {ITEMS.map(({ id, label, Icon, keys }) => (
+      {items.map(({ id, label, Icon, keys }) => (
         <RailButton
           key={id}
           id={id}
@@ -63,6 +96,17 @@ export function NavRail({ view, onView }: { view: string; onView: (view: string)
 
       <ThemeToggle />
 
+      {guest ? (
+        <RailButton
+          id="signin"
+          label="Create an account"
+          active={false}
+          hint={showSignInHint}
+          onClick={() => onSignIn?.()}
+        >
+          <UserPlus className="h-[18px] w-[18px]" />
+        </RailButton>
+      ) : null}
       <RailButton
         id="settings"
         label="Settings"
@@ -99,6 +143,7 @@ function RailButton({
   label,
   keys,
   active,
+  hint = false,
   onClick,
   children,
 }: {
@@ -106,6 +151,8 @@ function RailButton({
   label: string;
   keys?: string;
   active: boolean;
+  /** A small dot: there is something here worth the tap. */
+  hint?: boolean;
   onClick: () => void;
   children: React.ReactNode;
 }) {
@@ -119,11 +166,17 @@ function RailButton({
           aria-current={active}
           onClick={onClick}
           className={cn(
-            "h-9 w-9 text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+            "relative h-9 w-9 text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
             active && "bg-sidebar-accent text-sidebar-accent-foreground",
           )}
         >
           {children}
+          {hint ? (
+            <span
+              aria-hidden="true"
+              className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-green-600 dark:bg-green-500"
+            />
+          ) : null}
         </Button>
       </TooltipTrigger>
       <TooltipContent side="right" data-id={id} className="flex items-center gap-2">
