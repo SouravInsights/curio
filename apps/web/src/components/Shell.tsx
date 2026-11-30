@@ -6,6 +6,7 @@ import {
   ResizableHandle,
   ResizablePanel,
   ResizablePanelGroup,
+  type ImperativePanelHandle,
 } from "@curio/ui/components/ui/resizable";
 import { ShareQuoteDialog } from "@curio/ui/quote/dialog";
 import { Kbd } from "@curio/ui/components/ui/kbd";
@@ -786,6 +787,51 @@ export function Shell() {
   const [settingsPane, setSettingsPane] = useState<SettingsPaneId>("reading");
   /** On a phone the index is full-screen until a room is open, like every destination. */
   const [settingsRoomOpen, setSettingsRoomOpen] = useState(false);
+
+  const isSettings = view === "settings";
+  const isCurio = view === "curio";
+  const isToday = view === "today";
+  // Discover is a content surface, not an index. It takes the middle column, the
+  // way Today and Ask do, and the list pane stays what it is everywhere else.
+  const isDiscover = view === "discover";
+
+  /*
+   * Panel sizes are percentages of the group, so one fixed default is only
+   * right at one window width: 24% is 330px on a laptop and 660px on a large
+   * display. Pin the two side panels to pixels and give the reader the rest, so
+   * the list is always "just enough" and the agent rail has room for its tabs
+   * and composer. These are the mount-time values; after mount, sizes belong
+   * to the user (the drag) and to the collapse/restore cycle below.
+   */
+  const viewportWidth = typeof window === "undefined" ? 1440 : window.innerWidth;
+  const groupWidth = Math.max(640, viewportWidth - RAIL_WIDTH);
+  const pct = (px: number) => (px / groupWidth) * 100;
+  const librarySize = Math.min(pct(320), 32);
+  const agentSize = Math.min(pct(400), 34);
+  const libraryShown = !focus;
+  const agentShown = askOpen && !isSettings && !isCurio;
+  const readerSize = 100 - (libraryShown ? librarySize : 0) - (agentShown ? agentSize : 0);
+
+  /* The side panels are driven imperatively: collapse/expand set the layout,
+     and CSS turns the set into the glide (globals.css: .shell-panels). */
+  const libraryPanel = useRef<ImperativePanelHandle>(null);
+  const agentPanel = useRef<ImperativePanelHandle>(null);
+
+  /*
+   * The one-way door. The state (focus, askOpen) is the truth, the panel is
+   * its shadow: expand() hands back the size the panel had before it was
+   * collapsed — the px-pinned default the first time, after that whatever
+   * drag it was shut from. The reverse direction (a drag that snaps a panel
+   * shut) comes back through onCollapse below, so state and layout cannot
+   * drift apart.
+   */
+  useEffect(() => {
+    if (libraryShown) libraryPanel.current?.expand(librarySize);
+    else libraryPanel.current?.collapse();
+    if (agentShown) agentPanel.current?.expand(agentSize);
+    else agentPanel.current?.collapse();
+  }, [libraryShown, agentShown, librarySize, agentSize]);
+
   const settingsIndex = (
     <SettingsIndex
       pane={settingsPane}
@@ -1237,30 +1283,6 @@ export function Shell() {
     );
   }
 
-  const isSettings = view === "settings";
-  const isCurio = view === "curio";
-  const isToday = view === "today";
-  // Discover is a content surface, not an index. It takes the middle column, the
-  // way Today and Ask do, and the list pane stays what it is everywhere else.
-  const isDiscover = view === "discover";
-
-  /*
-   * Panel sizes are percentages of the group, so one fixed default is only
-   * right at one window width: 24% is 330px on a laptop and 660px on a large
-   * display. Pin the two side panels to pixels and give the reader the rest, so
-   * the list is always "just enough" and the agent rail has room for its tabs
-   * and composer. The percentages are recomputed whenever the set of panels
-   * changes, which is the same moment the group re-reads its defaults.
-   */
-  const viewportWidth = typeof window === "undefined" ? 1440 : window.innerWidth;
-  const groupWidth = Math.max(640, viewportWidth - RAIL_WIDTH);
-  const pct = (px: number) => (px / groupWidth) * 100;
-  const librarySize = Math.min(pct(320), 32);
-  const agentSize = Math.min(pct(400), 34);
-  const libraryShown = !focus;
-  const agentShown = askOpen && !isSettings && !isCurio;
-  const readerSize = 100 - (libraryShown ? librarySize : 0) - (agentShown ? agentSize : 0);
-
   return (
     <TooltipProvider delayDuration={250}>
       <SidebarProvider
@@ -1271,26 +1293,41 @@ export function Shell() {
         <NavRail view={view} onView={chooseView} />
 
         {/* The panels resize, so the reading column keeps the width you give
-            it. Ids and order are explicit because panels mount and unmount as
-            focus, Settings and the agent rail come and go — without them the
-            group re-associates by registration index and a handle drives the
-            wrong panel. */}
-        <ResizablePanelGroup direction="horizontal" className="flex-1">
-          {libraryShown ? (
-            <>
-              <ResizablePanel
-                id="library"
-                order={1}
-                defaultSize={librarySize}
-                minSize={14}
-                maxSize={36}
-                className="min-w-0"
-              >
-                {destination}
-              </ResizablePanel>
-              <ResizableHandle id="library-reader" withHandle />
-            </>
-          ) : null}
+            it. The two side panels never unmount: closing one is a layout set
+            to width zero, and the group's flex-grow transition (globals.css:
+            .shell-panels) glides it at the quote studio's pace instead of
+            popping. The handle a panel collapses through fades with it. Ids
+            and order stay explicit so a layout set can never re-associate by
+            registration index. */}
+        <ResizablePanelGroup direction="horizontal" className="shell-panels flex-1">
+          <ResizablePanel
+            ref={libraryPanel}
+            id="library"
+            order={1}
+            defaultSize={libraryShown ? librarySize : 0}
+            collapsedSize={0}
+            collapsible
+            minSize={14}
+            maxSize={36}
+            onCollapse={() => setFocus(true)}
+            onExpand={() => setFocus(false)}
+            className="min-w-0"
+          >
+            {/* Mounted but shut: the content is dead weight — untabbable,
+                invisible to find-in-page, gone from the a11y tree. */}
+            <div inert={!libraryShown} className="flex h-full min-h-0 flex-col">
+              {destination}
+            </div>
+          </ResizablePanel>
+          <ResizableHandle
+            id="library-reader"
+            withHandle
+            disabled={!libraryShown}
+            className={cn(
+              "transition-opacity duration-150",
+              !libraryShown && "pointer-events-none opacity-0",
+            )}
+          />
 
           <ResizablePanel
             id="reader"
@@ -1420,21 +1457,33 @@ export function Shell() {
             </div>
           </ResizablePanel>
 
-          {agentShown ? (
-            <>
-              <ResizableHandle id="reader-agent" withHandle />
-              <ResizablePanel
-                id="agent"
-                order={3}
-                defaultSize={agentSize}
-                minSize={20}
-                maxSize={40}
-                className="min-w-0"
-              >
-                {agentRail(() => setAskOpen(false))}
-              </ResizablePanel>
-            </>
-          ) : null}
+          <ResizableHandle
+            id="reader-agent"
+            withHandle
+            disabled={!agentShown}
+            className={cn(
+              "transition-opacity duration-150",
+              !agentShown && "pointer-events-none opacity-0",
+            )}
+          />
+          <ResizablePanel
+            ref={agentPanel}
+            id="agent"
+            order={3}
+            defaultSize={agentShown ? agentSize : 0}
+            collapsedSize={0}
+            collapsible
+            minSize={20}
+            maxSize={40}
+            onCollapse={() => setAskOpen(false)}
+            onExpand={() => setAskOpen(true)}
+            className="min-w-0"
+          >
+            {/* Kept warm while shut: a half-typed question survives. */}
+            <div inert={!agentShown} className="flex h-full min-h-0 flex-col">
+              {agentRail(() => setAskOpen(false))}
+            </div>
+          </ResizablePanel>
         </ResizablePanelGroup>
       </SidebarProvider>
 

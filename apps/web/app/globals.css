@@ -120,6 +120,24 @@
   }
 }
 
+/*
+ * The shell side panels' glide — the quote studio's side panel, applied to the
+ * resizable group. react-resizable-panels expresses every panel's size as its
+ * `flex-grow`, which a transition *can* interpolate: one imperative
+ * collapse/expand call becomes a 260ms ease instead of a pop (and the panels
+ * stay mounted — see Shell.tsx). Two carve-outs: a panel the hand is already
+ * dragging tracks the cursor 1:1, or the transition chases the pointer; and
+ * reduced motion gets the old instant swap.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .shell-panels > [data-panel] {
+    transition: flex-grow 260ms cubic-bezier(0.2, 0, 0, 1);
+  }
+  .shell-panels:has(> [data-resize-handle-state="drag"]) > [data-panel] {
+    transition: none;
+  }
+}
+
 /* One role per line: display > title > heading > body > caption > label. */
 @layer components {
   .type-display {
