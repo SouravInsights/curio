@@ -241,7 +241,12 @@ export function ReaderPane({
             ) : null}
             {meta ? <p className="mb-0 mt-1 type-caption text-faint-foreground">{meta}</p> : null}
           </header>
-          <div ref={containerRef} data-reader className="mt-6">
+          {/* Keyed so a new piece starts from a clean DOM: the highlight
+              engine splits and wraps text nodes imperatively, and React reuses
+              same-tag blocks across a markdown swap — without the key both the
+              engine and the reconciler end up working on the previous piece's
+              leftovers. */}
+          <div ref={containerRef} data-reader key={doc.id} className="mt-6">
             {bodyLoading ? (
               <SkeletonGroup label="Loading the article">
                 <div className="flex flex-col gap-[18px]">
@@ -271,9 +276,15 @@ export function ReaderPane({
         </article>
       </div>
 
-      {/* The engine registers paragraphs on mount, so it waits for the body. */}
+      {/* The engine registers the article's paragraphs once, on mount, and
+          holds them forever — so it waits for the body, and one mounted engine
+          belongs to exactly one article: the key remounts it per piece, or the
+          registry would keep pointing into the previous piece's DOM, which is
+          why selections opened no toolbar and stored marks stayed invisible
+          until a reload. */}
       {!bodyLoading && markdown ? (
         <Highlight
+          key={doc.id}
           containerRef={containerRef}
           editable
           initialMarks={annotations.map((a, index) => ({
