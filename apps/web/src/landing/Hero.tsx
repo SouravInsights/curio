@@ -2,22 +2,18 @@
 
 import { useEffect, useMemo, useRef, type CSSProperties } from "react";
 import { mulberry, useReducedMotion } from "./rig";
-import { SCENE_PARAGRAPH } from "./data";
+import { SCENE_HEADLINE, SCENE_PARAGRAPH } from "./data";
 
 /**
- * The hero: a page that forgets itself while you watch.
+ * The hero is a page you watch forget itself.
  *
- * Every competitor leads with "save it, read it later"; Curio's wedge is
- * that reading *evaporates*. So the hero doesn't narrate the claim — it
- * stages it. Under the headline sits a passage. Seconds after it arrives,
- * the unmarked words begin to leave: a drift up, a soft blur, gone. The
- * visitor's pointer is attention — words near it are nearly still, words
- * away from it fall away — and the three marked lines stay, gold.
+ * The opening line is set as the headline and stays; the passage under it
+ * loses its words seconds after it arrives. The pointer is attention — words
+ * near it are nearly still — and the three marked lines stay, gold. The
+ * product's promise is not described, it is performed.
  *
- * It's an arrival moment, not a ride: no pin, no scrub, no replay loop. It
- * runs once while the passage is on screen.
- *
- * Reduced motion: the words are simply already there, marks and all.
+ * It runs once, on arrival. Reduced motion: the words are simply already
+ * there, marks and all.
  */
 
 interface Plain {
@@ -156,8 +152,8 @@ function HeroLive({ onStart }: { onStart: () => void }) {
       raf = requestAnimationFrame(frame);
     };
 
-    // The show begins when the passage is meaningfully on screen — and
-    // word centers refresh when the layout does, not per frame.
+    // The show begins when the passage is on screen — word centers refresh
+    // when the layout does, not per frame.
     const io = new IntersectionObserver(
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) {
@@ -195,50 +191,48 @@ function HeroLive({ onStart }: { onStart: () => void }) {
   return (
     <section className="ev" ref={sectionRef} data-lit="0" aria-label="Curio — reading that stays">
       <div className="l-hero">
-        <h1 className="l-h1">
-          Everything you read is leaving.
-          <span className="l-line2">
-            Curio is where it <span className="l-mark">stays.</span>
-          </span>
-        </h1>
-        <p className="l-lede l-hero-lede">
-          One calm home for everything you read — and an agent that never forgets a line of it.
-        </p>
-        <div className="l-cta">
-          <button type="button" className="l-btn l-btn-primary" onClick={onStart}>
-            Start reading
-          </button>
-          <a className="l-btn l-btn-ghost" href="#forget">
-            Watch a page forget
-          </a>
-        </div>
-      </div>
+        <h1 className="l-h1">{SCENE_HEADLINE}</h1>
 
-      <div className="ev-room" id="forget">
-        <p className="ev-hint" aria-hidden="true">
-          Try to read this before it leaves.
-        </p>
-        <p className="ev-passage" ref={passageRef}>
-          {tokens.map((tok, i) =>
-            tok.kind === "mark" ? (
-              <span className="ev-m" style={{ "--m": tok.m } as CSSProperties} key={i}>
-                {tok.text}{" "}
-              </span>
-            ) : (
-              <span
-                className="ev-w"
-                data-w=""
-                key={i}
-                style={{ "--tx": `${tok.word.x}px`, "--rot": `${tok.word.r}deg` } as CSSProperties}
-              >
-                {tok.word.text}{" "}
-              </span>
-            ),
-          )}
-        </p>
-        <p className="l-caption" aria-hidden="true">
-          Read forty pages. Keep three lines. That is the whole point.
-        </p>
+        <div className="ev-room" id="forget">
+          <p className="ev-hint" aria-hidden="true">
+            Try to read this before it leaves.
+          </p>
+          <p className="ev-passage" ref={passageRef}>
+            {tokens.map((tok, i) =>
+              tok.kind === "mark" ? (
+                <span className="ev-m" style={{ "--m": tok.m } as CSSProperties} key={i}>
+                  {tok.text}{" "}
+                </span>
+              ) : (
+                <span
+                  className="ev-w"
+                  data-w=""
+                  key={i}
+                  style={{ "--tx": `${tok.word.x}px`, "--rot": `${tok.word.r}deg` } as CSSProperties}
+                >
+                  {tok.word.text}{" "}
+                </span>
+              ),
+            )}
+          </p>
+          <p className="l-caption" aria-hidden="true">
+            Read forty pages. Keep three lines. That is the whole point.
+          </p>
+        </div>
+
+        <div className="l-hero-foot">
+          <p className="l-hero-statement">
+            Curio is a reading app, with an agent that remembers every line you keep.
+          </p>
+          <div className="l-cta">
+            <button type="button" className="l-btn l-btn-primary" onClick={onStart}>
+              Start reading
+            </button>
+            <a className="l-btn l-btn-ghost" href="#library">
+              See what it keeps
+            </a>
+          </div>
+        </div>
       </div>
     </section>
   );
@@ -250,39 +244,36 @@ function HeroStill({ onStart }: { onStart: () => void }) {
   return (
     <section className="ev ev-still" aria-label="Curio — reading that stays">
       <div className="l-hero">
-        <h1 className="l-h1">
-          Everything you read is leaving.
-          <span className="l-line2">
-            Curio is where it <span className="l-mark">stays.</span>
-          </span>
-        </h1>
-        <p className="l-lede l-hero-lede" style={{ marginTop: 20 }}>
-          One calm home for everything you read — and an agent that never forgets a line of it.
-        </p>
-        <div className="l-cta" style={{ marginTop: 30 }}>
-          <button type="button" className="l-btn l-btn-primary" onClick={onStart}>
-            Start reading
-          </button>
-          <a className="l-btn l-btn-ghost" href="#forget">
-            Watch a page forget
-          </a>
+        <h1 className="l-h1">{SCENE_HEADLINE}</h1>
+        <div className="ev-room" data-lit="1">
+          <p className="ev-passage">
+            {SCENE_PARAGRAPH.map((s, i) =>
+              s.mark ? (
+                <span className="ev-m" key={i}>
+                  {s.text}
+                </span>
+              ) : (
+                s.text
+              ),
+            )}
+          </p>
+          <p className="l-caption" aria-hidden="true">
+            Read forty pages. Keep three lines. That is the whole point.
+          </p>
         </div>
-      </div>
-      <div className="ev-room" data-lit="1">
-        <p className="ev-passage">
-          {SCENE_PARAGRAPH.map((s, i) =>
-            s.mark ? (
-              <span className="ev-m" key={i}>
-                {s.text}
-              </span>
-            ) : (
-              s.text
-            ),
-          )}
-        </p>
-        <p className="l-caption" aria-hidden="true">
-          Read forty pages. Keep three lines. That is the whole point.
-        </p>
+        <div className="l-hero-foot">
+          <p className="l-hero-statement">
+            Curio is a reading app, with an agent that remembers every line you keep.
+          </p>
+          <div className="l-cta">
+            <button type="button" className="l-btn l-btn-primary" onClick={onStart}>
+              Start reading
+            </button>
+            <a className="l-btn l-btn-ghost" href="#library">
+              See what it keeps
+            </a>
+          </div>
+        </div>
       </div>
     </section>
   );

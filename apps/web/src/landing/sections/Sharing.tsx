@@ -5,11 +5,9 @@ import { Heading, Mark } from "../Heading";
 import { SOCIAL_RULES } from "../data";
 
 /**
- * § Sharing — the line goes out, the feed stays away.
- *
- * Two movements, one idea: what leaves the app is what you chose. A
- * highlight becomes a card; a reading list becomes a public page. There is
- * no ranked feed, so the rules can be stated plainly.
+ * § Sharing — what leaves the app is what you chose. A highlight becomes a
+ * card; a reading list becomes a public page. There is no ranked feed, so
+ * the rules can be stated plainly.
  */
 export function Sharing() {
   return (
@@ -24,15 +22,14 @@ export function Sharing() {
         </p>
       </div>
 
-      <div className="l-art" style={{ "--w": "1000px" } as React.CSSProperties}>
+      <div className="l-art" style={{ "--w": "1180px" } as React.CSSProperties}>
         <Figure
           src="/curio-shots/share-highlights-tool.webp"
           alt="The quote card studio: a highlighted sentence set as a shareable card, with themes and sizes to choose"
-          caption="one tap from a mark to a card"
         />
       </div>
 
-      <div className="l-run" style={{ marginTop: "clamp(64px, 8vw, 110px)" }}>
+      <div className="l-run l-run-after">
         <Heading as="h3" className="l-h3">
           <Mark>Shared, not fed.</Mark>
         </Heading>
@@ -47,11 +44,10 @@ export function Sharing() {
         </ul>
       </div>
 
-      <div className="l-art" style={{ "--w": "1080px" } as React.CSSProperties}>
+      <div className="l-art" style={{ "--w": "1180px" } as React.CSSProperties}>
         <Figure
           src="/curio-shots/discover-reading-lists.webp"
           alt="The Discover page: reading lists published by readers"
-          caption="lists readers published — curation by people you chose"
         />
       </div>
     </section>

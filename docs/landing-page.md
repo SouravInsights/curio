@@ -16,51 +16,55 @@ So the page performs forgetting before it argues against it. Not with a claim
 under a screenshot — with a passage that loses its words while you look at it,
 and three marked lines that stay.
 
-## v4 (this revision)
+## v5 (this revision)
 
-v3 was an editorial essay in a serif voice with a lot of furniture: folio
-numbers, gutter asides, grain, a drop cap, word-by-word narration, eleven
-framed screenshots, offset prints. It read as a template doing more than the
-product needs. v4 keeps the one thing that was ours and removes the rest:
+v4 was a clean but generic page: a centered hero, a Bootstrap-shaped bar with
+a centered link list, a framed screenshot with a caption under every section,
+and the same "headline → paragraph → plate" rhythm nine times. It read as a
+template doing more than the product needs. v5 makes deliberate choices:
 
+- **The chrome is a mark and a way in.** No centered link list, no full-width
+  strip. The sections are reached from ⌘K, the same way the app is. It is bare
+  over the hero and materialises as the page scrolls under it.
+- **The hero is a page you watch forget itself.** The opening line is set as
+  the headline and stays; the passage under it loses its words. Left-aligned,
+  at reading size — the product performed, not described.
+- **One container, one left edge.** Every block — hero, prose, plate, split —
+  starts at the same spine. The prose is capped at a 680px measure; the empty
+  right is the page's air, not an accident.
+- **No captions.** A screenshot that needs a line under it is a screenshot
+  that was not composed. The plates are borderless and large; the copy carries
+  the meaning.
+- **Two composition types, not one.** A section is either a *plate* (a wide
+  capture under the prose) or a *split* (copy on one side, the product on the
+  other, alternating sides). No fake UI, no feature tiles, no glyph boxes.
 - **Modern sans, one voice.** Geist for headlines and body, its own mono for
-  labels and keys. The serif is gone; the page is a modern product page, not a
-  magazine. Inter stays in the app.
-- **One gesture, everywhere.** The gold highlighter — the product's own move —
-  is the page's only signature. A headline draws its mark in as it arrives; the
-  hero passage keeps three lines in it. One device, one meaning: this is what
-  memory looks like.
-- **Eight beats, no filler.** The "kept lines" section, the appearance plate,
-  the highlights drawer, the second Discover print, and every gutter note are
-  cut. Six plates, not ten. Copy is one or two sentences per beat.
-- **Plates are borderless.** The captures already have their own depth; a
-  frame on top of a photograph was double-framing. The box is reserved by
-  aspect-ratio, so the page never shifts.
+  labels and keys. The app keeps Inter.
 
 ## What a visitor sees, top to bottom
 
-1. **Hero — a page that forgets itself.** "Everything you read is leaving. /
-   *Curio is where it stays.*" Two buttons. Below, the passage begins: sixty
-   words, three marked gold. Seconds in, the unmarked words drift up and out;
-   the pointer stills words within its reach; the marks sweep gold; the caption
-   lands: "Read forty pages. Keep three lines. That is the whole point."
-   Reduced motion: the passage is simply complete, marks gold.
-2. **The shelf** — the widest plate, then six sources as a ledger of rows.
-3. **The reader** — a 1280 band cut across the fullscreen reader, then the real
-   keymap as caps in a ruled strip.
+1. **Hero — a page that forgets itself.** "Most of what you read will leave
+   you." The passage begins: it loses its unmarked words seconds in; the
+   pointer stills words within its reach; the three marked lines stay gold; the
+   caption lands: "Read forty pages. Keep three lines. That is the whole
+   point." Then the statement and two ways in. Reduced motion: the words are
+   simply already there, marks and all.
+2. **The shelf** — the widest plate, then four sources as a ledger of rows.
+3. **The reader** — a full-bleed band across the fullscreen reader, then the
+   real keymap as caps in a ruled strip.
 4. **The morning** — the live clock line ("It's 21:47 where you are. At 08:00
    this morning, in Asia/Kolkata, this was waiting.") into "It speaks first.",
-   then the briefing plate.
-5. **Beside you** — answers with proof: the chat card in type with its citation
-   spans, the three edges (⌁ agrees · ⧉ extends · ≠ contradicts), then the
-   co-reader plate.
+   with the briefing plate beside it.
+5. **Beside you** — the Ask screen beside "Every answer is a passage"; then the
+   co-reader plate and the line about what agrees, extends, contradicts.
 6. **Memory** — "Highlighting is the easy half. Remembering is the point." The
-   live recall card runs the app's review loop (cover → reveal → grade → back in
-   the queue).
+   live recall card runs the app's review loop (cover → reveal → grade → back
+   in the queue).
 7. **Sharing** — "A line worth keeping is worth sending." The share studio
-   plate, then "Shared, not fed." and the three rules beside the Discover print.
+   plate, then "Shared, not fed." and the three rules beside the Discover
+   plate.
 8. **Developers** — logos, one recorded `curio ask` in a small terminal (typed
-   once per view), and three doors: MCP, CLI, public API. Skills line, plain.
+   once per view), and the skills line.
 9. **Manifesto** — three paragraphs, no drop cap.
 10. **The ending** — "Your marks from this visit": the sentences the visitor
     kept, as cards, plus the ask. Empty: the hero's three kept lines return.
@@ -69,11 +73,10 @@ product needs. v4 keeps the one thing that was ours and removes the rest:
 
 - **Highlight anywhere → Keep this → the real quote studio**; marks in
   localStorage surface at the ending.
-- **⌘K palette / ? sheet / t theme.** Page binds four keys; the script guards
-  against firing while a real dialog owns the keyboard.
-- **The recall card runs the app's review loop live** (cover → reveal → grade →
-  "back in the queue"), faces flipped on the y axis; reduced motion swaps
-  instantly.
+- **⌘K palette / ? sheet / t theme.** The page binds four keys; the script
+  guards against firing while a real dialog owns the keyboard.
+- **The recall card runs the app's review loop live**, faces flipped on the y
+  axis; reduced motion swaps instantly.
 - **The terminal replay types once** when it enters view.
 
 ## The rules that outlive the design
@@ -82,17 +85,18 @@ product needs. v4 keeps the one thing that was ours and removes the rest:
   (`--favorite`), never decoration; surfaces come from the same ladder; Geist
   is the landing's voice, the system mono is labels and keys; the app stays
   Inter.
+- One container (`--l-wrap`), one measure (`--l-measure`). A new section picks
+  a composition (plate or split), not a new width.
 - Motion is the system's curves and durations; scenes are functions of state
   written as classes/CSS vars; reduced motion gets a complete, calm page —
   words already there, marks already drawn.
 - Plates are real captures, borderless, boxes reserved by aspect-ratio — no
-  layout shift. First plate eager, the rest lazy.
+  layout shift. First plate eager, the rest lazy. Masters live in
+  `brand/shots/`, web copies in `apps/web/public/curio-shots/`; see
+  [`brand/README.md`](../brand/README.md).
 - "Everything the page claims is shipped and named the way the app names it,"
   including the keymap strip (`lib/shortcuts.ts` is the source of truth; keep
   them in sync).
-- Zero console errors is the bar (the session gate's own 401 handshake
-  excepted). Smoke test: `node apps/web/scripts/curio-smoke.mjs` against a dev
-  server.
 
 ## Open questions
 

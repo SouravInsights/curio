@@ -9,13 +9,17 @@
  */
 
 /**
- * The evaporation hero: one passage, three kept lines. The copy is written
- * for this page — it is the argument, not a quote — so no attribution. The
- * unmarked words are what the clock takes; the marked three are what stay.
+ * The evaporation hero. The opening line is the headline and it stays; the
+ * rest of the passage forgets itself, and three lines are kept. The copy is
+ * written for this page — it is the argument, not a quote — so no
+ * attribution. The unmarked words are what the clock takes; the marked three
+ * are what stay.
  */
+export const SCENE_HEADLINE = "Most of what you read will leave you.";
+
 export const SCENE_PARAGRAPH: { mark?: boolean; text: string }[] = [
   {
-    text: "Most of what you read will leave you. Not because it wasn't worth keeping — because nothing asked it to stay. The essay moves on, the tab closes, the day fills up. ",
+    text: "Not because it wasn't worth keeping — because nothing asked it to stay. The essay moves on, the tab closes, the day fills up. ",
   },
   { mark: true, text: "You are what you let your attention keep." },
   { text: " By evening the argument is gone; by next week, the title. " },

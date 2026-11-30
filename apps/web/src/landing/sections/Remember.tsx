@@ -4,11 +4,9 @@ import { Heading, Mark } from "../Heading";
 import { RecallCard } from "../RecallCard";
 
 /**
- * § Memory — spaced repetition of your own marks.
- *
- * A mark comes back on the day you're about to forget it; you answer
- * before you're shown; you grade honestly. The card runs the same loop
- * live — the queue is marks you made, never flashcards a model wrote.
+ * § Memory — spaced repetition of your own marks. The card runs the app's
+ * own loop live: cover, reveal, grade. The queue is marks you made, never
+ * flashcards a model wrote.
  */
 export function Remember() {
   return (
@@ -23,11 +21,8 @@ export function Remember() {
         </p>
       </div>
 
-      <div className="l-art" style={{ "--w": "460px" } as React.CSSProperties}>
+      <div className="l-art" style={{ "--w": "480px" } as React.CSSProperties}>
         <RecallCard />
-        <p className="l-figcap" style={{ textAlign: "center" }}>
-          a live card — cover, reveal, grade
-        </p>
       </div>
     </section>
   );

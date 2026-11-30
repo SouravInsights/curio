@@ -6,12 +6,9 @@ import { SKILLS_LINE, TERMINAL_TAKE } from "../data";
 import { useInViewOnce } from "../rig";
 
 /**
- * § For agents — MCP, CLI, and a public API over the same library.
- *
- * Agent-nativeness isn't a feature bolted on here; it's the architecture,
- * so the section is the page's machine room: mono, one real terminal take,
- * three doors in. The replay types once when it enters view — re-run it by
- * leaving and returning, so there's no loop competing with the reading.
+ * § For agents — MCP, CLI, and a public API over the same library. The
+ * machine room: mono, one recorded `curio ask`, and the logos of the
+ * agents that can point at it. The replay types once when it enters view.
  */
 export function Agents() {
   const [termRef, seen] = useInViewOnce<HTMLDivElement>();
@@ -69,12 +66,11 @@ export function Agents() {
         </Heading>
         <p className="l-lede">
           MCP, a CLI, and a public API over the same library. Claude, ChatGPT, Cursor, pi — search
-          your reading and cite your passages mid-task. Your agent's memory becomes every
-          agent's memory.
+          your reading and cite your passages mid-task.
         </p>
       </div>
 
-      <div className="l-art" style={{ "--w": "960px" } as React.CSSProperties}>
+      <div className="l-art" style={{ "--w": "1000px" } as React.CSSProperties}>
         <div className="l-logos" aria-label="Works with Claude, ChatGPT, Gemini and Cursor">
           <img src="/logos/claude.svg" alt="Claude" />
           <img src="/logos/chatgpt-dark.svg" alt="ChatGPT" className="flip-light" />
@@ -93,26 +89,7 @@ export function Agents() {
           {done ? <span className="o">{"  "}— one engine, three doors.</span> : null}
         </div>
 
-        <div className="l-tiles">
-          <div className="l-tile">
-            <b>MCP</b>
-            <span>Claude Code, ChatGPT, Cursor, pi — one config block and the tools appear.</span>
-          </div>
-          <div className="l-tile">
-            <b>CLI</b>
-            <span>
-              <code>curio ask</code> from any shell — the same engine the app runs.
-            </span>
-          </div>
-          <div className="l-tile">
-            <b>Public API</b>
-            <span>
-              OpenAPI at <a href="/docs">/docs</a>. Your reading, programmatically, always.
-            </span>
-          </div>
-        </div>
-
-        <p className="l-meta" style={{ marginTop: 26, maxWidth: "62ch", lineHeight: 1.7 }}>
+        <p className="l-meta" style={{ marginTop: 22, maxWidth: "64ch", lineHeight: 1.7 }}>
           Reading skills ride along: {SKILLS_LINE}
         </p>
       </div>

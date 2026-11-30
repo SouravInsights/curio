@@ -1,38 +1,34 @@
 "use client";
 
 import type { CSSProperties } from "react";
-import { useInViewOnce } from "./rig";
 
 /**
- * A plate: the app, photographed, framed with one hairline and the panel's
- * elevation — like a figure set into an essay. It settles in once when it
- * enters view (a short rise, the system's curve) and then holds still —
- * a plate you already saw does not perform again.
+ * A plate is the product, full-bleed in its own width. The captures are
+ * already photographic objects with their own depth — no frame, no shadow,
+ * no caption. The box is reserved by aspect-ratio, so the page never shifts
+ * when the capture lands.
  *
- * The box is reserved by aspect-ratio, so the page never shifts when the
- * capture lands. `band` crops the plate to a wide slice of the shot (the
- * reader's fullscreen capture reads best that way). Hover leans in a
- * touch, like picking the page up. Plates below the fold arrive lazily;
- * the first is fetched eagerly.
+ * `band` crops to a wide slice (the fullscreen reader reads best that way).
+ * `fit` shows the whole capture instead of cropping to the top.
  */
 export function Figure({
   src,
   alt,
-  caption,
   first,
   band,
+  fit,
 }: {
   src: string;
   alt: string;
-  caption?: string;
   first?: boolean;
   band?: boolean;
+  fit?: boolean;
 }) {
-  const [ref, seen] = useInViewOnce<HTMLDivElement>(0.88);
   return (
-    <figure className="l-figure" data-s={seen ? "said" : "wait"} ref={ref}>
+    <figure className="l-figure">
       <div
         className="l-shot"
+        data-fit={fit ? "1" : "0"}
         style={{ aspectRatio: band ? "2.35 / 1" : "3 / 2" } as CSSProperties}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -46,7 +42,6 @@ export function Figure({
           decoding="async"
         />
       </div>
-      {caption ? <figcaption className="l-figcap">{caption}</figcaption> : null}
     </figure>
   );
 }

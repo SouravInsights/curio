@@ -5,12 +5,10 @@ import { Heading, Mark } from "../Heading";
 import { KEY_STRIP } from "../data";
 
 /**
- * § The reading room — the one full-width band.
- *
- * The feature is the absence: one column of text and nothing else asking.
- * So the figure is a slice across the fullscreen reader, and the keymap
- * follows as real caps, because "keyboard-first" is something this page
- * can simply demonstrate.
+ * § The reading room — the one full-width band. The feature is the absence:
+ * one column and nothing else asking. So the capture is the page's widest
+ * cut, and the keymap follows as real caps, because "keyboard-first" is
+ * something this page can simply demonstrate.
  */
 export function ReaderSec() {
   return (
@@ -25,12 +23,11 @@ export function ReaderSec() {
         </p>
       </div>
 
-      <div className="l-art" style={{ "--w": "1280px" } as React.CSSProperties}>
+      <div className="l-bleed">
         <Figure
           band
           src="/curio-shots/fullscreen-reader.webp"
-          alt="The reader in focus mode: a serif column, one line marked gold, no chrome anywhere"
-          caption="focus mode — the app leaves; the piece stays"
+          alt="The reader in focus mode: one column of text, one line marked gold, no chrome"
         />
       </div>
 

@@ -27,34 +27,34 @@ function useNow(): { time: string; zone: string } | null {
  *
  * Answering on demand is table stakes; acting first, every morning, in its
  * own words, is the difference between a tool and a companion. The line
- * above the headline addresses the visitor by their real clock — the
- * detail that makes the claim feel true.
+ * above the headline addresses the visitor by their real clock. Copy left,
+ * the product right — no caption.
  */
 export function Today() {
   const now = useNow();
   return (
     <section id="agent" className="l-band" aria-label="The morning briefing">
-      <div className="l-run">
-        <p className="l-clock">
-          {now
-            ? `It's ${now.time} where you are. At 08:00 this morning, in ${now.zone}, this was waiting.`
-            : " "}
-        </p>
-        <Heading>
-          It <Mark>speaks first.</Mark>
-        </Heading>
-        <p className="l-lede">
-          Every morning: one piece to read and one line to remember, each with the reason it was
-          picked, at your hour. It never reads in your place — it points.
-        </p>
-      </div>
-
-      <div className="l-art" style={{ "--w": "1080px" } as React.CSSProperties}>
-        <Figure
-          src="/curio-shots/daily-briefings.webp"
-          alt="The Today plan: one piece to read and one highlight to remember, each with the reason it was picked and the line to open at"
-          caption="the plan for the day, written for the demo library"
-        />
+      <div className="l-split">
+        <div className="l-split-copy">
+          <p className="l-clock">
+            {now
+              ? `It's ${now.time} where you are. At 08:00 this morning, in ${now.zone}, this was waiting.`
+              : " "}
+          </p>
+          <Heading>
+            It <Mark>speaks first.</Mark>
+          </Heading>
+          <p className="l-lede">
+            Every morning: one piece to read and one line to remember, each with the reason it
+            was picked, at your hour. It never reads in your place — it points.
+          </p>
+        </div>
+        <div className="l-split-media">
+          <Figure
+            src="/curio-shots/daily-briefings.webp"
+            alt="The Today plan: one piece to read and one highlight to remember, each with the reason it was picked"
+          />
+        </div>
       </div>
     </section>
   );
