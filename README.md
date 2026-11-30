@@ -11,7 +11,7 @@
 </div>
 
 <p align="center">
-  <img alt="Curio's library: five saved pieces with bylines and reading times, beside the agent's plan for the day" src="brand/curio-library.png" width="100%">
+  <img alt="Curio's library: five saved pieces with bylines and reading times, beside the agent's plan for the day" src="brand/readme/library.png" width="100%">
 </p>
 
 ---
@@ -46,7 +46,7 @@ Curio is not the only agent with access. The same library speaks MCP and has a C
 </p>
 
 <p align="center">
-  <img alt="Ask Curio "what have I read about keeping software simple?" and the answer arrives cited, passage by passage, with the line numbers to open" src="brand/curio-agent.png" width="100%">
+  <img alt="Ask Curio "what have I read about keeping software simple?" and the answer arrives cited, passage by passage, with the line numbers to open" src="brand/readme/agent.png" width="100%">
 </p>
 
 ## Where it lives
