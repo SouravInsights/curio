@@ -122,6 +122,17 @@ export interface SearchHit {
   passages: SearchPassage[];
 }
 
+/** A page read for a guest: the pipeline's get + read, no stored document. */
+export interface GuestRead {
+  url: string;
+  title: string;
+  author: string;
+  site: string;
+  description: string;
+  markdown: string;
+  wordCount: number;
+}
+
 export interface AnnotationSummary {
   clientId: string;
   documentId: number;

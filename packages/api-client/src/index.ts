@@ -8,6 +8,7 @@ import {
   type DiscoverList,
   type DocumentChange,
   type DocumentDetail,
+  type GuestRead,
   type LibraryItem,
   type ListInput,
   type ListCopy,
@@ -289,6 +290,19 @@ export function createCurioApi(options: ApiClientOptions) {
       ) =>
         client
           .request<{ data: SearchHit[] }>(`/api/v1/search${query(params)}`, init)
+          .then((r) => r.data),
+    },
+
+    guest: {
+      /** Read a link with no account: get + read, nothing stored. Public. */
+      read: (input: { url: string }, init?: ApiFetchInit) =>
+        client
+          .request<{ data: GuestRead }>("/api/v1/guest/read", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify(input),
+            ...init,
+          })
           .then((r) => r.data),
     },
 
@@ -587,6 +601,7 @@ export type {
   ConnectionEdge,
   Connections,
   DocumentDetail,
+  GuestRead,
   LibraryItem,
   ListAuthor,
   ListCopy,

@@ -9,6 +9,7 @@ import {
   type DiscoverList,
   type DocumentChange,
   type DocumentDetail,
+  type GuestRead,
   type LibraryItem,
   type ListAuthor,
   type ListCopy,
@@ -49,6 +50,7 @@ export type {
   DiscoverList,
   DocumentChange,
   DocumentDetail,
+  GuestRead,
   LibraryItem,
   ListAuthor,
   ListCopy,
@@ -228,6 +230,15 @@ export const getDocument = (id: number): Promise<DocumentDetail> => api.document
 
 /** Just the stored markdown — the content cache's fetch. */
 export const getBody = (id: number): Promise<{ markdown: string | null }> => api.documents.body(id);
+
+/**
+ * Read a link with no account.
+ *
+ * The guest reader's only server call: get + read, nothing stored. The guest
+ * library keeps the result on the device, so a piece read before signing up is
+ * still there when the guest comes back.
+ */
+export const guestRead = (url: string): Promise<GuestRead> => api.guest.read({ url });
 
 /** Edges the agent drew from this document to others, in both directions. */
 export const getConnections = (id: number): Promise<Connections> => api.documents.connections(id);
