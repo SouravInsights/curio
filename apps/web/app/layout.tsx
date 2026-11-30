@@ -29,6 +29,20 @@ export const metadata: Metadata = {
   title: { default: "Curio", template: "%s · Curio" },
   description: PWA.description,
   applicationName: PWA.name,
+  // The root is the running app, so a shared link needs its own card: the
+  // file-based `opengraph-image` supplies the picture, these supply the text.
+  openGraph: {
+    type: "website",
+    siteName: PWA.name,
+    title: PWA.name,
+    description: PWA.description,
+    url: "/",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: PWA.name,
+    description: PWA.description,
+  },
   // Installed on iOS the app runs full-screen from the home screen. iOS has no
   // manifest field for a launch screen: it wants one image per device geometry
   // and theme, matched by media query. The table and the files live in
