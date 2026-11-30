@@ -47,6 +47,18 @@ panel that is part of the page. `--shadow-lift` is the stated exception: one
 blur per face, no hairline, because the row's edges are the list's own
 ruling — putting a ring on it reads as a spreadsheet selection, not as paper.
 
+## Toasts
+
+Sonner owns the queue, the timing and the swipe; the design system owns the
+skin. One `Toaster` mounts at the app root (`packages/ui`), `unstyled`, and the
+skin is the same surface `--shadow-float` describes and nothing more: the
+`--popover` background, `--radius-card`, a caption line and a dismiss. No
+border, no blur, no ring.
+
+The width is content, capped at `max-w-md`: a toast is as wide as its sentence.
+Sonner sizes to a fixed `--width`, so the root overrides it to `fit-content`.
+Callers pass a sentence and, when earned, one action button.
+
 ## Dialog motion
 
 The scrim only fades. The panel arrives from 8px below at 96.5% scale, 200ms
