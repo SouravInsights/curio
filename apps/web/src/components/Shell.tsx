@@ -77,7 +77,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useUiState } from "@/lib/store";
 import { useAddLink, useMe, useSearchResults } from "@/lib/queries";
 import { useLocal, dropGuestStores } from "@/lib/local/provider";
-import { guestAddLink, guestOpenPiece, migrateGuest, useGuestSignal } from "@/lib/local/guest";
+import { guestAddLink, guestOpenPiece, guestSaveList, migrateGuest, useGuestSignal } from "@/lib/local/guest";
 import { clearNudge, reasonFor, type GuestContext, type GuestIntent, type GuestSurface } from "@/lib/nudges";
 import { GuestNote } from "./GuestNote";
 import { GuestGate } from "./GuestGate";
@@ -428,14 +428,11 @@ export function Shell() {
   /**
    * A list picked up from a public page arrives here as `?save=<slug>`.
    *
-   * The public page has no session, so the button hands the visitor to the app;
-   * this is where the list is actually added — after sign-in, through the normal
-   * pipeline, with the author recorded as the source. The param is read once and
-   * dropped, so a reload does not add it twice.
-   *
-   * Two steps, because sign-in and the local store open at different moments: a
-   * reader who was already signed in has no `sync` engine on the first render,
-   * and adding before it exists would leave the new pieces unpulled.
+   * The public page has no session, so its button hands the visitor to the app.
+   * A signed-in reader gets the list through the normal pipeline, with the
+   * author recorded as the source. A guest gets it in their guest library, the
+   * same as saving from Discover, so the shared link works before anyone signs
+   * up. The param is read once and dropped, so a reload does not add it twice.
    */
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -446,8 +443,27 @@ export function Shell() {
   }, []);
 
   useEffect(() => {
-    if (!pendingList || !signedIn || !sync) return;
+    if (!pendingList) return;
     const slug = pendingList;
+
+    // A guest saves it locally, exactly as Discover's Save button does.
+    if (!signedIn) {
+      if (!db) return;
+      setPendingList(null);
+      void guestSaveList(db, slug)
+        .then((result) => {
+          chooseView("library");
+          toast.success(
+            result.added > 0
+              ? `Added ${result.added} ${result.added === 1 ? "piece" : "pieces"} to your library.`
+              : "Everything on that list was already in your library.",
+          );
+        })
+        .catch(() => toast.error("Could not add that list. Check the link and try again."));
+      return;
+    }
+
+    if (!sync) return;
     setPendingList(null);
     void (async () => {
       try {
@@ -464,7 +480,7 @@ export function Shell() {
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pendingList, signedIn, sync]);
+  }, [pendingList, signedIn, sync, db]);
 
   /**
    * Bring a guest's reading into the new account, once.
