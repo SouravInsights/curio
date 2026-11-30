@@ -4,9 +4,16 @@ import { Button } from "@curio/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@curio/ui/components/card";
 import { Input } from "@curio/ui/components/input";
 
-/** A library belongs to an account, so the shell starts here. */
-export function SignIn({ onDone }: { onDone: (user: Me) => void }) {
-  const [mode, setMode] = useState<"in" | "up">("in");
+/** A library belongs to an account, so the shell starts here. The landing
+ *  page picks the door: "Start reading" is sign-up, "Sign in" is sign-in. */
+export function SignIn({
+  onDone,
+  initialMode = "in",
+}: {
+  onDone: (user: Me) => void;
+  initialMode?: "in" | "up";
+}) {
+  const [mode, setMode] = useState<"in" | "up">(initialMode);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
