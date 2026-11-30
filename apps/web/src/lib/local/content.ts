@@ -40,13 +40,31 @@ export class ContentDb extends Dexie {
   bodies!: Table<BodyRow, number>;
   meta!: Table<{ key: string; value: number }, string>;
 
-  constructor(userId: string) {
+  constructor(readonly userId: string) {
     super(`curio-content-${userId}`);
     this.version(1).stores({
       bodies: "documentId, lastAccess",
       meta: "key",
     });
   }
+}
+
+/**
+ * A body loader override, per identity.
+ *
+ * The signed-in reader's bodies come from the library (`getBody`). A guest has
+ * no library row, so its bodies are read from the source URL on demand; the
+ * provider installs that loader here, and nothing else in the reader needs to
+ * know the difference.
+ */
+const loaders = new Map<string, (id: number) => Promise<string>>();
+
+export function setBodyLoader(userId: string, loader: (id: number) => Promise<string>): void {
+  loaders.set(userId, loader);
+}
+
+export function clearBodyLoader(userId: string): void {
+  loaders.delete(userId);
 }
 
 const open = new Map<string, ContentDb>();
@@ -106,6 +124,12 @@ export class ContentCache {
     return load;
   }
 
+  /** Store a body that was fetched elsewhere; the guest reader primes it. */
+  async save(id: number, markdown: string): Promise<void> {
+    this.remember(id, markdown);
+    if (markdown) await this.store(id, markdown).catch(() => {});
+  }
+
   /** Warm the cache without a reader — a hover, an adjacent document. */
   async prefetch(id: number): Promise<void> {
     await this.ensure(id).catch(() => {});
@@ -118,8 +142,8 @@ export class ContentCache {
   }
 
   private async load(id: number): Promise<string> {
-    const { markdown } = await getBody(id);
-    const text = markdown ?? "";
+    const custom = loaders.get(this.db.userId);
+    const text = custom ? await custom(id) : ((await getBody(id)).markdown ?? "");
     this.remember(id, text);
     // An empty body is usually a document the pipeline has not finished with.
     // Caching it would freeze "no text" forever, so leave it uncached and let
