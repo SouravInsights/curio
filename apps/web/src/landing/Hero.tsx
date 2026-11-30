@@ -1,280 +1,107 @@
 "use client";
 
-import { useEffect, useMemo, useRef, type CSSProperties } from "react";
-import { mulberry, useReducedMotion } from "./rig";
-import { SCENE_HEADLINE, SCENE_PARAGRAPH } from "./data";
+import { useEffect, useRef, useState } from "react";
+import { Words } from "./Words";
+import { clamp, useReducedMotion } from "./rig";
+import { HERO_LINE, HERO_PASSAGE, HERO_QUIET } from "./data";
+
+/** When the headline is said, when the quiet line follows, when the passage reads. */
+const SAY = 260;
+const QUIET = 1000;
+const READ = 1500;
+const BEAT = 720;
 
 /**
- * The hero is a page you watch forget itself.
+ * The hero: a page that reads itself.
  *
- * The opening line is set as the headline and stays; the passage under it
- * loses its words seconds after it arrives. The pointer is attention — words
- * near it are nearly still — and the three marked lines stay, gold. The
- * product's promise is not described, it is performed.
+ * The headline says itself word by word; the quiet line follows. Then the
+ * passage is read — sentence by sentence, top to bottom — and the sentences
+ * that matter keep the mark while the rest stay quiet. That is the product,
+ * performed on the page: it reads, it keeps the line, the line stays.
  *
- * It runs once, on arrival. Reduced motion: the words are simply already
- * there, marks and all.
+ * The passage is laid out legible from the first frame; nothing moves and
+ * nothing fades, only the colour and the mark change, so a visitor can read it
+ * at their own pace whether or not the clock has caught up. On scroll the whole
+ * block blurs up and out, and comes back the way it went.
  */
-
-interface Plain {
-  text: string;
-  /** Seconds of un-attended life before the word leaves. */
-  life: number;
-  /** Drift (px) and turn (deg) when it goes. */
-  x: number;
-  r: number;
-}
-type Token =
-  | { kind: "mark"; text: string; m: number } // a kept sentence, whole
-  | { kind: "word"; word: Plain }; // a word that leaves
-
-const LAST_WORD_LEAVES_AT = 16; // seconds after the passage enters view
-const STILL_RADIUS = 170; // px — attention has a reach
-const STILL_FACTOR = 0.22; // how much attention slows the forgetting
-
-function useTokens(): { tokens: Token[]; plains: Plain[] } {
-  return useMemo(() => {
-    const rand = mulberry(41);
-    const tokens: Token[] = [];
-    const plains: Plain[] = [];
-    let m = 0;
-    // Collect the leavers first so their dying order is shuffled once,
-    // seeded — the same performance on every load.
-    const leavers: { text: string }[] = [];
-    SCENE_PARAGRAPH.forEach((seg) => {
-      if (seg.mark) return;
-      for (const text of seg.text.split(/\s+/).filter(Boolean)) {
-        leavers.push({ text });
-      }
-    });
-    const order = leavers.map((_, i) => i);
-    for (let i = order.length - 1; i > 0; i--) {
-      const j = Math.floor(rand() * (i + 1));
-      [order[i], order[j]] = [order[j]!, order[i]!];
-    }
-    const lifeByIndex = new Map<number, Plain>();
-    order.forEach((index, k) => {
-      const band = 0.75 + rand() * 0.5; // some words cling, some rush
-      lifeByIndex.set(index, {
-        text: leavers[index]!.text,
-        life: 2.2 + (k / leavers.length) * (LAST_WORD_LEAVES_AT - 2.2) * band,
-        x: (rand() - 0.5) * 22,
-        r: (rand() - 0.5) * 10,
-      });
-    });
-    let w = 0;
-    SCENE_PARAGRAPH.forEach((seg) => {
-      if (seg.mark) {
-        tokens.push({ kind: "mark", text: seg.text.trim(), m: m++ });
-      } else {
-        const count = seg.text.split(/\s+/).filter(Boolean).length;
-        for (let k = 0; k < count; k++) {
-          tokens.push({ kind: "word", word: lifeByIndex.get(w++)! });
-        }
-      }
-    });
-    plains.push(...leavers.map((_, i) => lifeByIndex.get(i)!));
-    return { tokens, plains };
-  }, []);
-}
-
 export function Hero({ onStart }: { onStart: () => void }) {
   const reduced = useReducedMotion();
-  return reduced ? <HeroStill onStart={onStart} /> : <HeroLive onStart={onStart} />;
-}
-
-function HeroLive({ onStart }: { onStart: () => void }) {
-  const sectionRef = useRef<HTMLElement>(null);
-  const passageRef = useRef<HTMLParagraphElement>(null);
-  const { tokens, plains } = useTokens();
+  const ref = useRef<HTMLElement>(null);
+  const copyRef = useRef<HTMLDivElement>(null);
+  const [said, setSaid] = useState(reduced);
+  const [quiet, setQuiet] = useState(reduced);
+  const [lit, setLit] = useState(reduced ? HERO_PASSAGE.length : 0);
+  const [cta, setCta] = useState(reduced);
 
   useEffect(() => {
-    const section = sectionRef.current;
-    const passage = passageRef.current;
-    if (!section || !passage) return undefined;
+    if (reduced) return undefined;
+    const timers: number[] = [];
+    timers.push(window.setTimeout(() => setSaid(true), SAY));
+    timers.push(window.setTimeout(() => setQuiet(true), QUIET));
+    HERO_PASSAGE.forEach((_, i) => {
+      timers.push(window.setTimeout(() => setLit(i + 1), READ + i * BEAT));
+    });
+    timers.push(window.setTimeout(() => setCta(true), READ + 700));
+    return () => timers.forEach((t) => window.clearTimeout(t));
+  }, [reduced]);
 
-    const words = Array.from(passage.querySelectorAll<HTMLElement>("[data-w]"));
-    const ages = new Float32Array(words.length); // seconds accumulated
-    let started = false;
-    let tPrev = 0;
-    let px = -1e4;
-    let py = -1e4;
-    let centers: { x: number; y: number }[] = [];
+  // The exit is a plain function of scroll, so it reverses exactly.
+  useEffect(() => {
+    const el = ref.current;
+    const copy = copyRef.current;
+    if (!el || !copy || reduced) return undefined;
     let raf = 0;
-    let running = false;
-    let doneCount = 0;
-
-    const measure = (): void => {
-      centers = words.map((el) => {
-        const r = el.getBoundingClientRect();
-        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-      });
-    };
-
-    const frame = (t: number): void => {
+    const paint = (): void => {
       raf = 0;
-      const dt = Math.min(0.1, (t - tPrev) / 1000);
-      tPrev = t;
-      let newlyDone = 0;
-      for (let i = 0; i < words.length; i++) {
-        const el = words[i]!;
-        if (el.classList.contains("ev-gone")) continue;
-        let scale = 1;
-        const c = centers[i];
-        if (c && px > -9999) {
-          const d = Math.hypot(px - c.x, py - c.y);
-          if (d < STILL_RADIUS) scale = STILL_FACTOR + (d / STILL_RADIUS) * (1 - STILL_FACTOR);
-        }
-        ages[i] = (ages[i] ?? 0) + dt * scale;
-        if (ages[i]! > plains[i]!.life) {
-          el.classList.add("ev-gone");
-          newlyDone += 1;
-        }
-      }
-      doneCount += newlyDone;
-      // The gold sweep starts once the exodus is visibly underway.
-      section.setAttribute("data-lit", doneCount > words.length * 0.22 ? "1" : "0");
-      if (doneCount >= words.length) {
-        section.setAttribute("data-over", "1");
-        running = false;
-        return;
-      }
-      if (running) raf = requestAnimationFrame(frame);
+      const out = clamp(window.scrollY / (window.innerHeight * 0.7), 0, 1);
+      copy.style.setProperty("--l-out", out.toFixed(4));
     };
-
-    const start = (): void => {
-      if (started) return;
-      started = true;
-      measure();
-      section.setAttribute("data-live", "1");
-      running = true;
-      tPrev = performance.now();
-      raf = requestAnimationFrame(frame);
+    const onScroll = (): void => {
+      if (!raf) raf = requestAnimationFrame(paint);
     };
-
-    // The show begins when the passage is on screen — word centers refresh
-    // when the layout does, not per frame.
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          start();
-          io.disconnect();
-        }
-      },
-      { threshold: 0.2 },
-    );
-    io.observe(passage);
-
-    let resizeRaf = 0;
-    const onResize = (): void => {
-      if (resizeRaf) return;
-      resizeRaf = requestAnimationFrame(() => {
-        resizeRaf = 0;
-        measure();
-      });
-    };
-    const onMove = (e: PointerEvent): void => {
-      px = e.clientX;
-      py = e.clientY;
-    };
-    window.addEventListener("resize", onResize);
-    window.addEventListener("pointermove", onMove, { passive: true });
+    paint();
+    window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
-      io.disconnect();
-      window.removeEventListener("resize", onResize);
-      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("scroll", onScroll);
       if (raf) cancelAnimationFrame(raf);
-      if (resizeRaf) cancelAnimationFrame(resizeRaf);
     };
-  }, [plains]);
+  }, [reduced]);
 
   return (
-    <section className="ev" ref={sectionRef} data-lit="0" aria-label="Curio — reading that stays">
-      <div className="l-hero">
-        <h1 className="l-h1">{SCENE_HEADLINE}</h1>
+    <section className="l-hero" ref={ref} data-cta={cta ? "1" : "0"} aria-label="Curio">
+      <div className="l-hero-copy" ref={copyRef}>
+        <h1 className="says" data-s={said ? "said" : "wait"}>
+          <Words text={HERO_LINE} />
+        </h1>
+        <p className="l-lede says" data-s={quiet ? "said" : "wait"}>
+          <Words text={HERO_QUIET} />
+        </p>
 
-        <div className="ev-room" id="forget">
-          <p className="ev-hint" aria-hidden="true">
-            Try to read this before it leaves.
-          </p>
-          <p className="ev-passage" ref={passageRef}>
-            {tokens.map((tok, i) =>
-              tok.kind === "mark" ? (
-                <span className="ev-m" style={{ "--m": tok.m } as CSSProperties} key={i}>
-                  {tok.text}{" "}
-                </span>
-              ) : (
-                <span
-                  className="ev-w"
-                  data-w=""
-                  key={i}
-                  style={{ "--tx": `${tok.word.x}px`, "--rot": `${tok.word.r}deg` } as CSSProperties}
-                >
-                  {tok.word.text}{" "}
-                </span>
-              ),
-            )}
-          </p>
-          <p className="l-caption" aria-hidden="true">
-            Read forty pages. Keep three lines. That is the whole point.
-          </p>
-        </div>
+        <p className="l-passage">
+          {HERO_PASSAGE.map((s, i) => (
+            <span className="l-s" data-lit={i < lit ? "1" : "0"} key={s.text}>
+              {s.mark ? <span className="l-mark">{s.text}</span> : s.text}{" "}
+            </span>
+          ))}
+        </p>
 
-        <div className="l-hero-foot">
-          <p className="l-hero-statement">
-            Curio is a reading app, with an agent that remembers every line you keep.
-          </p>
-          <div className="l-cta">
-            <button type="button" className="l-btn l-btn-primary" onClick={onStart}>
-              Start reading
-            </button>
-            <a className="l-btn l-btn-ghost" href="#library">
-              See what it keeps
-            </a>
-          </div>
+        <div className="l-cta">
+          <button type="button" className="l-btn primary" onClick={onStart}>
+            Start reading
+          </button>
+          <a className="l-btn" href="#library">
+            See the library
+          </a>
         </div>
+        <p className="l-meta">
+          <span>Local-first</span>
+          <i aria-hidden="true">·</i>
+          <span>MCP + CLI + API</span>
+          <i aria-hidden="true">·</i>
+          <span>Your data, exportable</span>
+        </p>
       </div>
-    </section>
-  );
-}
-
-/* ── reduced motion: the words are simply already there ────────────────── */
-
-function HeroStill({ onStart }: { onStart: () => void }) {
-  return (
-    <section className="ev ev-still" aria-label="Curio — reading that stays">
-      <div className="l-hero">
-        <h1 className="l-h1">{SCENE_HEADLINE}</h1>
-        <div className="ev-room" data-lit="1">
-          <p className="ev-passage">
-            {SCENE_PARAGRAPH.map((s, i) =>
-              s.mark ? (
-                <span className="ev-m" key={i}>
-                  {s.text}
-                </span>
-              ) : (
-                s.text
-              ),
-            )}
-          </p>
-          <p className="l-caption" aria-hidden="true">
-            Read forty pages. Keep three lines. That is the whole point.
-          </p>
-        </div>
-        <div className="l-hero-foot">
-          <p className="l-hero-statement">
-            Curio is a reading app, with an agent that remembers every line you keep.
-          </p>
-          <div className="l-cta">
-            <button type="button" className="l-btn l-btn-primary" onClick={onStart}>
-              Start reading
-            </button>
-            <a className="l-btn l-btn-ghost" href="#library">
-              See what it keeps
-            </a>
-          </div>
-        </div>
-      </div>
+      <span className="l-cue" aria-hidden="true" />
     </section>
   );
 }

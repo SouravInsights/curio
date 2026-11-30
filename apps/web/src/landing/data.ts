@@ -1,39 +1,65 @@
 /**
- * The landing page's fixture data.
+ * The landing page's copy.
  *
- * Everything on the page is real words about a real product: a passage that
- * forgets itself, the lines that survive it, a recall card, a terminal take,
- * the keymap as caps. Nothing is lorem, and nothing pretends to be the
- * visitor's own library — the fixtures are labelled where they could be
- * mistaken for the real thing.
+ * Everything is real words about a real product. Nothing is lorem, and the
+ * fixtures are the demo library's own — a passage that reads itself, the
+ * shelf it sits on, the lines that stay. The one accent on the page is the
+ * mark, and it means memory: a line the product kept.
  */
 
-/**
- * The evaporation hero. The opening line is the headline and it stays; the
- * rest of the passage forgets itself, and three lines are kept. The copy is
- * written for this page — it is the argument, not a quote — so no
- * attribution. The unmarked words are what the clock takes; the marked three
- * are what stay.
- */
-export const SCENE_HEADLINE = "Most of what you read will leave you.";
+/** The hero: the headline stays, the passage reads itself, three lines keep. */
+export const HERO_LINE = "Most of what you read will leave you.";
+export const HERO_QUIET = "Curio is where it stays.";
 
-export const SCENE_PARAGRAPH: { mark?: boolean; text: string }[] = [
+export const HERO_PASSAGE: { text: string; mark?: boolean }[] = [
+  { text: "Not because it wasn't worth keeping — because nothing asked it to stay." },
+  { text: "The essay moves on, the tab closes, the day fills up." },
+  { text: "You are what you let your attention keep.", mark: true },
+  { text: "By evening the argument is gone; by next week, the title." },
+  { text: "A library you cannot search is a landfill with an index.", mark: true },
   {
-    text: "Not because it wasn't worth keeping — because nothing asked it to stay. The essay moves on, the tab closes, the day fills up. ",
+    text: "The one line that would answer next month's question sits in a page you will never reopen.",
   },
-  { mark: true, text: "You are what you let your attention keep." },
-  { text: " By evening the argument is gone; by next week, the title. " },
-  { mark: true, text: "A library you cannot search is a landfill with an index." },
-  { text: " The one line that would answer next month's question sits in a page you will never reopen. " },
-  { mark: true, text: "Keep the line, and the line keeps you." },
+  { text: "Keep the line, and the line keeps you.", mark: true },
 ];
 
-/** The three kept lines, shown as cards right after the hero forgets. */
-export const SCENE_CARDS: { text: string; author: string }[] = SCENE_PARAGRAPH.filter(
-  (s) => s.mark,
-).map((s) => ({ text: s.text.trim(), author: "this page" }));
+/** The shelf: the demo library, as it appears in the app. */
+export const SHELF: { title: string; by: string; time: string }[] = [
+  { title: "How to Do Great Work", by: "paulgraham.com", time: "52 min" },
+  { title: "In defense of simple architectures", by: "danluu.com", time: "9 min" },
+  { title: "First Principles Thinking", by: "Farnam Street", time: "16 min" },
+  { title: "An app can be a home-cooked meal", by: "Robin Sloan", time: "7 min" },
+  { title: "The Value of Things", by: "journal.stuffwithstuff.com", time: "14 min" },
+  { title: "Everyone is starting over", by: "Gabriel Valdivia", time: "5 min" },
+];
 
-/** The recall demo in §memory: one mark, its cover and its reveal. */
+/** The reader: one paragraph, one line kept. */
+export const READER_PASSAGE: { text: string; mark?: boolean }[] = [
+  {
+    text: "The way to figure out what to work on is by working. If you're not sure what to work on, guess. But pick something and get going.",
+    mark: true,
+  },
+  {
+    text: "You'll probably guess wrong some of the time, but that's fine. It's good to know about multiple things; some of the biggest discoveries come from noticing connections between different fields.",
+  },
+  {
+    text: "Develop a habit of working on your own projects. Don't let \"work\" mean something other people tell you to do.",
+  },
+];
+
+/** The briefing: one piece to read, one line to remember. */
+export const BRIEF_READ = {
+  kind: "read",
+  title: "What it feels like building with Stripe Projects",
+  why: "You stopped partway and never went back. Six minutes end to end.",
+};
+export const BRIEF_REMEMBER = {
+  kind: "remember",
+  line: "Only the engineers who work on a large software system can meaningfully participate in the design process.",
+  why: "You have been reading about machines that build and deploy a whole stack.",
+};
+
+/** The recall card. */
 export const RECALL_QUOTE = "You are what you let your attention keep.";
 export const RECALL_ANSWER =
   "From a piece on reading as a filter — attention as the only filter that stays open. Marked because it made the saving habit make sense.";
@@ -44,24 +70,7 @@ export const RECALL_GRADES = [
   { key: "4", label: "Easy" },
 ];
 
-/**
- * The reader's key strip, lifted from the app's real keymap
- * (apps/web/src/lib/shortcuts.ts). If a key changes there, change it here —
- * the page never advertises a binding the app doesn't have.
- */
-export const KEY_STRIP: { keys: string[]; label: string }[] = [
-  { keys: ["⌘", "K"], label: "command" },
-  { keys: ["A"], label: "ask Curio" },
-  { keys: ["J", "K"], label: "next · previous" },
-  { keys: ["S"], label: "star" },
-  { keys: ["M"], label: "read" },
-  { keys: ["E"], label: "archive" },
-  { keys: ["P"], label: "publish" },
-  { keys: ["F"], label: "focus" },
-  { keys: ["?"], label: "every key" },
-];
-
-/** The terminal replay for the for-agents section. `curio ask` is the honest test. */
+/** The terminal take in the machine room. */
 export const TERMINAL_TAKE = [
   { kind: "cmd" as const, text: 'curio ask "when did I read about sqlite WAL mode?"' },
   { kind: "out" as const, text: "You first hit it in “Go's database journey” (Mar 3)," },

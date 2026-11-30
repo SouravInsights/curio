@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ShareQuoteDialog } from "@curio/ui/quote/dialog";
 import { addMark } from "./data";
-import { MARKS_EVENT } from "./sections/Ending";
+import { MARKS_EVENT } from "./Ending";
 
 /**
  * The one mechanic nobody else ships: this page can be highlighted.

@@ -1,51 +1,33 @@
 "use client";
 
-import { Figure } from "../Figure";
-import { Heading, Mark } from "../Heading";
-
-/** Four ways in, as a ledger — rows, not tiles. */
-const SOURCES: [string, string][] = [
-  ["Articles", "paste a link — the text arrives, the noise doesn't"],
-  ["Newsletters", "forward to Curio's own address, not your inbox"],
-  ["Books & PDFs", "EPUB and PDF, chunked and searchable"],
-  ["Kindle & Readwise", "clippings and marks, deduped"],
-];
+import { Lead } from "../Lead";
+import { useInView } from "../rig";
+import { SHELF } from "../data";
 
 /**
- * § The shelf — one calm place for everything. The plate is the widest on
- * the page; the ledger answers "will it hold my stuff?" in four plain rows.
+ * § The shelf — one calm place for everything, as a real list rather than a
+ * screenshot. The rows file in one at a time when the shelf arrives, each with
+ * its byline and its reading time, the way the app's own list does.
  */
 export function Library() {
+  const [ref, seen] = useInView<HTMLDivElement>(0.3);
   return (
-    <section id="library" className="l-band" aria-label="The library">
-      <div className="l-run">
-        <Heading>
-          Everything you read, <Mark>on one shelf.</Mark>
-        </Heading>
-        <p className="l-lede">
-          Paste a link, forward a newsletter, import Kindle and Readwise. It all lands as the same
-          thing: something to read, to mark, and to find again.
-        </p>
+    <section id="library" className="l-scene" aria-label="The library">
+      <Lead a="Everything you read," b="on one shelf." />
+
+      <div className="l-shelf" ref={ref}>
+        {SHELF.map((item, i) => (
+          <div className="l-row" data-in={seen ? "1" : "0"} style={{ "--i": i } as React.CSSProperties} key={item.title}>
+            <span className="l-row-title">{item.title}</span>
+            <span className="l-row-time">{item.time}</span>
+            <span className="l-row-by">{item.by}</span>
+          </div>
+        ))}
       </div>
 
-      <div className="l-art" style={{ "--w": "1320px" } as React.CSSProperties}>
-        <Figure
-          first
-          src="/curio-shots/library.webp"
-          alt="Curio's library: saved pieces with bylines and reading times, beside the open article"
-        />
-      </div>
-
-      <div className="l-run">
-        <dl className="l-ledger">
-          {SOURCES.map(([name, note]) => (
-            <div className="l-ledger-row" key={name}>
-              <dt>{name}</dt>
-              <dd>{note}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
+      <p className="l-sub">
+        Articles, newsletters, books, PDFs, Kindle, Readwise — all the same shape.
+      </p>
     </section>
   );
 }

@@ -1,55 +1,45 @@
 "use client";
 
-import { Figure } from "../Figure";
-import { Heading, Mark } from "../Heading";
-import { SOCIAL_RULES } from "../data";
+import { Lead } from "../Lead";
+import { RECALL_QUOTE, SOCIAL_RULES } from "../data";
 
 /**
- * § Sharing — what leaves the app is what you chose. A highlight becomes a
- * card; a reading list becomes a public page. There is no ranked feed, so
- * the rules can be stated plainly.
+ * § Sharing — what leaves the app is what you chose. A line becomes a card; a
+ * reading list becomes a public page. There is no ranked feed, so the rules can
+ * be stated plainly.
  */
 export function Sharing() {
   return (
-    <section id="sharing" className="l-band" aria-label="Sharing">
-      <div className="l-run">
-        <Heading>
-          <Mark>A line worth keeping</Mark> is worth sending.
-        </Heading>
-        <p className="l-lede">
-          Any highlight becomes a card in one tap — quote, byline, your hue. The same studio is
-          live on this page.
-        </p>
-      </div>
+    <section id="sharing" className="l-scene" aria-label="Sharing">
+      <Lead a="A line worth keeping" b="is worth sending." />
 
-      <div className="l-art" style={{ "--w": "1180px" } as React.CSSProperties}>
-        <Figure
+      <figure className="l-quote">
+        <p>
+          <span className="l-quote-mark">{RECALL_QUOTE}</span>
+        </p>
+        <footer>
+          <span>In Pursuit of Production Minimalism</span>
+          <span>curio</span>
+        </footer>
+      </figure>
+
+      <div className="l-wide l-plate">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
           src="/curio-shots/share-highlights-tool.webp"
-          alt="The quote card studio: a highlighted sentence set as a shareable card, with themes and sizes to choose"
+          alt="The quote card studio: a highlighted sentence set as a shareable card"
+          loading="lazy"
+          decoding="async"
         />
       </div>
 
-      <div className="l-run l-run-after">
-        <Heading as="h3" className="l-h3">
-          <Mark>Shared, not fed.</Mark>
-        </Heading>
-        <p className="l-lede">
-          Publish a reading list and it gets a public page. Follow readers whose taste you trust.
-          No algorithm — so the rules can be plain:
-        </p>
-        <ul className="l-rules">
-          {SOCIAL_RULES.map((r) => (
-            <li key={r}>{r}</li>
-          ))}
-        </ul>
-      </div>
+      <Lead a="Shared, not fed." b="No algorithm, so the rules can be plain." />
 
-      <div className="l-art" style={{ "--w": "1180px" } as React.CSSProperties}>
-        <Figure
-          src="/curio-shots/discover-reading-lists.webp"
-          alt="The Discover page: reading lists published by readers"
-        />
-      </div>
+      <ul className="l-rules">
+        {SOCIAL_RULES.map((r) => (
+          <li key={r}>{r}</li>
+        ))}
+      </ul>
     </section>
   );
 }

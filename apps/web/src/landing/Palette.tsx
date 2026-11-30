@@ -107,7 +107,6 @@ const SECTIONS: [string, string][] = [
   ["The shelf", "#library"],
   ["The reader", "#reader"],
   ["The morning briefing", "#agent"],
-  ["Reading beside you", "#beside"],
   ["Memory, kept", "#memory"],
   ["Sharing", "#sharing"],
   ["For other agents", "#agents"],

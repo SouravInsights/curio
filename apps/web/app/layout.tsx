@@ -1,17 +1,15 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono, Inter } from "next/font/google";
+import { Geist_Mono, Instrument_Sans, Inter } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/lib/providers";
 import { PWA, SPLASH_IMAGES } from "@/lib/pwa";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
-/* The landing's display voice: one modern sans for headlines and body, with
-   its own mono for labels and keys. The app keeps Inter; the landing reads
-   in Geist, so the page has a voice of its own without a second download
-   for anyone who never leaves the app. */
-const geist = Geist({ subsets: ["latin"], variable: "--font-geist" });
-const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" });
+/* The landing's voice: Instrument Sans for everything, Geist Mono for the
+   labels and keys. The app keeps Inter. Same pairing as the blobbies site. */
+const instrument = Instrument_Sans({ subsets: ["latin"], variable: "--font-instrument" });
+const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" });
 
 /**
  * `viewport-fit=cover` lets the app paint under the notch; `interactive-widget`
@@ -75,7 +73,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         ) : null}
       </head>
       <body
-        className={`${inter.variable} ${geist.variable} ${geistMono.variable} font-sans antialiased`}
+        className={`${inter.variable} ${instrument.variable} ${mono.variable} font-sans antialiased`}
       >
         <Providers>{children}</Providers>
       </body>

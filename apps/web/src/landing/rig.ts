@@ -2,19 +2,9 @@
 
 import { useEffect, useRef, useState, type RefObject } from "react";
 
-/**
- * The landing page's motion rig.
- *
- * One pattern, used by everything that scrubs with the scroll: an rAF loop
- * gated by a flag, one rect read per frame, derived values written as CSS
- * custom properties on the section. CSS consumes the vars, so a scene is a
- * plain function of scroll position — it replays backward exactly as it
- * played forward, and React never re-renders for motion.
- */
+export const clamp = (v: number, a: number, b: number): number => Math.min(b, Math.max(a, v));
 
-/** True when the visitor asked for reduced motion. Checked once: the
- *  setting is a system toggle, and changing it mid-visit re-runs the page
- *  on the next load. */
+/** True when the visitor asked for less motion. Checked once per mount. */
 export function useReducedMotion(): boolean {
   const [reduced] = useState(
     () =>
@@ -25,11 +15,60 @@ export function useReducedMotion(): boolean {
 }
 
 /**
- * Scrub a tall section: `ref` is a wrapper taller than the viewport with a
- * sticky stage inside. Each frame, `onFrame` gets progress 0→1 across the
- * wrap's travel and writes what it needs as custom properties.
+ * Follow the scroll, once per frame, and hand the progress to a callback.
+ *
+ * The position is *followed* rather than assigned: it eases toward the real
+ * offset with a short time constant, so a wheel's stepped deltas arrive as one
+ * continuous move, and the loop stops the moment it has caught up — a page
+ * sitting still costs nothing. Everything a scene draws is a plain function of
+ * this number, so it runs backward exactly as it ran forward.
  */
-export function useScrub(
+export function useScrollProgress(
+  ref: RefObject<HTMLElement | null>,
+  onFrame: (p: number) => void,
+  tau = 105,
+): void {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    let raf = 0;
+    let value = 0;
+    let last = 0;
+
+    const goalOf = (): number => {
+      const total = el.offsetHeight - window.innerHeight;
+      return total > 0 ? clamp(-el.getBoundingClientRect().top / total, 0, 1) : 0;
+    };
+
+    const frame = (now: number): void => {
+      raf = 0;
+      const dt = Math.min(64, now - (last || now));
+      last = now;
+      const goal = goalOf();
+      value = Math.abs(goal - value) < 0.0008 ? goal : value + (goal - value) * (1 - Math.exp(-dt / tau));
+      onFrame(value);
+      if (value !== goal) raf = requestAnimationFrame(frame);
+      else last = 0;
+    };
+
+    const kick = (): void => {
+      if (!raf) raf = requestAnimationFrame(frame);
+    };
+
+    value = goalOf();
+    onFrame(value);
+    window.addEventListener("scroll", kick, { passive: true });
+    window.addEventListener("resize", kick);
+    return () => {
+      window.removeEventListener("scroll", kick);
+      window.removeEventListener("resize", kick);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, [ref, onFrame, tau]);
+}
+
+/** The plain scroll offset of a tall section, no easing — for scrubbing. */
+export function useProgress(
   ref: RefObject<HTMLElement | null>,
   onFrame: (p: number) => void,
 ): void {
@@ -39,11 +78,8 @@ export function useScrub(
     let raf = 0;
     const paint = (): void => {
       raf = 0;
-      const rect = el.getBoundingClientRect();
-      const vh = window.innerHeight || 1;
-      const travel = rect.height - vh;
-      const p = travel > 0 ? Math.min(1, Math.max(0, -rect.top / travel)) : 1;
-      onFrame(p);
+      const total = el.offsetHeight - window.innerHeight;
+      onFrame(total > 0 ? clamp(-el.getBoundingClientRect().top / total, 0, 1) : 0);
     };
     const onScroll = (): void => {
       if (!raf) raf = requestAnimationFrame(paint);
@@ -59,58 +95,32 @@ export function useScrub(
   }, [ref, onFrame]);
 }
 
-/**
- * Once: the element has been properly on screen. Section headlines reveal
- * once and stay said — a line that re-hides on every pass is a page that
- * does not trust you.
- *
- * Why not IntersectionObserver: its delivery coalesces across instant,
- * programmatic jumps (scrollIntoView in a sequence), and here alternate
- * sections provably never received theirs — their headlines stayed
- * invisible, the one failure a reading app's page may not have. This is the
- * page's own rig instead: one rect read per scroll frame, deterministic
- * under any scroll, fast or slow.
- */
-export function useInViewOnce<T extends HTMLElement>(threshold = 0.82): [
-  RefObject<T | null>,
-  boolean,
-] {
+/** Fires once, when the element first scrolls into view. */
+export function useInView<T extends HTMLElement>(threshold = 0.35): [RefObject<T | null>, boolean] {
   const ref = useRef<T>(null);
   const [seen, setSeen] = useState(false);
   useEffect(() => {
-    if (seen) return undefined;
-    let raf = 0;
-    const paint = (): void => {
-      raf = 0;
-      const el = ref.current;
-      if (!el) return;
-      const r = el.getBoundingClientRect();
-      const vh = window.innerHeight || 1;
-      if (r.top < vh * threshold && r.bottom > 0) setSeen(true);
-    };
-    const onScroll = (): void => {
-      if (!raf) raf = requestAnimationFrame(paint);
-    };
-    paint();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-      if (raf) cancelAnimationFrame(raf);
-    };
+    const el = ref.current;
+    if (!el || seen) return undefined;
+    if (typeof IntersectionObserver === "undefined") {
+      setSeen(true);
+      return undefined;
+    }
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry?.isIntersecting) return;
+        setSeen(true);
+        io.disconnect();
+      },
+      { threshold },
+    );
+    io.observe(el);
+    return () => io.disconnect();
   }, [seen, threshold]);
   return [ref, seen];
 }
 
-/**
- * While `active` is true, `onKey` receives keydowns. Used by the review
- * figure's grade keys: the keys only work while the figure is the thing you
- * are looking at, so numbers typed elsewhere on the page stay numbers.
- */
-
-/** A deterministic PRNG for the hero field: the same crowd on every load,
- *  because the layout is composed, not rolled. */
+/** A deterministic PRNG, so a composed layout is the same on every load. */
 export function mulberry(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
