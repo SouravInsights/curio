@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, type RefObject } from "react";
 import {
-  CommandDialog,
+  Command,
   CommandEmpty,
   CommandInput,
   CommandItem,
@@ -37,13 +37,18 @@ import type { ReaderDoc } from "@/lib/local/items";
  *   menu; this is a command line.
  * - Keys are single letters on the right. Every one of them is bound in `Shell`,
  *   because a hint for a key that does nothing is a lie.
+ *
+ * This is only the palette's body — the dialog chrome, the size, and the
+ * morph into the keymap sheet are `CommandSurface`'s. "Keyboard shortcuts"
+ * therefore does not close anything; it asks the surface to change shape.
+ * The query lives and dies with the view: it survives a round trip to the
+ * keymap and is gone once the surface has closed.
  */
-export function CommandPalette({
-  open,
-  onOpenChange,
+export function CommandPaletteView({
   doc,
   documents,
   dark,
+  inputRef,
   onOpenDocument,
   onAddLink,
   onSearch,
@@ -53,14 +58,15 @@ export function CommandPalette({
   onToggleAsk,
   onToggleFocus,
   onToggleTheme,
+  onClose,
   onOpenShortcuts,
 }: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
   /** What the commands apply to. Null when nothing is open. */
   doc: ReaderDoc | null;
   documents: LibraryItem[];
   dark: boolean;
+  /** The surface focuses the field when it morphs back from the keymap. */
+  inputRef?: RefObject<HTMLInputElement | null>;
   onOpenDocument: (id: number) => void;
   onAddLink: (url: string) => Promise<void> | void;
   onSearch: () => void;
@@ -70,20 +76,17 @@ export function CommandPalette({
   onToggleAsk: () => void;
   onToggleFocus: () => void;
   onToggleTheme: () => void;
+  onClose: () => void;
   onOpenShortcuts: () => void;
 }) {
   const [query, setQuery] = useState("");
-
-  useEffect(() => {
-    if (!open) setQuery("");
-  }, [open]);
 
   const trimmed = query.trim();
   const looksLikeLink =
     /^https?:\/\//i.test(trimmed) || (/^[\w-]+(\.[\w-]+)+/.test(trimmed) && !trimmed.includes(" "));
 
   const run = (fn: () => void) => () => {
-    onOpenChange(false);
+    onClose();
     fn();
   };
 
@@ -91,7 +94,7 @@ export function CommandPalette({
     if (!trimmed) return;
     // Close at once: the pending row in the list and the reader's loading screen
     // are the feedback, and a palette sitting on top of them hides both.
-    onOpenChange(false);
+    onClose();
     await onAddLink(trimmed);
   }
 
@@ -104,9 +107,9 @@ export function CommandPalette({
   })();
 
   return (
-    <CommandDialog open={open} onOpenChange={onOpenChange} label="Command palette">
+    <Command className="h-full">
       {/* What these commands apply to. */}
-      <div className="flex h-12 shrink-0 items-center gap-2.5 border-b border-border px-5">
+      <div className="flex h-12 shrink-0 items-center gap-2.5 border-b border-[color:var(--field-line)] px-5">
         {host ? (
           <img
             src={`https://www.google.com/s2/favicons?sz=64&domain=${host}`}
@@ -124,12 +127,13 @@ export function CommandPalette({
       </div>
 
       <CommandInput
+        ref={inputRef}
         value={query}
         onValueChange={setQuery}
         placeholder="Type a command or search…"
       />
 
-      <CommandList>
+      <CommandList className="max-h-none min-h-0 flex-1">
         <CommandEmpty>Nothing matched.</CommandEmpty>
 
         {looksLikeLink ? (
@@ -190,7 +194,9 @@ export function CommandPalette({
           {dark ? "Light theme" : "Dark theme"}
           <CommandShortcut>{keyFor("theme")}</CommandShortcut>
         </CommandItem>
-        <CommandItem onSelect={run(onOpenShortcuts)}>
+        {/* The one row that stays: the palette trades shapes instead of
+            closing — see `CommandSurface`. */}
+        <CommandItem onSelect={onOpenShortcuts}>
           <Keyboard />
           Keyboard shortcuts
           <CommandShortcut>{keyFor("help")}</CommandShortcut>
@@ -206,11 +212,12 @@ export function CommandPalette({
               >
                 <ArrowSquareOut />
                 <span className="truncate">{item.title || item.url || "Untitled"}</span>
-                <CommandShortcut>{item.kind}</CommandShortcut>
+                {/* A kind is a tag, not a key — caption ink, no cap. */}
+                <span className="type-caption ml-auto shrink-0">{item.kind}</span>
               </CommandItem>
             ))
           : null}
       </CommandList>
-    </CommandDialog>
+    </Command>
   );
 }

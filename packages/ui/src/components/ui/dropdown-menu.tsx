@@ -156,7 +156,9 @@ const DropdownMenuSeparator = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DropdownMenuPrimitive.Separator
     ref={ref}
-    className={cn("-mx-1 my-1 h-px bg-border", className)}
+    // A line on a raised surface can't be --border: on dark --popover the
+    // two are 1% of lightness apart and the rule vanishes. Alpha of ink.
+    className={cn("-mx-1 my-1 h-px bg-[var(--field-line)]", className)}
     {...props}
   />
 ));

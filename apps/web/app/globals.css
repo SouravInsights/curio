@@ -638,6 +638,40 @@ mark.hl {
   }
 }
 
+/*
+ * The command surface's content swap. The panel grows first — it has the
+ * long beat — while the contents trade places inside its motion rather than
+ * after it: the leaver exits in 110ms on a strong out-curve, so by the 60ms
+ * mark, when the arrival starts, it is three-quarters gone; an ease-in
+ * would be a quarter done and both texts would ghost over each other. The
+ * arrival takes the revealing beat, 6px from below. Visibility rides the
+ * keyframes: a swapped-out view is unfocusable and unreadable, not just
+ * transparent.
+ */
+@keyframes surface-view-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+    visibility: visible;
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes surface-view-out {
+  from {
+    opacity: 1;
+    transform: none;
+    visibility: visible;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-4px);
+    visibility: hidden;
+  }
+}
+
 @keyframes curio-cite-flash {
   0% {
     background-color: color-mix(in oklab, #eab308 38%, transparent);

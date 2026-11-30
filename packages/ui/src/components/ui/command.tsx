@@ -6,6 +6,7 @@ import { MagnifyingGlass } from "@phosphor-icons/react";
 
 import { cn } from "@curio/ui/lib/utils";
 import { Dialog, DialogContent, DialogTitle } from "@curio/ui/components/ui/dialog";
+import { Kbd } from "@curio/ui/components/ui/kbd";
 
 /**
  * shadcn's Command, on the app's tokens.
@@ -15,6 +16,12 @@ import { Dialog, DialogContent, DialogTitle } from "@curio/ui/components/ui/dial
  * component works here unchanged. Only the look is ours: the sheet takes the
  * reader's 14px radius and border, the rows take the row radius and text tier,
  * and the group headings take the label tier.
+ *
+ * The root carries no background of its own: a Command nearly always floats
+ * inside a panel that already owns the popover surface, and painting
+ * `--background` over it splits the two apart in dark mode (10% vs 16% L) —
+ * the palette reads darker than every other sheet for no reason. Whoever
+ * mounts a Command bare sets the surface themselves.
  */
 
 const Command = React.forwardRef<
@@ -24,7 +31,7 @@ const Command = React.forwardRef<
   <CommandPrimitive
     ref={ref}
     className={cn(
-      "flex h-full w-full flex-col overflow-hidden bg-background text-foreground",
+      "flex h-full w-full flex-col overflow-hidden",
       className,
     )}
     {...props}
@@ -69,8 +76,10 @@ const CommandInput = React.forwardRef<
   React.ElementRef<typeof CommandPrimitive.Input>,
   React.ComponentPropsWithoutRef<typeof CommandPrimitive.Input>
 >(({ className, children, ...props }, ref) => (
+  // The hairline is an alpha of the ink: --border sits 1% of lightness
+  // from the dark popover fill and the rule would vanish on this surface.
   <div
-    className="flex h-[var(--cmdk-input)] shrink-0 items-center gap-3 border-b border-border px-[var(--cmdk-inset)]"
+    className="flex h-[var(--cmdk-input)] shrink-0 items-center gap-3 border-b border-[color:var(--field-line)] px-[var(--cmdk-inset)]"
     cmdk-input-wrapper=""
   >
     <MagnifyingGlass aria-hidden="true" className="h-[18px] w-[18px] shrink-0 text-faint-foreground" />
@@ -156,16 +165,26 @@ const CommandItem = React.forwardRef<
 ));
 CommandItem.displayName = CommandPrimitive.Item.displayName;
 
-function CommandShortcut({ className, ...props }: React.HTMLAttributes<HTMLSpanElement>) {
+/**
+ * The row's binding, as machined caps — the same physical key the keymap
+ * sheet and the tooltips show, because one key must look like itself in
+ * every surface (and a flat bg-muted lozenge on a bg-popover panel is 1%
+ * of contrast away from invisible). The string is one character per cap:
+ * "⌘J" is two keys because the hand presses two keys.
+ */
+function CommandShortcut({ className, children, ...props }: React.ComponentProps<"span">) {
   return (
     <span
       data-shortcut=""
-      className={cn(
-        "ml-auto grid h-6 min-w-6 shrink-0 place-items-center rounded-[var(--radius-control)] bg-muted px-1.5 font-mono text-[11px] tabular-nums text-faint-foreground",
-        className,
-      )}
+      className={cn("ml-auto flex shrink-0 items-center gap-[3px]", className)}
       {...props}
-    />
+    >
+      {[...String(children ?? "")].map((cap, i) => (
+        <Kbd key={i} className="h-6 min-w-6 px-1.5 text-[12px]">
+          {cap}
+        </Kbd>
+      ))}
+    </span>
   );
 }
 CommandShortcut.displayName = "CommandShortcut";

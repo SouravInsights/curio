@@ -66,8 +66,9 @@ import { SettingsIndex, SettingsRoom, type SettingsPaneId } from "./SettingsPane
 import { DiscoverDetail, DiscoverPane, type DiscoverSelection } from "./DiscoverPane";
 import { useDiscoverFeed, type DiscoverSegment } from "@/lib/queries";
 import { PublishListDialog } from "./PublishListDialog";
-import { ShortcutsDialog } from "./ShortcutsDialog";
-import { CommandPalette } from "./CommandPalette";
+import { ShortcutsView } from "./ShortcutsView";
+import { CommandPaletteView } from "./CommandPalette";
+import { CommandSurface, type SurfaceMode } from "./CommandSurface";
 import { isDark, toggleTheme } from "@/lib/theme";
 import { SHORTCUTS, keyFor, type ShortcutId } from "@/lib/shortcuts";
 import { SignIn } from "./SignIn";
@@ -153,6 +154,29 @@ export function Shell() {
     null,
   );
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+
+  // The palette and the keymap are one panel, not two dialogs — derive which
+  // face it shows. Setting one face clears the other in the same batch, so
+  // "Keyboard shortcuts" in the palette is a morph, not a close-plus-open.
+  const surfaceMode: SurfaceMode | null = paletteOpen
+    ? "palette"
+    : shortcutsOpen
+      ? "shortcuts"
+      : null;
+  const setSurfaceMode = (mode: SurfaceMode | null) => {
+    setPaletteOpen(mode === "palette");
+    setShortcutsOpen(mode === "shortcuts");
+  };
+  const paletteFieldRef = useRef<HTMLInputElement | null>(null);
+  // cmdk only autofocuses the field on mount, and it has been mounted since
+  // the session began — hand the caret back when the sheet morphs back.
+  const prevSurface = useRef<SurfaceMode | null>(null);
+  useEffect(() => {
+    if (surfaceMode === "palette" && prevSurface.current === "shortcuts") {
+      paletteFieldRef.current?.focus();
+    }
+    prevSurface.current = surfaceMode;
+  }, [surfaceMode]);
   const [chatsOpen, setChatsOpen] = useState(false);
   /** The phone's More menu: a panel over the content, above the tab bar. */
   const [moreOpen, setMoreOpen] = useState(false);
@@ -424,9 +448,15 @@ export function Shell() {
 
       // While the shortcuts sheet is up, no action key may fire beneath it —
       // an S that stars a document you cannot see is a lie, not a shortcut.
-      // The keys that open it also close it; Radix owns Escape.
+      // The keys that open it also close it; Radix owns Escape, and ⌘K
+      // morphs the sheet back into the palette rather than stacking on it.
       if (shortcutsOpen) {
-        if (!mod && (key === "?" || key === "h")) setShortcutsOpen(false);
+        if (mod && key === "k") {
+          event.preventDefault();
+          setSurfaceMode("palette");
+        } else if (!mod && (key === "?" || key === "h")) {
+          setSurfaceMode(null);
+        }
         return;
       }
 
@@ -857,30 +887,37 @@ export function Shell() {
       />
     );
 
-  /** The palette, mounted for both layouts. */
-  const palette = (
-    <CommandPalette
-      open={paletteOpen}
-      onOpenChange={setPaletteOpen}
-      doc={doc}
-      documents={items}
-      dark={dark}
-      onOpenDocument={(id) => setSelectedId(id)}
-      onSearch={() => {
-        setFocus(false);
-        chooseView("search");
-      }}
-      onAddLink={(url) => void handleAddLink(url)}
-      onArchive={doc?.readState === "archived" ? handleUnarchive : handleArchive}
-      onToggleFavorite={handleToggleFavorite}
-      onMarkRead={handleMarkRead}
-      onToggleAsk={() => setAskOpen((open) => !open)}
-      onToggleFocus={toggleFocusMode}
-      onToggleTheme={() => {
-        toggleTheme();
-        setDark(isDark());
-      }}
-      onOpenShortcuts={() => setShortcutsOpen(true)}
+  /** The command surface — palette and keymap in one morphing panel. */
+  const commandSurface = (
+    <CommandSurface
+      mode={surfaceMode}
+      onModeChange={setSurfaceMode}
+      palette={
+        <CommandPaletteView
+          doc={doc}
+          documents={items}
+          dark={dark}
+          inputRef={paletteFieldRef}
+          onOpenDocument={(id) => setSelectedId(id)}
+          onSearch={() => {
+            setFocus(false);
+            chooseView("search");
+          }}
+          onAddLink={(url) => void handleAddLink(url)}
+          onArchive={doc?.readState === "archived" ? handleUnarchive : handleArchive}
+          onToggleFavorite={handleToggleFavorite}
+          onMarkRead={handleMarkRead}
+          onToggleAsk={() => setAskOpen((open) => !open)}
+          onToggleFocus={toggleFocusMode}
+          onToggleTheme={() => {
+            toggleTheme();
+            setDark(isDark());
+          }}
+          onClose={() => setSurfaceMode(null)}
+          onOpenShortcuts={() => setSurfaceMode("shortcuts")}
+        />
+      }
+      shortcuts={(onBack) => <ShortcutsView onBack={onBack} />}
     />
   );
 
@@ -1167,8 +1204,7 @@ export function Shell() {
           </Drawer>
         </div>
 
-        {palette}
-        <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+        {commandSurface}
 
         <ShareQuoteDialog
           open={share !== null}
@@ -1402,8 +1438,7 @@ export function Shell() {
         </ResizablePanelGroup>
       </SidebarProvider>
 
-      {palette}
-      <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+      {commandSurface}
 
       {/* The quote studio. Sharing a mark opens it with that quote. */}
       <ShareQuoteDialog
