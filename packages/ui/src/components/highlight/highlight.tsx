@@ -305,6 +305,25 @@ export function Highlight({
     onTicks?.(next);
   };
 
+  // Rebuild DOM when React state changes (single source of truth).
+  //
+  // This pass is declared *before* the bars/wave pass below and the order is
+  // a contract, not a preference: layout effects run in declaration order,
+  // and a mark and its wave arrive in the same commit (`pick` batches them).
+  // The wave must find the fresh [data-hl] spans to animate — before this
+  // reorder it ran first, spent its nonce on an empty paragraph, and the
+  // mark snapped to its new ink with no wave at all.
+  useLayoutEffect(() => {
+    const dirty = new Set(live.current.marks.map((m) => m.para));
+    // paragraphs that LOST all their marks need a rebuild too — tracked simply
+    for (let i = 0; i < paras.current.length; i++) {
+      const hasDom = paras.current[i]?.querySelector("[data-hl]");
+      if (dirty.has(i) || hasDom) rebuildParagraph(i);
+    }
+    measureTicks();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [marks, dark]);
+
   /*
    * The bars are redrawn from the marks on every change and every resize, and
    * a pending wave plays on the bars this pass has just drawn.
@@ -334,18 +353,6 @@ export function Highlight({
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [marks, wave, dark]);
-
-  // Rebuild DOM when React state changes (single source of truth).
-  useLayoutEffect(() => {
-    const dirty = new Set(live.current.marks.map((m) => m.para));
-    // paragraphs that LOST all their marks need a rebuild too — tracked simply
-    for (let i = 0; i < paras.current.length; i++) {
-      const hasDom = paras.current[i]?.querySelector("[data-hl]");
-      if (dirty.has(i) || hasDom) rebuildParagraph(i);
-    }
-    measureTicks();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [marks, dark]);
 
   // Bars follow the panel's own size (the resize handle moves the text).
   useEffect(() => {
