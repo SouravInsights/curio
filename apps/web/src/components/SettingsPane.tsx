@@ -30,6 +30,7 @@ import { ProfileSettings } from "./ProfileSettings";
 import { ROW } from "./ListPane";
 import type { Appearance } from "./ReaderAppearance";
 import type { ApiKey, Me } from "@/lib/api";
+import { deleteAccount, exportLibrary } from "@/lib/api";
 
 /**
  * Settings, as the pane system: an index and a room.
@@ -119,6 +120,40 @@ export function SettingsRoom({
   /** The key itself, held only long enough to copy it. The server keeps a hash. */
   const [fresh, setFresh] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  /** Take the whole library as one JSON file. */
+  async function downloadLibrary() {
+    setExporting(true);
+    try {
+      const data = await exportLibrary();
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "curio-library.json";
+      link.click();
+      URL.revokeObjectURL(url);
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  /** Delete the account, then leave. The session dies with the user row. */
+  async function deleteAccountAndLeave() {
+    const yes = window.confirm(
+      "Delete your account and everything in it? This cannot be undone.",
+    );
+    if (!yes) return;
+    setDeleting(true);
+    try {
+      await deleteAccount();
+      window.location.assign("/");
+    } catch {
+      setDeleting(false);
+    }
+  }
 
   function create() {
     setCopied(false);
@@ -471,6 +506,30 @@ export function SettingsRoom({
                     {signedOut ? "Signing out…" : "Sign out"}
                   </Button>
                 </div>
+              </Section>
+
+              <Section title="Your data">
+                <Row
+                  label="Download your library"
+                  description="Every document and highlight, as one JSON file."
+                >
+                  <Button variant="outline" onClick={() => void downloadLibrary()} disabled={exporting}>
+                    {exporting ? "Preparing…" : "Download"}
+                  </Button>
+                </Row>
+                <Row
+                  label="Delete account"
+                  description="Removes your library and everything in it. Cannot be undone."
+                >
+                  <Button
+                    variant="outline"
+                    onClick={() => void deleteAccountAndLeave()}
+                    disabled={deleting}
+                    className="text-muted-foreground hover:border-destructive/30 hover:bg-destructive/5 hover:text-destructive"
+                  >
+                    {deleting ? "Deleting…" : "Delete account"}
+                  </Button>
+                </Row>
               </Section>
             </>
           ) : null}

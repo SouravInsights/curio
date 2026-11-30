@@ -215,6 +215,25 @@ export async function resetPassword(newPassword: string, token: string): Promise
   if (!res.ok) throw new Error("That link is invalid or has expired.");
 }
 
+/** The whole library, as one JSON object. */
+export async function exportLibrary(): Promise<unknown> {
+  const res = await fetch("/api/v1/me/export", { credentials: "include" });
+  if (!res.ok) throw new Error("Could not export the library.");
+  const body = (await res.json()) as { data: unknown };
+  return body.data;
+}
+
+/** Delete the account and everything in it. */
+export async function deleteAccount(): Promise<void> {
+  const res = await fetch("/api/auth/delete-user", {
+    method: "POST",
+    credentials: "include",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({}),
+  });
+  if (!res.ok) throw new Error("Could not delete the account.");
+}
+
 /** Clear the session cookie. better-auth owns the endpoint; we own the call. */
 export async function signOut(): Promise<void> {
   await fetch("/api/auth/sign-out", { method: "POST", credentials: "include" });

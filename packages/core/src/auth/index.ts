@@ -72,6 +72,10 @@ export const auth = betterAuth({
     },
   },
   plugins: [bearer()],
+  // Deletion is the reader's call, made from settings. The session is the proof;
+  // no password prompt on top of it. Deleting the user row cascades to the
+  // library, its documents and its annotations.
+  user: { deleteUser: { enabled: true } },
 });
 
 export type Auth = typeof auth;

@@ -2,6 +2,7 @@ import type { FastifyPluginAsyncTypebox } from "@fastify/type-provider-typebox";
 import { Type } from "@sinclair/typebox";
 import { useLogger } from "evlog/fastify";
 import { getProfileForLibrary, updatePublicProfile } from "@curio/core/services/lists";
+import { exportLibrary } from "@curio/core/services/library";
 import { authOf } from "../../../plugins/auth";
 import { commonErrors } from "../../../schemas/response";
 
@@ -82,6 +83,34 @@ const me: FastifyPluginAsyncTypebox = async (fastify) => {
       return {
         data: { ok: true, id: identity.id, email: identity.email, ...result.profile },
       };
+    },
+  );
+
+  /**
+   * Everything the reader owns, as one JSON document.
+   *
+   * The documents carry their full markdown, so the file stands alone without
+   * the server. Deleting the account is a separate call (better-auth's), and a
+   * reader should be able to take their library before they take that step.
+   */
+  fastify.get(
+    "/me/export",
+    {
+      preHandler: fastify.requireAuth,
+      schema: {
+        tags: ["account"],
+        summary: "Download the library",
+        security: [{ bearerAuth: [] }],
+        response: { ...commonErrors, 200: Type.Any() },
+      },
+    },
+    async (request) => {
+      const { scope } = authOf(request);
+      const data = await exportLibrary(scope);
+      useLogger().set({
+        export: { documents: data.documents.length, annotations: data.annotations.length },
+      });
+      return { data };
     },
   );
 };
