@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { SidebarProvider, SidebarTrigger } from "@curio/ui/components/ui/sidebar";
 import {
   ResizableHandle,
@@ -110,6 +110,71 @@ const MORE_ITEMS = [
   { id: "topics", label: "Topics", hint: "Browse by subject", Icon: Tag },
   { id: "settings", label: "Settings", hint: "Profile, plan, keys", Icon: GearSix },
 ] as const;
+
+/* The glide's 260ms plus a slack beat, so a sheet is never released before
+   its transition has truly landed — pairing .shell-panels in globals.css. */
+const GLIDE_MS = 260 + 100;
+
+/**
+ * The sheet a panel's content becomes for the collapse glide.
+ *
+ * Unfrozen, the content tracks the panel's animating width, so rail text
+ * re-wraps frame by frame and both-anchored header rows slide under the
+ * pointer's nose — that flutter reads as "the contents are animated", which
+ * they never were meant to be. The quote studio's side panel has the same
+ * answer it has for everything: a fixed-width sheet pinned to one edge. So
+ * here the content is frozen at its real width and pinned to the panel edge
+ * that is MOVING (the library's right, the agent's left): the rail slides
+ * out as one rigid sheet and the panel's overflow clips what passes the edge.
+ *
+ * On close, the true width is measured off the DOM (the panel is still open
+ * when the effect runs); on open the DOM is width 0, so the sheet takes the
+ * size expand() is about to restore — tracked from the group's own resize
+ * reports, falling back to the px-pinned default on the first open. A beat
+ * after the glide the sheet is released to full width, because a drag-resize
+ * on an open panel SHOULD reflow live: the freeze is a costume for the 260ms,
+ * not a new layout.
+ */
+function usePanelSheet(movingEdge: "left" | "right") {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const openPct = useRef<number | null>(null);
+  const release = useRef<number | null>(null);
+
+  /** Track the panel's size while it is open (never the collapsed 0). */
+  const noteSize = useCallback((sizePct: number) => {
+    if (sizePct > 0) openPct.current = sizePct;
+  }, []);
+
+  /** Freeze the sheet for a glide about to start. */
+  const glide = useCallback(
+    (groupPx: number, shown: boolean, fallbackPct: number) => {
+      const el = ref.current;
+      if (!el) return;
+      if (release.current) window.clearTimeout(release.current);
+      const px = shown
+        ? ((openPct.current ?? fallbackPct) / 100) * groupPx
+        : (el.parentElement?.getBoundingClientRect().width ?? 0);
+      el.style.width = `${px}px`;
+      el.style.left = movingEdge === "left" ? "0" : "auto";
+      el.style.right = movingEdge === "right" ? "0" : "auto";
+      release.current = window.setTimeout(() => {
+        el.style.width = "";
+        el.style.left = "0";
+        el.style.right = "0";
+      }, GLIDE_MS);
+    },
+    [movingEdge],
+  );
+
+  useEffect(
+    () => () => {
+      if (release.current) window.clearTimeout(release.current);
+    },
+    [],
+  );
+
+  return { ref, noteSize, glide };
+}
 
 /**
  * The shell. The icon rail is fixed; everything beside it is a resizable panel,
@@ -816,6 +881,13 @@ export function Shell() {
      and CSS turns the set into the glide (globals.css: .shell-panels). */
   const libraryPanel = useRef<ImperativePanelHandle>(null);
   const agentPanel = useRef<ImperativePanelHandle>(null);
+  /* Their contents ride as sheet metal: the library's sheet exits toward the
+     rail (its right edge is the moving one), the agent's exits past the
+     screen's right edge (its left edge moves). */
+  const { ref: librarySheet, noteSize: noteLibrarySize, glide: glideLibrarySheet } =
+    usePanelSheet("right");
+  const { ref: agentSheet, noteSize: noteAgentSize, glide: glideAgentSheet } =
+    usePanelSheet("left");
 
   /*
    * The one-way door. The state (focus, askOpen) is the truth, the panel is
@@ -823,14 +895,16 @@ export function Shell() {
    * collapsed — the px-pinned default the first time, after that whatever
    * drag it was shut from. The reverse direction (a drag that snaps a panel
    * shut) comes back through onCollapse below, so state and layout cannot
-   * drift apart.
+   * drift apart. The sheet freezes first, so a close measures real pixels.
    */
   useEffect(() => {
+    glideLibrarySheet(groupWidth, libraryShown, librarySize);
+    glideAgentSheet(groupWidth, agentShown, agentSize);
     if (libraryShown) libraryPanel.current?.expand(librarySize);
     else libraryPanel.current?.collapse();
     if (agentShown) agentPanel.current?.expand(agentSize);
     else agentPanel.current?.collapse();
-  }, [libraryShown, agentShown, librarySize, agentSize]);
+  }, [libraryShown, agentShown, librarySize, agentSize, groupWidth, glideLibrarySheet, glideAgentSheet]);
 
   const settingsIndex = (
     <SettingsIndex
@@ -1311,11 +1385,16 @@ export function Shell() {
             maxSize={36}
             onCollapse={() => setFocus(true)}
             onExpand={() => setFocus(false)}
-            className="min-w-0"
+            onResize={noteLibrarySize}
+            className="relative min-w-0"
           >
             {/* Mounted but shut: the content is dead weight — untabbable,
                 invisible to find-in-page, gone from the a11y tree. */}
-            <div inert={!libraryShown} className="flex h-full min-h-0 flex-col">
+            <div
+              ref={librarySheet}
+              inert={!libraryShown}
+              className="absolute inset-y-0 left-0 right-0 flex flex-col"
+            >
               {destination}
             </div>
           </ResizablePanel>
@@ -1477,10 +1556,15 @@ export function Shell() {
             maxSize={40}
             onCollapse={() => setAskOpen(false)}
             onExpand={() => setAskOpen(true)}
-            className="min-w-0"
+            onResize={noteAgentSize}
+            className="relative min-w-0"
           >
             {/* Kept warm while shut: a half-typed question survives. */}
-            <div inert={!agentShown} className="flex h-full min-h-0 flex-col">
+            <div
+              ref={agentSheet}
+              inert={!agentShown}
+              className="absolute inset-y-0 left-0 right-0 flex flex-col"
+            >
               {agentRail(() => setAskOpen(false))}
             </div>
           </ResizablePanel>
