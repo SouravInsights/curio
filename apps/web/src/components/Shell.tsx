@@ -78,7 +78,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useUiState } from "@/lib/store";
 import { useAddLink, useMe, useSearchResults } from "@/lib/queries";
 import { useLocal, dropGuestStores, resetGuest } from "@/lib/local/provider";
-import { guestAddLink, guestOpenPiece, guestSaveList, migrateGuest, useGuestSignal } from "@/lib/local/guest";
+import { guestAddLink, guestHasData, guestOpenPiece, guestSaveList, migrateGuest, useGuestSignal } from "@/lib/local/guest";
 import { clearNudge, reasonFor, type GuestContext, type GuestIntent, type GuestSurface } from "@/lib/nudges";
 import { GuestNote } from "./GuestNote";
 import { GuestGate } from "./GuestGate";
@@ -498,20 +498,31 @@ export function Shell() {
     setMigratedGuest(true);
     void (async () => {
       try {
+        const busy = (await guestHasData())
+          ? toast.loading("Bringing your reading into your account…")
+          : undefined;
         const result = await migrateGuest(db, () => sync.run());
         await dropGuestStores();
         clearNudge();
-        if (result.pieces > 0 || result.marks > 0) {
-          const parts = [
-            result.pieces > 0
-              ? `${result.pieces} piece${result.pieces === 1 ? "" : "s"}`
-              : null,
-            result.marks > 0
-              ? `${result.marks} highlight${result.marks === 1 ? "" : "s"}`
-              : null,
-          ].filter(Boolean);
-          toast.success(`Brought your ${parts.join(" and ")} into your account.`);
+        const parts = [
+          result.pieces > 0
+            ? `${result.pieces} piece${result.pieces === 1 ? "" : "s"}`
+            : null,
+          result.marks > 0
+            ? `${result.marks} highlight${result.marks === 1 ? "" : "s"}`
+            : null,
+        ].filter(Boolean);
+        if (parts.length === 0) {
+          if (busy !== undefined) toast.dismiss(busy);
+          return;
         }
+        const missed =
+          result.skipped > 0
+            ? ` ${result.skipped} could not be brought over; they are still on this device.`
+            : "";
+        toast.success(`Brought your ${parts.join(" and ")} into your account.${missed}`, {
+          id: busy,
+        });
       } catch {
         // The move failed. Keep the guest stores so nothing is lost and the next
         // sign-in can try again.

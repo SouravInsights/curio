@@ -160,6 +160,12 @@ export async function guestOpenPiece(db: CurioDb, url: string): Promise<number> 
   return id;
 }
 
+/** Whether the guest store holds anything worth moving, for a busy indicator. */
+export async function guestHasData(): Promise<boolean> {
+  const guest = openDb(GUEST_ID);
+  return (await guest.items.count()) > 0 || (await guest.annotations.count()) > 0;
+}
+
 /**
  * Move a guest's reading into an account, once.
  *
@@ -173,18 +179,20 @@ export async function guestOpenPiece(db: CurioDb, url: string): Promise<number> 
 export async function migrateGuest(
   accountDb: CurioDb,
   runSync: () => Promise<void>,
-): Promise<{ pieces: number; marks: number }> {
+): Promise<{ pieces: number; marks: number; skipped: number }> {
   const guest = openDb(GUEST_ID);
   const items = await guest.items.toArray();
   const marks = (await guest.annotations.toArray()).filter((row) => !row.deleted);
   const slugs = await guestListSlugs(guest);
+  let skipped = 0;
 
   // 1. The lists they picked up, through the normal pipeline.
   for (const slug of slugs) {
     try {
       await addListToLibrary(slug);
     } catch {
-      /* the link may be gone; the rest still migrate */
+      // The link may be gone. Count it rather than lose the rest in silence.
+      skipped += 1;
     }
   }
   await runSync();
@@ -200,7 +208,7 @@ export async function migrateGuest(
       await addLink(item.url);
       known.add(item.url);
     } catch {
-      /* unreadable now; skip it rather than lose the rest */
+      skipped += 1;
     }
   }
   await runSync();
@@ -228,7 +236,7 @@ export async function migrateGuest(
   }
   if (moved) await runSync();
 
-  return { pieces: items.length, marks: moved };
+  return { pieces: items.length, marks: moved, skipped };
 }
 
 /**
