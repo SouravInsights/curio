@@ -40,6 +40,8 @@ export interface SyncLike {
   start(): void;
   stop(): void;
   subscribe(listener: () => void): () => void;
+  /** False when there is nowhere to push. The write paths skip the outbox then. */
+  durable?: boolean;
 }
 
 const guestSync: SyncLike = {
@@ -48,6 +50,7 @@ const guestSync: SyncLike = {
   start() {},
   stop() {},
   subscribe: () => () => {},
+  durable: false,
 };
 
 interface LocalContextValue {

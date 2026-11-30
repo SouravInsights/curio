@@ -133,7 +133,7 @@ export function useLibraryCounts(db: CurioDb | null): LibraryCounts {
 /** Write the reader's own fields locally and queue the patch. */
 export async function patchItem(
   db: CurioDb,
-  sync: { kick: () => void },
+  sync: { kick: () => void; durable?: boolean },
   id: number,
   patch: { readState?: string; favorite?: boolean; readProgress?: number },
 ): Promise<void> {
@@ -141,18 +141,21 @@ export async function patchItem(
     const row = await db.items.get(id);
     if (!row) return;
     await db.items.update(id, { ...patch, updatedAt: Date.now() });
-    // One pending patch per document. A burst of scroll writes coalesces into a
-    // single outbox row, and the flush reads the row's latest fields, so nothing
-    // is lost by skipping the extra rows.
-    const pending = await db.outbox.where({ entity: "document", id: String(id) }).count();
-    if (!pending) {
-      await db.outbox.add({
-        entity: "document",
-        op: "patch",
-        id: String(id),
-        createdAt: Date.now(),
-        attempts: 0,
-      });
+    // A guest has no sync target, so a queued patch would sit forever.
+    if (sync.durable !== false) {
+      // One pending patch per document. A burst of scroll writes coalesces into a
+      // single outbox row, and the flush reads the row's latest fields, so nothing
+      // is lost by skipping the extra rows.
+      const pending = await db.outbox.where({ entity: "document", id: String(id) }).count();
+      if (!pending) {
+        await db.outbox.add({
+          entity: "document",
+          op: "patch",
+          id: String(id),
+          createdAt: Date.now(),
+          attempts: 0,
+        });
+      }
     }
   });
   sync.kick();

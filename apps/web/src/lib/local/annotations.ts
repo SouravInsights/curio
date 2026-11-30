@@ -42,7 +42,7 @@ export interface NewMark extends CreatePayload {
  */
 export async function createMark(
   db: CurioDb,
-  sync: { kick: () => void },
+  sync: { kick: () => void; durable?: boolean },
   input: NewMark,
 ): Promise<string> {
   const clientId = newId();
@@ -63,13 +63,17 @@ export async function createMark(
       deleted: false,
       updatedAt: now,
     });
-    await db.outbox.add({
-      entity: "annotation",
-      op: "upsert",
-      id: clientId,
-      createdAt: now,
-      attempts: 0,
-    });
+    // A guest has no sync target, so a queued write would sit forever. Only a
+    // durable engine gets an outbox row.
+    if (sync.durable !== false) {
+      await db.outbox.add({
+        entity: "annotation",
+        op: "upsert",
+        id: clientId,
+        createdAt: now,
+        attempts: 0,
+      });
+    }
   });
   sync.kick();
   return clientId;
@@ -78,7 +82,7 @@ export async function createMark(
 /** Recolour a mark in place and queue the change. */
 export async function recolorMark(
   db: CurioDb,
-  sync: { kick: () => void },
+  sync: { kick: () => void; durable?: boolean },
   clientId: string,
   hue: number,
 ): Promise<void> {
@@ -86,13 +90,15 @@ export async function recolorMark(
     const row = await db.annotations.get(clientId);
     if (!row) return;
     await db.annotations.update(clientId, { hue, updatedAt: Date.now() });
-    await db.outbox.add({
-      entity: "annotation",
-      op: "upsert",
-      id: clientId,
-      createdAt: Date.now(),
-      attempts: 0,
-    });
+    if (sync.durable !== false) {
+      await db.outbox.add({
+        entity: "annotation",
+        op: "upsert",
+        id: clientId,
+        createdAt: Date.now(),
+        attempts: 0,
+      });
+    }
   });
   sync.kick();
 }
@@ -116,18 +122,20 @@ function newId(): string {
 /** Remove a mark. A tombstone, so another device learns it is gone. */
 export async function removeMark(
   db: CurioDb,
-  sync: { kick: () => void },
+  sync: { kick: () => void; durable?: boolean },
   clientId: string,
 ): Promise<void> {
   await db.transaction("rw", db.annotations, db.outbox, async () => {
     await db.annotations.update(clientId, { deleted: true, updatedAt: Date.now() });
-    await db.outbox.add({
-      entity: "annotation",
-      op: "delete",
-      id: clientId,
-      createdAt: Date.now(),
-      attempts: 0,
-    });
+    if (sync.durable !== false) {
+      await db.outbox.add({
+        entity: "annotation",
+        op: "delete",
+        id: clientId,
+        createdAt: Date.now(),
+        attempts: 0,
+      });
+    }
   });
   sync.kick();
 }
