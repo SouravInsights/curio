@@ -91,31 +91,29 @@ library, the same as Discover's button.
 
 ## What's left
 
-In rough priority order.
+Closed since this plan was written: password reset, account download and
+deletion, a share card and sitemap for the app root, a funnel signal for the
+landing, a cache for the guest reader, migration progress and a report of what
+it could not carry, and a way to start fresh on a shared device.
 
-1. **The migration is slow and can fail quietly.** It runs the full pipeline
-   (fetch, summarize, embed) once per non-list piece, sequentially, while the
-   reader waits on sign-up. Per-item failures are swallowed and the toast counts
-   only highlights, so a guest can silently lose a couple of pieces. Run it in
-   the background with progress, and count and report anything skipped.
-2. **A shared browser has one guest store.** Guest data lives under a single
-   `curio-guest` key, so two guests on one machine see each other's library, and a
-   guest has no *start fresh*. A clear action in the guest menu would cover it.
-3. **Guest reads are uncached on the server.** Every open re-fetches and
-   re-parses, and this is the endpoint that costs us per use. A short
-   URL-to-markdown cache would cut the cost of a popular list read by many
-   guests.
-4. **The landing is not shareable.** `/` has `metadataBase` and a description but
-   no Open Graph or Twitter image, and it is client-rendered, so a link to it
-   previews as almost nothing. Public lists have cards; the root does not.
-5. **No conversion signal.** There is no client analytics, so there is no way to
-   know which gate or note produces a sign-up. Every nudge decision is a guess.
-   The server has evlog; the client has nothing.
-6. **Auth basics.** Password reset first, then email verification. A reader who
-   forgets a password is stuck.
-7. **Account deletion and export.**
+Still open, in rough priority order.
+
+1. **Email verification.** Accounts are created and never verified. It should not
+   block reading, but it should exist before account mail matters.
+2. **No CI.** There are no workflows, so nothing gates typecheck, lint, or build.
+3. **No client error reporting.** The error boundary logs to the console, so a
+   crash in the field is invisible.
+4. **No security headers on the web app.** Helmet covers the API, which answers
+   JSON. The Next app has no CSP.
+5. **No tests anywhere.** The guest store, the migration, and the note resolver
+   are logic worth pinning.
+6. **Guests cannot read non-HTML pieces.** The public reader takes HTML only, so
+   a PDF on a list opens at the source.
+7. **Deep links do not resolve for guests.** `?doc=` carries a server id, and a
+   guest's documents have local ids, so a citation link lands nowhere.
 8. **Moderation.** Public lists still have no report action and no takedown path.
-9. Smaller: the guest outbox accumulates rows a guest can never flush, since
-   there is no sync engine; the note and gates are not live regions for screen
-   readers; and there is no robots or sitemap decision for the public list and
-   profile pages.
+9. **One guest store per browser.** Start fresh is the way out; two people on one
+   profile still share a store until one of them clears it.
+10. Smaller: the note and gates are not live regions, which is deliberate, since
+    a note that changes on every navigation should not be announced; and the
+    guest read cache lives in process memory, so it is lost on restart.
