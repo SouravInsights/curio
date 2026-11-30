@@ -8,6 +8,49 @@ import { getPage, isHtml } from "@curio/core/kb/get";
 import { readPage } from "@curio/core/kb/read";
 import { commonErrors } from "../../../schemas/response";
 
+interface GuestReadData {
+  url: string;
+  title: string;
+  author: string;
+  site: string;
+  description: string;
+  markdown: string;
+  wordCount: number;
+}
+
+/**
+ * A short memory of reads, keyed by the requested URL.
+ *
+ * This endpoint costs a fetch and a parse per use, and one popular list is
+ * opened by many guests. A small LRU with an hour of life absorbs the repeats.
+ * It is process memory, so it dies with the process and is not shared across
+ * machines, which is all a cache like this needs to be.
+ */
+const CACHE_TTL_MS = 60 * 60 * 1000;
+const CACHE_MAX = 100;
+const cache = new Map<string, { data: GuestReadData; at: number }>();
+
+function cached(url: string): GuestReadData | null {
+  const hit = cache.get(url);
+  if (!hit) return null;
+  if (Date.now() - hit.at > CACHE_TTL_MS) {
+    cache.delete(url);
+    return null;
+  }
+  // Touch: reinsert so the newest sits last and eviction takes the oldest.
+  cache.delete(url);
+  cache.set(url, hit);
+  return hit.data;
+}
+
+function remember(url: string, data: GuestReadData): void {
+  cache.set(url, { data, at: Date.now() });
+  if (cache.size > CACHE_MAX) {
+    const oldest = cache.keys().next().value;
+    if (oldest) cache.delete(oldest);
+  }
+}
+
 /**
  * The guest reader.
  *
@@ -39,6 +82,15 @@ const guest: FastifyPluginAsyncTypebox = async (fastify) => {
     },
     async (request) => {
       const { url } = request.body;
+
+      // A URL already read this hour is served from memory, before the DNS
+      // check: it was validated when it was cached.
+      const hit = cached(url);
+      if (hit) {
+        useLogger().set({ guest: { url: hit.url, words: hit.wordCount, cached: true } });
+        return { data: hit };
+      }
+
       const initial = await checkPublicUrl(url);
       if (!initial.ok) throw badUrl(initial.why);
 
@@ -73,20 +125,20 @@ const guest: FastifyPluginAsyncTypebox = async (fastify) => {
         });
       }
 
-      useLogger().set({
-        guest: { url: got.finalUrl, words: page.wordCount, htmlChars: got.html.length },
-      });
-      return {
-        data: {
-          url: got.finalUrl,
-          title: page.title,
-          author: page.author,
-          site: page.site,
-          description: page.description,
-          markdown: page.markdown,
-          wordCount: page.wordCount,
-        },
+      const data: GuestReadData = {
+        url: got.finalUrl,
+        title: page.title,
+        author: page.author,
+        site: page.site,
+        description: page.description,
+        markdown: page.markdown,
+        wordCount: page.wordCount,
       };
+      remember(url, data);
+      useLogger().set({
+        guest: { url: got.finalUrl, words: page.wordCount, htmlChars: got.html.length, cached: false },
+      });
+      return { data };
     },
   );
 };
