@@ -25,6 +25,9 @@ primary_region = "iad"
 
 [env]
   NODE_ENV = "production"
+  # The app's own origin, for robots, the sitemap and metadataBase. The build
+  # argument bakes it into static pages; this is what the dynamic sitemap reads.
+  NEXT_PUBLIC_APP_URL = "https://curio.souravinsights.com"
 
 [http_service]
   internal_port = 3000

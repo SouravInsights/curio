@@ -39,6 +39,10 @@ ENV API_URL=$API_URL
 # MCP URLs, and a client cannot be handed a relative one.
 ARG APP_URL=http://localhost:3000
 ENV APP_URL=$APP_URL
+# The same origin under the name the server code reads (robots, sitemap,
+# metadataBase). It is set at build AND in the runtime env, because the sitemap
+# is dynamic and reads it per request.
+ENV NEXT_PUBLIC_APP_URL=$APP_URL
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY --from=deps /app/ ./
 COPY --from=prepare /app/out/full/ ./
