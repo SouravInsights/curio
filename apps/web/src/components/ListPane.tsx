@@ -9,7 +9,7 @@ import {
   Star,
   X,
 } from "@phosphor-icons/react";
-import { useEffect, useRef, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { LibraryCounts, LibraryItem } from "@/lib/api";
 import { Button } from "@curio/ui/components/ui/button";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@curio/ui/components/ui/hover-card";
@@ -162,6 +162,28 @@ const QUIET_PROGRESS =
 const DEFOCUSED_PROGRESS =
   "opacity-60 delay-150 group-hover/list:opacity-70 group-hover/list:duration-200 group-hover/list:delay-0 group-hover/list:hover:opacity-100 group-focus-within/list:opacity-70 group-focus-within/list:duration-200 group-focus-within/list:delay-0 group-focus-within/list:group-focus-visible/row:opacity-100";
 
+/**
+ * Whether the primary pointer can hover. Rows only get a HoverCard preview
+ * when it can — not just because the card is pointless under a thumb, but
+ * because Radix's trigger preventDefaults `touchstart` (to stop a tap from
+ * focus-opening the card), and a touched-then-cancelled tap never becomes a
+ * click: wrapped in the card, the whole row is dead on phones. (A finger tap
+ * on a touchscreen *laptop* still lands in Radix's trap — that edge is
+ * upstream's; a mouse or trackpad is how those machines click.)
+ */
+function useHoverCapable(): boolean {
+  const [capable, setCapable] = useState(
+    () => typeof window !== "undefined" && window.matchMedia("(hover: hover)").matches,
+  );
+  useEffect(() => {
+    const query = window.matchMedia("(hover: hover)");
+    const onChange = (event: MediaQueryListEvent) => setCapable(event.matches);
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, []);
+  return capable;
+}
+
 const FILTERS: { id: string | undefined; label: string; key: keyof LibraryCounts }[] = [
   { id: undefined, label: "All", key: "all" },
   { id: "unread", label: "Unread", key: "unread" },
@@ -243,6 +265,7 @@ export function ListPane({
 }) {
   const active = FILTERS.find((f) => f.id === state) ?? FILTERS[0]!;
   const asideRef = useRef<HTMLElement>(null);
+  const hoverCapable = useHoverCapable();
 
   // The slab is what the keys move, so it is what the eye must be able to
   // follow: keep it in the port on any selection change. If focus is anywhere
@@ -468,19 +491,10 @@ export function ListPane({
                 // rule above the page and the page's own go while it is up.
                 const beforeSelected =
                   mode === "library" && !selectMode && items[i + 1]?.id === selectedId;
-                return (
-                  // The preview is a HoverCard: Radix owns the delay and the
-                  // positioning, and the panel is portaled so the list's scroll
-                  // container cannot clip it. Suppressed while picking, because a
-                  // preview opening under the pointer is noise.
-                  <HoverCard
-                    key={item.id}
-                    openDelay={350}
-                    closeDelay={80}
-                    open={selectMode ? false : undefined}
-                  >
-                    <HoverCardTrigger asChild>
+                // The row itself, once — the preview below only wraps it.
+                const row = (
                       <button
+                        key={item.id}
                         onClick={() => (selectMode ? onToggleSelect?.(item) : onSelect(item.id))}
                         onMouseEnter={() => !selectMode && onPrefetch(item.id)}
                         onFocus={() => !selectMode && onPrefetch(item.id)}
@@ -572,7 +586,21 @@ export function ListPane({
                           </span>
                         ) : null}
                       </button>
-                    </HoverCardTrigger>
+                );
+                // No hover, no card: on a phone the wrapper only eats the tap.
+                if (!hoverCapable) return row;
+                return (
+                  // The preview is a HoverCard: Radix owns the delay and the
+                  // positioning, and the panel is portaled so the list's scroll
+                  // container cannot clip it. Suppressed while picking, because a
+                  // preview opening under the pointer is noise.
+                  <HoverCard
+                    key={item.id}
+                    openDelay={350}
+                    closeDelay={80}
+                    open={selectMode ? false : undefined}
+                  >
+                    <HoverCardTrigger asChild>{row}</HoverCardTrigger>
                     <HoverCardContent side="right" className="flex flex-col gap-2">
                       <p className="type-heading line-clamp-2">{item.title || item.url}</p>
                       <p className="type-caption text-faint-foreground">
