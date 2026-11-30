@@ -188,6 +188,33 @@ export async function signUp(email: string, password: string, name: string): Pro
   if (!res.ok) throw new Error("Could not create the account.");
 }
 
+/**
+ * Ask for a reset link.
+ *
+ * The answer is the same whether or not the address exists, so the endpoint
+ * cannot be used to discover who has an account here.
+ */
+export async function forgotPassword(email: string): Promise<void> {
+  const res = await fetch("/api/auth/forget-password", {
+    method: "POST",
+    credentials: "include",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email, redirectTo: "/reset-password" }),
+  });
+  if (!res.ok) throw new Error("Could not send the reset link. Try again.");
+}
+
+/** Set a new password from the link's token. */
+export async function resetPassword(newPassword: string, token: string): Promise<void> {
+  const res = await fetch("/api/auth/reset-password", {
+    method: "POST",
+    credentials: "include",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ newPassword, token }),
+  });
+  if (!res.ok) throw new Error("That link is invalid or has expired.");
+}
+
 /** Clear the session cookie. better-auth owns the endpoint; we own the call. */
 export async function signOut(): Promise<void> {
   await fetch("/api/auth/sign-out", { method: "POST", credentials: "include" });

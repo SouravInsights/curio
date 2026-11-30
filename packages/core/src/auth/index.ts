@@ -19,6 +19,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { bearer } from "better-auth/plugins";
 import { db } from "@curio/core/db/index";
 import { env } from "@curio/core/config";
+import { sendEmail } from "@curio/core/services/email";
 
 /**
  * Origins a browser may call auth from. `BETTER_AUTH_URL` is the app's own
@@ -36,7 +37,21 @@ export const auth = betterAuth({
   baseURL: env.BETTER_AUTH_URL || undefined,
   trustedOrigins,
   database: drizzleAdapter(db, { provider: "pg" }),
-  emailAndPassword: { enabled: true },
+  emailAndPassword: {
+    enabled: true,
+    // Account mail must never come from the agent's own inbox, so it goes
+    // through Resend (the transport `sendEmail` falls back to when there is no
+    // AgentMail). A failure to send is swallowed on purpose: the request must
+    // not reveal whether the address exists.
+    sendResetPassword: async ({ user, url }) => {
+      await sendEmail({
+        to: user.email,
+        subject: "Reset your Curio password",
+        text: `Open this link to set a new password:\n\n${url}\n\nIf you did not ask for this, you can ignore this email.`,
+        html: `<p>Open this link to set a new password:</p><p><a href="${url}">Reset your password</a></p><p>If you did not ask for this, you can ignore this email.</p>`,
+      }).catch(() => false);
+    },
+  },
   session: {
     expiresIn: 60 * 60 * 24 * 30,
     updateAge: 60 * 60 * 24,
