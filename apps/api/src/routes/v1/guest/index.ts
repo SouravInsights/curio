@@ -39,9 +39,13 @@ const guest: FastifyPluginAsyncTypebox = async (fastify) => {
     },
     async (request) => {
       const { url } = request.body;
-      await assertPublicUrl(url);
+      const initial = await checkPublicUrl(url);
+      if (!initial.ok) throw badUrl(initial.why);
 
-      const got = await getPage(url);
+      // The guard runs on every hop, so a public link cannot redirect its way to
+      // a private address. The first URL was already checked with the specific
+      // message above.
+      const got = await getPage(url, async (target) => (await checkPublicUrl(target)).ok);
       if (!got.ok) {
         throw createError({
           status: 502,
@@ -88,31 +92,31 @@ const guest: FastifyPluginAsyncTypebox = async (fastify) => {
 };
 
 /**
- * Refuse a URL that resolves to somewhere private.
+ * Whether a URL is on the public internet, or why it is not.
  *
- * The initial host is checked; `getPage` follows redirects without a re-check,
- * which is the same trust the authenticated add-link path has. This closes the
- * obvious door for an anonymous caller (loopback, the cloud metadata address,
- * and the RFC1918 ranges), and the rate limit bounds the rest.
+ * Used as both the first check (so the reader gets the specific reason) and the
+ * per-redirect guard (so a redirect cannot slip past it). The redirect guard
+ * keeps only the boolean.
  */
-async function assertPublicUrl(input: string): Promise<void> {
+async function checkPublicUrl(input: string): Promise<{ ok: true } | { ok: false; why: string }> {
   let parsed: URL;
   try {
     parsed = new URL(input);
   } catch {
-    throw badUrl("That is not a valid address.");
+    return { ok: false, why: "That is not a valid address." };
   }
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    throw badUrl("Only http and https links can be read.");
+    return { ok: false, why: "Only http and https links can be read." };
   }
 
   const host = parsed.hostname.replace(/^\[|\]$/g, "");
   const addresses = isIP(host) ? [{ address: host }] : await lookup(host, { all: true }).catch(() => []);
-  if (addresses.length === 0) throw badUrl("That address could not be found.");
+  if (addresses.length === 0) return { ok: false, why: "That address could not be found." };
 
   for (const { address } of addresses) {
-    if (isPrivateAddress(address)) throw badUrl("That address is not on the public internet.");
+    if (isPrivateAddress(address)) return { ok: false, why: "That address is not on the public internet." };
   }
+  return { ok: true };
 }
 
 function badUrl(why: string) {

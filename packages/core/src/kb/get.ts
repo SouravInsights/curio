@@ -45,10 +45,27 @@ async function readCapped(res: Response, max: number): Promise<string> {
 }
 
 /** Fetch a page, following redirects by hand. Never throws. */
-export async function getPage(inputUrl: string): Promise<GetResult> {
+/**
+ * A per-hop check. Called with each URL a fetch is about to hit, including
+ * every redirect target, so a public link cannot land somewhere private by
+ * bouncing. Returning false stops the fetch.
+ */
+export type UrlGuard = (url: string) => Promise<boolean> | boolean;
+
+/**
+ * Fetch a page, following redirects by hand. Never throws.
+ *
+ * `guard` is optional so the reader-chosen path (a signed-in reader pasting a
+ * link) keeps its old trust. A public caller must pass one: without it, the
+ * first URL is the only one checked and a 302 to a metadata address would be
+ * followed.
+ */
+export async function getPage(inputUrl: string, guard?: UrlGuard): Promise<GetResult> {
   let url = inputUrl;
 
   for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects++) {
+    if (guard && !(await guard(url))) return { ok: false, reason: "blocked address" };
+
     let res: Response;
     try {
       res = await fetch(url, {
