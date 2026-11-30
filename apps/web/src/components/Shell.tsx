@@ -29,6 +29,7 @@ import {
 import { Dialog, DialogContent } from "@curio/ui/components/ui/dialog";
 import { useIsMobile } from "@curio/ui/hooks/use-mobile";
 import {
+  ArrowCounterClockwise,
   Books,
   Cards,
   ClockCounterClockwise,
@@ -76,7 +77,7 @@ import { SignIn } from "./SignIn";
 import { useQueryClient } from "@tanstack/react-query";
 import { useUiState } from "@/lib/store";
 import { useAddLink, useMe, useSearchResults } from "@/lib/queries";
-import { useLocal, dropGuestStores } from "@/lib/local/provider";
+import { useLocal, dropGuestStores, resetGuest } from "@/lib/local/provider";
 import { guestAddLink, guestOpenPiece, guestSaveList, migrateGuest, useGuestSignal } from "@/lib/local/guest";
 import { clearNudge, reasonFor, type GuestContext, type GuestIntent, type GuestSurface } from "@/lib/nudges";
 import { GuestNote } from "./GuestNote";
@@ -1240,6 +1241,7 @@ export function Shell() {
         <SignIn
           initialMode="up"
           reason={reasonFor(guestIntent?.kind ?? null)}
+          onStartFresh={() => void resetGuest()}
           onCancel={() => setSignInOpen(false)}
           onDone={() => {
             setSignInOpen(false);
@@ -1507,6 +1509,24 @@ export function Shell() {
                           </span>
                           <span className="type-meta block truncate text-faint-foreground">
                             Keep your reading, and ask the agent
+                          </span>
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMoreOpen(false);
+                          void resetGuest();
+                        }}
+                        className="flex w-full items-center gap-3.5 rounded-[var(--radius-row)] px-3 py-3 text-left transition-colors hover:bg-foreground/[0.03] active:bg-foreground/[0.06]"
+                      >
+                        <ArrowCounterClockwise className="h-5 w-5 flex-none text-muted-foreground" />
+                        <span className="min-w-0 flex-1">
+                          <span className="type-body block truncate text-foreground">
+                            Start fresh
+                          </span>
+                          <span className="type-meta block truncate text-faint-foreground">
+                            Clear this device's reading
                           </span>
                         </span>
                       </button>

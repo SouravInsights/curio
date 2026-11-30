@@ -19,12 +19,15 @@ import { Input } from "@curio/ui/components/input";
 export function SignIn({
   onDone,
   onCancel,
+  onStartFresh,
   initialMode = "up",
   reason,
 }: {
   onDone: (user: Me) => void;
   /** A guest can decline: the app is still usable without an account. */
   onCancel?: () => void;
+  /** Drop this device's guest library, for a shared computer. */
+  onStartFresh?: () => void;
   initialMode?: "in" | "up";
   /** Why the dialog opened, the thing the guest just reached for. */
   reason?: string;
@@ -111,6 +114,15 @@ export function SignIn({
             className="type-caption w-full text-center text-faint-foreground underline-offset-4 hover:text-foreground hover:underline"
           >
             Keep reading as a guest
+          </button>
+        ) : null}
+        {onStartFresh ? (
+          <button
+            type="button"
+            onClick={onStartFresh}
+            className="type-caption w-full text-center text-faint-foreground underline-offset-4 hover:text-foreground hover:underline"
+          >
+            On a shared device? Start fresh
           </button>
         ) : null}
       </form>

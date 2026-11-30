@@ -12,6 +12,7 @@ import {
 } from "./content";
 import { SyncEngine } from "./sync";
 import { GUEST_ID, loadGuestBody } from "./guest";
+import { clearNudge } from "@/lib/nudges";
 import { clearSnapshots } from "@/lib/snapshot";
 
 /**
@@ -121,6 +122,20 @@ export async function dropGuestStores(): Promise<void> {
   clearBodyLoader(GUEST_ID);
   await dropDb(GUEST_ID);
   await dropContentDb(GUEST_ID);
+}
+
+/**
+ * Forget this device's guest library.
+ *
+ * The guest store is one key per browser profile, so two people sharing a
+ * profile share a library. There is no way to tell them apart automatically, so
+ * this is the way out: drop the stores, forget the note, and reload onto a
+ * fresh guest. It is the guest's equivalent of signing out.
+ */
+export async function resetGuest(): Promise<void> {
+  await dropGuestStores();
+  clearNudge();
+  if (typeof window !== "undefined") window.location.reload();
 }
 
 export function useLocal(): LocalContextValue {
