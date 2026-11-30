@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Curio } from "@curio/ui/components/curio/mascot";
 import { dismissNudge, nudgeDismissed, resolveNudge, type GuestContext } from "@/lib/nudges";
+import { track, trackOnce } from "@/lib/track";
 
 /**
  * A note from Curio.
@@ -34,6 +35,17 @@ export function GuestNote({
   useEffect(() => setMounted(true), []);
 
   const nudge = resolveNudge(context);
+  const nudgeKey = nudge?.key;
+
+  // One "shown" per note key per surface, so switching tabs does not spam it.
+  useEffect(() => {
+    if (!mounted || !nudgeKey) return;
+    trackOnce(`nudge:${context.surface}:${nudgeKey}`, "nudge_shown", {
+      key: nudgeKey,
+      surface: context.surface,
+    });
+  }, [mounted, nudgeKey, context.surface]);
+
   if (!mounted || dismissed || !nudge || nudgeDismissed()) return null;
 
   return (
@@ -47,7 +59,10 @@ export function GuestNote({
           <div className="mt-2 flex items-center gap-3">
             <button
               type="button"
-              onClick={onSignIn}
+              onClick={() => {
+                track("nudge_signup", { key: nudge.key });
+                onSignIn();
+              }}
               className="type-caption font-medium text-green-600 underline-offset-4 transition-colors hover:underline dark:text-green-500"
             >
               {nudge.action}

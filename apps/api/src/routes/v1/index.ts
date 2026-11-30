@@ -18,6 +18,7 @@ const v1: FastifyPluginAsyncTypebox = async (fastify) => {
   await fastify.register(import("./ask/index"));
   await fastify.register(import("./webhooks/index"));
   await fastify.register(import("./guest/index"));
+  await fastify.register(import("./events/index"));
 };
 
 export default v1;

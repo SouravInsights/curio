@@ -80,6 +80,7 @@ import { useAddLink, useMe, useSearchResults } from "@/lib/queries";
 import { useLocal, dropGuestStores, resetGuest } from "@/lib/local/provider";
 import { guestAddLink, guestHasData, guestOpenPiece, guestSaveList, migrateGuest, useGuestSignal } from "@/lib/local/guest";
 import { clearNudge, reasonFor, type GuestContext, type GuestIntent, type GuestSurface } from "@/lib/nudges";
+import { track, trackOnce } from "@/lib/track";
 import { GuestNote } from "./GuestNote";
 import { GuestGate } from "./GuestGate";
 import { useBody, prefetchBody } from "@/lib/local/content";
@@ -310,6 +311,11 @@ export function Shell() {
   // for a signed-in reader.
   const guestSignal = useGuestSignal(guest ? db : null);
 
+  // The top of the funnel: someone landed with no account.
+  useEffect(() => {
+    if (guest) trackOnce("guest_landed", "guest_landed");
+  }, [guest]);
+
   /** The account dialog, and the intent that opened it. */
   function openAccount(intent: GuestIntent | null = null) {
     setGuestIntent(intent ? { kind: intent, at: Date.now() } : null);
@@ -504,6 +510,13 @@ export function Shell() {
         const result = await migrateGuest(db, () => sync.run());
         await dropGuestStores();
         clearNudge();
+        if (result.pieces > 0 || result.marks > 0 || result.skipped > 0) {
+          track("guest_migrated", {
+            pieces: result.pieces,
+            marks: result.marks,
+            skipped: result.skipped,
+          });
+        }
         const parts = [
           result.pieces > 0
             ? `${result.pieces} piece${result.pieces === 1 ? "" : "s"}`
@@ -1090,7 +1103,7 @@ export function Shell() {
   /* A gated surface, in place. The destination stays; what it is and why it
      needs an account are said where the feature would be. */
   const gate = (key: keyof typeof GUEST_GATES) => (
-    <GuestGate {...GUEST_GATES[key]!} onSignIn={() => openAccount()} />
+    <GuestGate gate={key} {...GUEST_GATES[key]!} onSignIn={() => openAccount()} />
   );
 
   const destination =
@@ -1255,6 +1268,7 @@ export function Shell() {
           onStartFresh={() => void resetGuest()}
           onCancel={() => setSignInOpen(false)}
           onDone={() => {
+            track("signup", { from: "guest" });
             setSignInOpen(false);
             setGuestIntent(null);
             void client.invalidateQueries();

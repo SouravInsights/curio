@@ -306,6 +306,22 @@ export function createCurioApi(options: ApiClientOptions) {
           .then((r) => r.data),
     },
 
+    events: {
+      /** Record one client event. Public, fire-and-forget. */
+      send: (
+        body: { name: string; props?: Record<string, string | number | boolean> },
+        init?: ApiFetchInit,
+      ) =>
+        client
+          .request<{ data: { ok: boolean } }>("/api/v1/events", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify(body),
+            ...init,
+          })
+          .then((r) => r.data),
+    },
+
     documents: {
       /** Add a link; the API reads it and returns the new document. */
       create: (input: { url: string; kind?: string }, init?: ApiFetchInit) =>

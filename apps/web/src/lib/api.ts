@@ -240,6 +240,12 @@ export const getBody = (id: number): Promise<{ markdown: string | null }> => api
  */
 export const guestRead = (url: string): Promise<GuestRead> => api.guest.read({ url });
 
+/** One client event, for the guest funnel. Fire-and-forget. */
+export const trackEvent = (
+  name: string,
+  props?: Record<string, string | number | boolean>,
+): Promise<{ ok: boolean }> => api.events.send({ name, props });
+
 /** Edges the agent drew from this document to others, in both directions. */
 export const getConnections = (id: number): Promise<Connections> => api.documents.connections(id);
 
