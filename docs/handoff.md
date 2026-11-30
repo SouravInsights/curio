@@ -25,7 +25,8 @@ Hacksgiving closes at midnight PST on 29 November. What is left for it, in the
 order it should be done, is in [`plans/hacksgiving.md`](plans/hacksgiving.md).
 The code is ready; the artifacts are not. The product gap behind it, how a
 library gets filled in the first place, is in
-[`plans/filling-a-library.md`](plans/filling-a-library.md).
+[`plans/filling-a-library.md`](plans/filling-a-library.md). The guest front door
+and the product-as-landing work are in [`plans/landing.md`](plans/landing.md).
 
 ## Where things live
 
