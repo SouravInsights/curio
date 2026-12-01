@@ -874,15 +874,24 @@ export function Shell() {
    * Read a piece straight from a list, before saving the list.
    *
    * A guest's reader is local, so this is one minted row and an on-demand body
-   * read, no pipeline, no account. A signed-in reader has no such shortcut
-   * (a piece needs the server pipeline), so their list rows keep opening at the
-   * source; `onOpenPiece` is only handed down for a guest.
+   * read: no pipeline, no account, instant. A signed-in reader has no such
+   * shortcut — a piece in a library is a document, and a document comes from the
+   * pipeline — so their piece is added to the library and read there. Same
+   * outcome for both, which is the point: a title in a list opens in the reader.
    */
   async function openPieceFromList(url: string) {
-    if (!db) return;
-    const id = await guestOpenPiece(db, url);
-    setSelectedId(id);
+    if (guest) {
+      if (!db) return;
+      const id = await guestOpenPiece(db, url);
+      setSelectedId(id);
+      chooseView("library");
+      return;
+    }
+    // Clear first, so the reader shows the piece being read rather than the last
+    // one opened. `handleAddLink` reads it, and a failure is its own toast.
+    setSelectedId(null);
     chooseView("library");
+    await handleAddLink(url);
   }
 
   async function handleCreate(payload: CreatePayload): Promise<string | null> {
@@ -1364,7 +1373,7 @@ export function Shell() {
                   onBack={() => setDiscover(null)}
                   guest={guest}
                   onSignIn={() => openAccount("follow")}
-                  onOpenPiece={guest ? openPieceFromList : undefined}
+                  onOpenPiece={openPieceFromList}
                 />
               ) : (
                 destination
@@ -1833,7 +1842,7 @@ export function Shell() {
                     onFindPeople={() => setDiscoverSegment("people")}
                     guest={guest}
                     onSignIn={() => openAccount("follow")}
-                    onOpenPiece={guest ? openPieceFromList : undefined}
+                    onOpenPiece={openPieceFromList}
                   />
                 ) : (
                   <ReaderPane

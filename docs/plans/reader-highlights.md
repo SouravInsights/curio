@@ -127,6 +127,10 @@ spans, so there is one place that knows where a mark sits on screen.
   the count only appears on click. A screen reader gets the reader's own marks
   and nothing from this layer. The fix is a per-document list of marked lines
   reachable from the reader, which is the same list Discover would render.
+- **Moderation.** A marked line is a stranger's words on a page you are reading,
+  and there is no report action and no takedown path — the same gap public lists
+  have. The switch removes a reader from every count; it does not remove one
+  span from everyone else's page.
 - **Notes in the aggregate.** Never, at any count.
 - **Cursors, presence, live anything.** A cursor over someone's library says what
   they are reading. A count says only that people are reading.
