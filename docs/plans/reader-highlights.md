@@ -121,8 +121,14 @@ The reader's own marks keep the wash, the wave and the palette. Reader
 highlights are a second layer with different rules: a **dotted** neutral rule,
 no wash, no wave, not selectable, not editable. Dotted and neutral on purpose: a
 solid coloured hairline under a sentence reads as a link, and this is a note in
-the margin, not a link. Clicking one opens the count, the names, and the switch
-that turns the layer off.
+the margin, not a link. Clicking one opens the count, up to three names, and the
+switch that turns the layer off.
+
+The popover carries no quote. It is anchored to the line that was clicked, so
+the words are already on screen; repeating them only makes the card taller. Three
+names is the cap, and the service returns the true count of named readers
+alongside the capped list, so "and two more" counts readers who can actually be
+named rather than the anonymous ones the count line already covers.
 
 It draws in the same per-paragraph layer the bars use, from the same located
 spans, so there is one place that knows where a mark sits on screen.

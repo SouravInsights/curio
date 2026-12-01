@@ -158,8 +158,10 @@ export interface ReaderHighlight {
   quote: string;
   occurrence: number;
   readers: number;
-  /** Only readers who already publish a handle. Often empty. */
+  /** Only readers who already publish a handle. Capped at three. */
   handles: string[];
+  /** How many readers have a handle at all, capped list or not. */
+  named: number;
 }
 
 /** A marked line in the public feed, with the piece it came from. */

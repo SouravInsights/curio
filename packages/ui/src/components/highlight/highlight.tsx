@@ -64,7 +64,7 @@ interface ReaderPop {
 }
 
 /** Roughly how tall the reader popover runs, for flipping it above the line. */
-const READER_POP_HEIGHT = 190;
+const READER_POP_HEIGHT = 120;
 
 /** A stable empty default, so an omitted prop does not re-run the layer each render. */
 const NO_READER_MARKS: ReaderMark[] = [];
@@ -100,8 +100,10 @@ export interface ReaderMark {
   occurrence: number;
   /** How many other readers marked this span. */
   readers: number;
-  /** Their handles, for readers who already publish. Often empty. */
+  /** Their handles, for readers who already publish. Capped at three. */
   handles: string[];
+  /** How many readers have a handle at all, so "and two more" can be true. */
+  named: number;
 }
 
 interface Props {
@@ -929,10 +931,7 @@ export function Highlight({
                 transform: readerPop.above ? "translateY(-100%)" : undefined,
               }}
             >
-              <p className="type-caption line-clamp-3 text-muted-foreground">
-                {readerPop.mark.quote}
-              </p>
-              <p className="mt-2 type-caption font-medium text-foreground">
+              <p className="type-caption font-medium text-foreground">
                 {readerPop.mark.readers === 1
                   ? "1 reader highlighted this"
                   : `${readerPop.mark.readers} readers highlighted this`}
@@ -940,8 +939,11 @@ export function Highlight({
               {readerPop.mark.handles.length ? (
                 <p className="mt-0.5 type-caption text-faint-foreground">
                   {readerPop.mark.handles.map((handle) => `@${handle}`).join(", ")}
-                  {readerPop.mark.readers > readerPop.mark.handles.length
-                    ? ` and ${readerPop.mark.readers - readerPop.mark.handles.length} more`
+                  {/* Only readers with a handle can be named, so the shortfall is
+                      counted against `named`, never against `readers`. Counting
+                      the anonymous ones would promise names that do not exist. */}
+                  {readerPop.mark.named > readerPop.mark.handles.length
+                    ? ` and ${readerPop.mark.named - readerPop.mark.handles.length} more`
                     : ""}
                 </p>
               ) : null}
