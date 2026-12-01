@@ -196,52 +196,58 @@ export const saveDocumentTool = (scope: Scope) =>
     execute: async ({ url, kind }) => await addLink(scope.libraryId, url, { kind, origin: "agent" }),
   });
 
-/** Fetch new reading for the reader — the scout, the one tool that reaches past the library. */
+/** Find new reading for the reader — the scout, the one tool that reaches past the library. */
 export const scoutWebTool = (scope: Scope, budget: ToolBudget = { searches: 0, scouts: 0 }) =>
   tool({
     description:
-      "Find new reading and add the best hits to the library. With a topic, search " +
-      "Hacker News and the open web for it, leading with the sources the reader " +
-      "already trusts. With no topic, scout from the reader's own taste: the topics " +
-      "they read, other posts from the sites they have added, their authors, and " +
-      "Hacker News. Each result is fetched, read, summarised and embedded, so it " +
-      "comes back as a real document you can pitch and cite. Search the library " +
-      "first, and scout only what is missing.",
+      "Propose new reading. Searches Hacker News and the open web and returns " +
+      "candidates — a title, a URL and a line of description each. With a topic, it " +
+      "searches for that, leading with the sources the reader already trusts. With no " +
+      "topic, it scouts from the reader's own taste: the topics they read, other posts " +
+      "from the sites they have added, their authors, and Hacker News. **It does not " +
+      "save anything.** Pitch the candidates, and call save_document only for the one " +
+      "the reader picks; saving is what fetches, reads and embeds.",
     inputSchema: z.object({
       query: z
         .string()
         .optional()
         .describe("A topic, in plain words. Omit to scout from the reader's taste."),
-      limit: z.number().int().min(1).max(5).optional(),
+      limit: z.number().int().min(1).max(8).optional(),
     }),
     execute: async ({ query, limit }) => {
       if (budget.scouts >= SCOUT_BUDGET) {
         return {
-          added: [],
+          candidates: [],
           note:
             "Already scouted for this question. Pitch what came back instead of searching again.",
         };
       }
       budget.scouts += 1;
-      const count = limit ?? 3;
-      const outcome = query
+      const count = limit ?? 6;
+      const found = query
         ? await scoutFor(scope, query, { limit: count })
         : await scoutForTaste(scope, { limit: count });
-      if (!outcome) {
+      if (!found) {
         return {
-          added: [],
+          candidates: [],
           note:
             "Nothing to scout from yet: the library has no topics, sources or authors " +
             "to read taste from. Ask the reader for a topic, or offer from the library.",
         };
       }
-      if (outcome.added.length === 0) {
+      if (found.candidates.length === 0) {
         return {
-          ...outcome,
-          note: `Looked ${outcome.via}, found nothing new worth adding. Say so, and offer from the library instead.`,
+          ...found,
+          note: `Looked ${found.via}, found nothing new. Say so, and offer from the library instead.`,
         };
       }
-      return outcome;
+      return {
+        ...found,
+        note:
+          "These are candidates, not saved documents. Pitch the best few in your own " +
+          "words and ask which to save. Call save_document only for the ones the reader " +
+          "chooses; never save a candidate on your own.",
+      };
     },
   });
 

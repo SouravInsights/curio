@@ -148,15 +148,21 @@ address is `agent`; a forward from the reader is `library`, because that is the
 reader adding it. Machine mail (bounces, daemon senders, platform notices) is
 never filed at all.
 
-### The scout reads taste first
+### The scout reads taste first, and only proposes
 
-`scout_web` is not a keyword search. With no topic it reads the reader's taste —
-the topics they read, the **hosts** they have added (so a saved Paul Graham
-piece leads to his other essays), their authors — and searches **Hacker News**
-(Algolia, scored by points and comments) and the reader's own sources via `site:`
-before the open web. With a topic, the same sources are used to aim the search.
-Candidates are deduped by normalized URL against the library, so a scout run
-never re-imports what the reader already has.
+`scout_web` is not a keyword search, and it does not write. With no topic it
+reads the reader's taste — the topics they read, the **hosts** they have added
+(so a saved Paul Graham piece leads to his other essays), their authors — and
+searches **Hacker News** (Algolia, scored by points and comments) and the
+reader's own sources via `site:` before the open web. With a topic, the same
+sources aim the search. It returns **candidates**: a URL, a title, a line of
+description, and where it came from.
+
+A candidate is a guess. Nothing is fetched, read, understood, embedded or
+stored until the reader chooses one and `save_document` runs the pipeline.
+Dedupe is by normalized URL against the library, so a candidate the reader
+already has is never proposed. This is the rule that keeps a scout run from
+spending credits and shelf space on something the reader may never want.
 
 Two rules keep the loop short, because every extra search is another model round
 trip the reader waits through. `search_tool` carries a **per-question budget**

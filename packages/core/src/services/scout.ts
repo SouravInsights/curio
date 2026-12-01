@@ -2,7 +2,6 @@ import { env } from "@curio/core/config";
 import { and, desc, eq, inArray, isNull, ne } from "drizzle-orm";
 import { db } from "@curio/core/db/index";
 import { documents } from "@curio/core/db/schema";
-import { addLink } from "@curio/core/imports/ingest";
 import { webExternalId } from "@curio/core/lib/identity";
 import { getProfile } from "./profile";
 import { listTopics } from "./library";
@@ -51,22 +50,23 @@ export interface ScoutCandidate extends WebResult {
   score: number;
 }
 
-export interface ScoutOutcome {
+export interface ScoutProposal {
   /** What was looked for: the topic, or "your reading" for a taste run. */
   query: string;
   /** How the search was aimed: topic | taste, with the sources that fed it. */
   via: string;
   /** Candidates seen before dedupe and filtering. */
   found: number;
-  /** New or existing documents, each through the pipeline. */
-  added: {
-    documentId: number;
+  /**
+   * The best few, as pointers: a URL, a title, a line of description and where
+   * it came from. **Nothing is fetched, read, understood, embedded or stored.**
+   * The full pipeline runs only when the reader chooses one and it is added.
+   */
+  candidates: {
     url: string;
     title: string;
-    created: boolean;
-    read: string;
-    passages: number;
-    via: string;
+    description: string;
+    via: ScoutCandidate["via"];
   }[];
 }
 
@@ -231,46 +231,36 @@ function topKeys(counts: Map<string, number>, limit: number): string[] {
     .map(([key]) => key);
 }
 
-/** Import candidates through the pipeline, in rank order, concurrently. */
-async function importCandidates(
-  scope: Scope,
+/**
+ * Shape the picked candidates into a proposal. No network, no model, no
+ * database: scouting is a search, and a search result is a pointer, not a
+ * library row.
+ */
+function proposal(
   query: string,
   via: string,
   found: number,
   picked: ScoutCandidate[],
-): Promise<ScoutOutcome> {
-  // Each import is a fetch plus a model call, so a sequential loop turned three
-  // pieces into a minute of silence. They are independent; run them together.
-  const settled = await Promise.allSettled(
-    picked.map(async (candidate) => ({
-      candidate,
-      link: await addLink(scope.libraryId, candidate.url, { kind: "article", origin: "scout" }),
+): ScoutProposal {
+  return {
+    query,
+    via,
+    found,
+    candidates: picked.map(({ url, title, description, via: from }) => ({
+      url,
+      title,
+      description,
+      via: from,
     })),
-  );
-  const added: ScoutOutcome["added"] = [];
-  for (const result of settled) {
-    if (result.status !== "fulfilled") continue;
-    const { candidate, link } = result.value;
-    added.push({
-      documentId: link.id,
-      url: candidate.url,
-      title: candidate.title,
-      created: link.created,
-      read: link.read,
-      passages: link.passages,
-      via: candidate.via,
-    });
-  }
-  return { query, via, found, added };
+  };
 }
 
 /**
  * Rank, drop what the library already holds, and keep the best `want`.
  *
  * Dedupe is by normalized URL, which is the same identity the library uses, so
- * a piece already saved is never imported twice. Existing rows are excluded
- * rather than re-read: a scout run should not re-run the pipeline for something
- * the reader already has.
+ * a piece already saved is never proposed. Existing rows are excluded: proposing
+ * something the reader already has is noise.
  */
 async function rankAndDedupe(
   scope: Scope,
@@ -309,8 +299,8 @@ async function rankAndDedupe(
 export async function scoutForTaste(
   scope: Scope,
   opts: { limit?: number } = {},
-): Promise<ScoutOutcome | null> {
-  const want = Math.max(1, Math.min(opts.limit ?? 3, 5));
+): Promise<ScoutProposal | null> {
+  const want = Math.max(1, Math.min(opts.limit ?? 6, 8));
   const taste = await readerTaste(scope);
   const hasTaste = taste.topics.length > 0 || taste.hosts.length > 0 || taste.authors.length > 0;
   if (!hasTaste) return null;
@@ -347,8 +337,7 @@ export async function scoutForTaste(
   }
 
   const picked = await rankAndDedupe(scope, candidates, want);
-  return importCandidates(
-    scope,
+  return proposal(
     "your reading",
     `taste (${[taste.topics.length ? `${taste.topics.length} topics` : null, taste.hosts.length ? `${taste.hosts.length} sources` : null, taste.authors.length ? `${taste.authors.length} authors` : null, "hacker news"].filter(Boolean).join(", ")})`,
     candidates.length,
@@ -367,8 +356,8 @@ export async function scoutFor(
   scope: Scope,
   query: string,
   opts: { limit?: number } = {},
-): Promise<ScoutOutcome> {
-  const want = Math.max(1, Math.min(opts.limit ?? 3, 5));
+): Promise<ScoutProposal> {
+  const want = Math.max(1, Math.min(opts.limit ?? 6, 8));
   const taste = await readerTaste(scope).catch(
     (): ReaderTaste => ({ topics: [], hosts: [], authors: [], profile: null }),
   );
@@ -390,5 +379,5 @@ export async function scoutFor(
 
   const picked = await rankAndDedupe(scope, candidates, want);
   const via = taste.hosts.length ? "topic + your sources + hacker news" : "topic + hacker news";
-  return importCandidates(scope, query, via, candidates.length, picked);
+  return proposal(query, via, candidates.length, picked);
 }

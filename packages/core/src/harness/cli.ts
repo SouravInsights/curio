@@ -15,7 +15,7 @@ import { buildPlan, deliverPlan, recipientFor, renderPlan, runScheduledPlans } f
 import { inboxConfigured, syncInbox } from "@curio/core/services/inbox";
 import { scoutFor } from "@curio/core/services/scout";
 import { resolveScope } from "@curio/core/harness/scope";
-import { importDocuments, pendingDocuments } from "@curio/core/imports/ingest";
+import { importDocuments, pendingDocuments, addLink } from "@curio/core/imports/ingest";
 import {
   parseBookmarks,
   parseKindleClippings,
@@ -31,7 +31,7 @@ import type { ImportedDocument } from "@curio/core/imports/types";
  *   curio plan [--force] [--deliver]
  *                                 write today's plan; --watch keeps writing it
  *   curio inbox [--watch]         file the mail that arrived at the agent's address
- *   curio scout "query"           find new reading on the web and add it
+ *   curio scout "query"           propose new reading; --save adds them
  *   curio build [--limit 20]      read → understand → embed the pending queue
  *   curio search "query" [--exact]
  *   curio ask "question"          one answer through the real agent [--skill <name>]
@@ -222,18 +222,21 @@ async function main(): Promise<void> {
       const scope = await resolveScope();
       const query = positional.join(" ");
       if (!query) throw new Error('usage: curio scout "what you want to read about" [--limit N]');
-      const outcome = await scoutFor(scope, query, { limit: Number(flags.limit ?? 3) });
-      if (!outcome) {
-        console.log(
-          "Scouting is not configured. Set the Firecrawl connector (SPRITES_FIRECRAWL_URL) " +
-            "or FIRECRAWL_API_KEY.",
-        );
-        return;
+      const found = await scoutFor(scope, query, { limit: Number(flags.limit ?? 6) });
+      console.log(`${found.candidates.length} of ${found.found} candidate(s) for "${found.query}" — ${found.via}`);
+      for (const candidate of found.candidates) {
+        console.log(`\n${candidate.title || candidate.url}\n  ${candidate.url}\n  [${candidate.via}] ${candidate.description}`);
       }
-      console.log(`${outcome.found} candidate(s) for "${outcome.query}"`);
-      for (const doc of outcome.added) {
-        mark(doc.read, doc.url, doc.passages);
-        console.log(`  → document ${doc.documentId}${doc.created ? "" : " (already in library)"}`);
+      // Scouting proposes; saving is explicit. `curio scout "x" --save` runs the
+      // pipeline for the candidates, for a script that has already decided.
+      if (flags.save) {
+        for (const candidate of found.candidates) {
+          const link = await addLink(scope.libraryId, candidate.url, {
+            kind: "article",
+            origin: "scout",
+          });
+          mark(link.read, candidate.url, link.passages);
+        }
       }
       await closeDb();
       return;
@@ -311,7 +314,7 @@ async function main(): Promise<void> {
           "  mcp                 speak MCP over stdio",
           "  plan [--force]      write today's plan [--deliver] [--watch]",
           "  inbox [--watch]     file mail from the agent's address into the library",
-          "  scout <query>       find new reading on the web and add it [--limit N]",
+          "  scout <query>       propose new reading; --save adds them [--limit N]",
           "  build [--limit N]   read → understand → embed the pending queue",
           "  search <query>      hybrid search [--exact] [--kind] [--limit]",
           "  ask <question>      one answer through the real agent [--skill <name>]",
