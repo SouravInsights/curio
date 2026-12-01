@@ -300,11 +300,6 @@ export interface ReaderHighlight {
   readers: number;
   /** Their handles, for readers who already publish. Capped; often empty. */
   handles: string[];
-  /**
-   * How many of those readers have a handle at all. `handles` is capped, so this
-   * is what tells the reader whether the list they see is all of them.
-   */
-  named: number;
 }
 
 /** A marked line in the public feed: the span, and the piece it came from. */
@@ -321,12 +316,6 @@ export interface FeedHighlight {
 
 /** Handles shown per span before the list is cut. */
 const HANDLES_PER_SPAN = 3;
-
-/** Who is behind one span: the handles to show, and how many readers have one. */
-interface Contributors {
-  handles: string[];
-  named: number;
-}
 
 /**
  * What may enter any aggregate.
@@ -380,21 +369,17 @@ async function aggregateSpans(opts: {
     .limit(opts.limit);
 
   if (!rows.length) return [];
-  const contributors = await contributorHandles(
+  const handles = await contributorHandles(
     opts.externalId,
     opts.excludeLibraryId,
     opts.contentHash,
   );
-  return rows.map((row) => {
-    const who = contributors.get(`${row.anchorKey}|${row.occurrence}`);
-    return {
-      quote: row.quote,
-      occurrence: row.occurrence,
-      readers: row.readers,
-      handles: who?.handles ?? [],
-      named: who?.named ?? 0,
-    };
-  });
+  return rows.map((row) => ({
+    quote: row.quote,
+    occurrence: row.occurrence,
+    readers: row.readers,
+    handles: handles.get(`${row.anchorKey}|${row.occurrence}`) ?? [],
+  }));
 }
 
 /**
@@ -445,19 +430,12 @@ export async function readerHighlightsByUrl(
   });
 }
 
-/**
- * The handles behind a document's spans, keyed the way the spans are.
- *
- * `named` counts every reader with a handle, while `handles` stops at
- * `HANDLES_PER_SPAN`. Both are needed: the count is what lets the reader say
- * "and two more" truthfully, and it cannot be derived from a capped list. A
- * reader who marked the same span twice counts once.
- */
+/** The handles behind a document's spans, keyed the way the spans are. */
 async function contributorHandles(
   externalId: string,
   excludeLibraryId: number | null,
   contentHash: string | null,
-): Promise<Map<string, Contributors>> {
+): Promise<Map<string, string[]>> {
   const where = [...shareable(), eq(documents.externalId, externalId), isNotNull(libraries.handle)];
   if (excludeLibraryId !== null) where.push(ne(annotations.libraryId, excludeLibraryId));
   if (contentHash) where.push(eq(documents.contentHash, contentHash));
@@ -473,20 +451,13 @@ async function contributorHandles(
     .innerJoin(libraries, eq(libraries.id, annotations.libraryId))
     .where(and(...where));
 
-  const bySpan = new Map<string, { seen: Set<string>; handles: string[] }>();
+  const out = new Map<string, string[]>();
   for (const row of rows) {
     if (!row.handle) continue;
     const key = `${row.anchorKey}|${row.occurrence}`;
-    const entry = bySpan.get(key) ?? { seen: new Set<string>(), handles: [] };
-    if (entry.seen.has(row.handle)) continue;
-    entry.seen.add(row.handle);
-    if (entry.handles.length < HANDLES_PER_SPAN) entry.handles.push(row.handle);
-    bySpan.set(key, entry);
-  }
-
-  const out = new Map<string, Contributors>();
-  for (const [key, entry] of bySpan) {
-    out.set(key, { handles: entry.handles, named: entry.seen.size });
+    const list = out.get(key) ?? [];
+    if (list.length < HANDLES_PER_SPAN && !list.includes(row.handle)) list.push(row.handle);
+    out.set(key, list);
   }
   return out;
 }

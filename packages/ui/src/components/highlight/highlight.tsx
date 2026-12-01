@@ -102,8 +102,6 @@ export interface ReaderMark {
   readers: number;
   /** Their handles, for readers who already publish. Capped at three. */
   handles: string[];
-  /** How many readers have a handle at all, so "and two more" can be true. */
-  named: number;
 }
 
 interface Props {
@@ -744,10 +742,17 @@ export function Highlight({
       const occurrence = full.slice(0, startGlobal).split(quote).length - 1;
 
       window.getSelection()?.removeAllRanges();
-      setMarks((all) => [
-        ...cut(all, para, text, start, end, () => nextId.current++),
-        { id, para, start, end, hue },
-      ]);
+      const survivors = cut(live.current.marks, para, text, start, end, () => nextId.current++);
+      // A mark this one swallowed whole is gone from the page, so it has to be
+      // gone from the library too. `cut` only returns what survives; leaving the
+      // dropped mark's row behind means the next sync pulls it back and the
+      // reader is left with two marks over one span, which no gesture can make.
+      for (const m of live.current.marks) {
+        if (m.para !== para || m.end <= start || m.start >= end) continue;
+        if (survivors.some((s) => s.id === m.id)) continue;
+        if (m.rowId) onDelete?.(m.rowId);
+      }
+      setMarks([...survivors, { id, para, start, end, hue }]);
       request(id, { ink: base(para), wash: CLEAR }, hue, under);
       setOpen({ kind: "edit", id, viaKey: false, anchor: anchorForMark(id) });
 
@@ -939,12 +944,6 @@ export function Highlight({
               {readerPop.mark.handles.length ? (
                 <p className="mt-0.5 type-caption text-faint-foreground">
                   {readerPop.mark.handles.map((handle) => `@${handle}`).join(", ")}
-                  {/* Only readers with a handle can be named, so the shortfall is
-                      counted against `named`, never against `readers`. Counting
-                      the anonymous ones would promise names that do not exist. */}
-                  {readerPop.mark.named > readerPop.mark.handles.length
-                    ? ` and ${readerPop.mark.named - readerPop.mark.handles.length} more`
-                    : ""}
                 </p>
               ) : null}
               {onToggleReaderMarks ? (

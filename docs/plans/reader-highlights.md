@@ -125,10 +125,23 @@ the margin, not a link. Clicking one opens the count, up to three names, and the
 switch that turns the layer off.
 
 The popover carries no quote. It is anchored to the line that was clicked, so
-the words are already on screen; repeating them only makes the card taller. Three
-names is the cap, and the service returns the true count of named readers
-alongside the capped list, so "and two more" counts readers who can actually be
-named rather than the anonymous ones the count line already covers.
+the words are already on screen; repeating them only makes the card taller.
+
+## One mark per reader per span
+
+A reader cannot mark the same line twice, and the two places that could produce
+one are closed:
+
+- Selecting a span that already carries your own mark opens that mark for editing
+  rather than making a second one.
+- Selecting a span that *overlaps* one of your marks cuts the older one down. The
+  piece it swallows whole is now deleted, not just dropped from the page. Leaving
+  the row behind resurrected it on the next sync and left two marks over one
+  span, which no gesture could make and no gesture could remove.
+
+The count is still `count(distinct library_id)`. That is not a defence against
+duplicates, it is the definition: the question is how many readers marked this,
+and readers is the unit, not rows.
 
 It draws in the same per-paragraph layer the bars use, from the same located
 spans, so there is one place that knows where a mark sits on screen.

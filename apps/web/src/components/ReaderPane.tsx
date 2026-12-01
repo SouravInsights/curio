@@ -122,7 +122,6 @@ export function ReaderPane({
         occurrence: mark.occurrence,
         readers: mark.readers,
         handles: mark.handles,
-        named: mark.named,
       })),
     [readerHighlights],
   );
