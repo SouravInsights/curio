@@ -11,6 +11,7 @@ import {
 } from "@curio/ui/components/ui/command";
 import {
   Archive,
+  ArrowCounterClockwise,
   ArrowSquareOut,
   CheckCircle,
   CornersOut,
@@ -58,6 +59,7 @@ export function CommandPaletteView({
   onMarkRead,
   onToggleAsk,
   onRunCapability,
+  onUndo,
   onToggleFocus,
   onToggleTheme,
   onClose,
@@ -77,6 +79,7 @@ export function CommandPaletteView({
   onMarkRead: () => void;
   onToggleAsk: () => void;
   onRunCapability: (prompt: string) => void;
+  onUndo: () => void;
   onToggleFocus: () => void;
   onToggleTheme: () => void;
   onClose: () => void;
@@ -186,6 +189,11 @@ export function CommandPaletteView({
           <Sparkle />
           Ask Curio
           <CommandShortcut>{keyFor("ask")}</CommandShortcut>
+        </CommandItem>
+        <CommandItem onSelect={run(onUndo)}>
+          <ArrowCounterClockwise />
+          Undo the last change
+          <CommandShortcut>{keyFor("undo")}</CommandShortcut>
         </CommandItem>
         {/* The agent's jobs, reachable from anywhere the palette opens. Pick one
             and it opens the Ask page on a new conversation and runs it. */}

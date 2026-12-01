@@ -81,11 +81,29 @@ export interface MetaRow {
   value: unknown;
 }
 
+/**
+ * One pending undo, as the ledger stores it.
+ *
+ * The entry is the *inverse* of a write: the read state or star to put back.
+ * `label` is the sentence the History popover and the toast show. The ledger is
+ * capped and lives beside the library, so a reload keeps the history and a
+ * sign-out drops it with everything else.
+ */
+export interface UndoRow {
+  id: string;
+  label: string;
+  at: number;
+  documentId: number;
+  readState?: string;
+  favorite?: boolean;
+}
+
 export class CurioDb extends Dexie {
   annotations!: Table<LocalAnnotation, string>;
   items!: Table<LocalItem, number>;
   outbox!: Table<OutboxRow, number>;
   meta!: Table<MetaRow, string>;
+  undo!: Table<UndoRow, string>;
 
   constructor(userId: string) {
     super(`curio-${userId}`);
@@ -101,6 +119,10 @@ export class CurioDb extends Dexie {
     // v3: the link-category taxonomy is retired; topics are the only browse axis.
     this.version(3).stores({
       items: "id, readState, favorite, kind, addedAt, updatedAt",
+    });
+    // v4: the undo ledger — the reversible writes, newest first, per identity.
+    this.version(4).stores({
+      undo: "id, at, documentId",
     });
   }
 }

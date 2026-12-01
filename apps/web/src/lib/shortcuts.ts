@@ -14,6 +14,7 @@
  */
 export type ShortcutId =
   | "palette"
+  | "undo"
   | "ask"
   | "next"
   | "previous"
@@ -58,6 +59,7 @@ export interface Shortcut {
 
 export const SHORTCUTS: Shortcut[] = [
   { id: "palette", label: "Search or run a command", keys: "⌘K", key: "k", mod: true, alt: ["/"], group: "General" },
+  { id: "undo", label: "Undo the last change", keys: "⌘Z", key: "z", mod: true, group: "General" },
   // `?` is Shift+/ on a US layout — secretly a chord. H is the no-shift door.
   { id: "help", label: "Keyboard shortcuts", keys: "?", key: "?", alt: ["h"], group: "General" },
   { id: "ask", label: "Ask Curio", keys: "A", key: "a", group: "Document" },

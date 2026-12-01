@@ -16,6 +16,7 @@ import {
   type AgentStep,
 } from "@/lib/api";
 import { patchItem } from "@/lib/local/items";
+import { dismissUndo, recordUndo } from "@/lib/undo";
 import { useLocal } from "@/lib/local/provider";
 import { useSuggestions, useThreadById } from "@/lib/queries";
 import { CurioComposer } from "./CurioComposer";
@@ -158,6 +159,23 @@ export function CurioChat({
         ...prev,
         { role: "assistant", text: answer, sources: found, actions: wrote, steps: worked },
       ]);
+      // Log every reversible write the agent made, once the turn is done, so the
+      // header's History popover and ⌘Z cover it beside the inline strip.
+      if (db) {
+        for (const action of wrote) {
+          if (
+            action.kind === "read_state" &&
+            action.documentId !== undefined &&
+            typeof action.previousState === "string"
+          ) {
+            void recordUndo(db, {
+              label: action.label,
+              documentId: action.documentId,
+              readState: action.previousState,
+            });
+          }
+        }
+      }
     } catch (e) {
       if (!(e instanceof DOMException && e.name === "AbortError")) {
         setError(
@@ -185,6 +203,11 @@ export function CurioChat({
     if (action.kind !== "read_state" || action.documentId === undefined) return;
     if (!db || !sync) return;
     void patchItem(db, sync, action.documentId, { readState: action.previousState ?? "unread" });
+    // The global ledger logged this write; drop its entry so History does not
+    // offer to undo it twice.
+    if (action.previousState) {
+      void dismissUndo(db, { documentId: action.documentId, readState: action.previousState });
+    }
     setUndone((prev) => new Set(prev).add(action.id));
     // The plan and its suggestions were written from the old state.
     void client.invalidateQueries({ queryKey: ["plan"] });

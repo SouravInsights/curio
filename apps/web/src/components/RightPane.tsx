@@ -37,6 +37,7 @@ import { AgentActionStrip, AgentActivity } from "./curio/CurioConversation";
 import type { LocalAnnotation } from "@/lib/local/db";
 import { patchItem, type ReaderDoc } from "@/lib/local/items";
 import { useLocal } from "@/lib/local/provider";
+import { dismissUndo, recordUndo } from "@/lib/undo";
 import { useConnections, useThread } from "@/lib/queries";
 
 interface Turn {
@@ -209,6 +210,22 @@ export function RightPane({
         ...prev,
         { role: "assistant", text: answer, sources: found, actions: wrote, steps: worked },
       ]);
+      // Log the reversible writes for the global History popover and ⌘Z.
+      if (db) {
+        for (const action of wrote) {
+          if (
+            action.kind === "read_state" &&
+            action.documentId !== undefined &&
+            typeof action.previousState === "string"
+          ) {
+            void recordUndo(db, {
+              label: action.label,
+              documentId: action.documentId,
+              readState: action.previousState,
+            });
+          }
+        }
+      }
       // The turn may have drawn an edge; the Connections tab should see it.
       void client.invalidateQueries({ queryKey: ["connections", doc.id] });
     } catch (e) {
@@ -234,6 +251,9 @@ export function RightPane({
     if (action.kind !== "read_state" || action.documentId === undefined) return;
     if (!db || !sync) return;
     void patchItem(db, sync, action.documentId, { readState: action.previousState ?? "unread" });
+    if (action.previousState) {
+      void dismissUndo(db, { documentId: action.documentId, readState: action.previousState });
+    }
     setUndone((prev) => new Set(prev).add(action.id));
   }
 

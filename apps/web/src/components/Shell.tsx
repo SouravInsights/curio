@@ -83,6 +83,9 @@ import { track, trackOnce } from "@/lib/track";
 import { GuestNote } from "./GuestNote";
 import { GuestGate } from "./GuestGate";
 import { useBody, prefetchBody } from "@/lib/local/content";
+import { announceUndo, undoLatest, undoRow, useUndoHistory } from "@/lib/undo";
+import type { UndoRow } from "@/lib/local/db";
+import { UndoHistoryButton } from "./UndoHistory";
 import { createMark, recolorMark, removeMark, useDocumentMarks } from "@/lib/local/annotations";
 import {
   patchItem,
@@ -313,6 +316,8 @@ export function Shell() {
   // Local truth: the list, the marks, and the outbox they write through. The
   // document body is the one thing cached separately.
   const { db, sync, content } = useLocal();
+  /** The reversible writes, newest first, for the header's History popover. */
+  const undoHistory = useUndoHistory(db);
   // What the guest has actually done: the nudge signal. Always called; empty
   // for a signed-in reader.
   const guestSignal = useGuestSignal(guest ? db : null);
@@ -775,6 +780,9 @@ export function Shell() {
         case "palette":
           setPaletteOpen((open) => !open);
           break;
+        case "undo":
+          handleUndoLatest();
+          break;
         case "ask":
         case "rail":
           setAskOpen((open) => !open);
@@ -911,16 +919,39 @@ export function Shell() {
 
   function handleToggleFavorite() {
     if (!doc || !db || !sync) return;
-    void patchItem(db, sync, doc.id, { favorite: !doc.favorite });
+    const next = !doc.favorite;
+    const title = doc.title || "the piece";
+    announceUndo(
+      db,
+      sync,
+      { label: `${next ? "Starred" : "Unstarred"} ${title}`, documentId: doc.id, favorite: doc.favorite },
+      next ? `Starred ${title}.` : `Removed the star from ${title}.`,
+    );
+    void patchItem(db, sync, doc.id, { favorite: next });
   }
 
   function handleMarkRead() {
     if (!doc || !db || !sync) return;
-    void patchItem(db, sync, doc.id, { readState: doc.readState === "read" ? "unread" : "read" });
+    const next = doc.readState === "read" ? "unread" : "read";
+    const title = doc.title || "the piece";
+    announceUndo(
+      db,
+      sync,
+      { label: `Marked ${title} ${next}`, documentId: doc.id, readState: doc.readState },
+      `Marked ${title} ${next}.`,
+    );
+    void patchItem(db, sync, doc.id, { readState: next });
   }
 
   function handleArchive() {
     if (selectedId == null || !db || !sync) return;
+    const title = doc?.title || "the piece";
+    announceUndo(
+      db,
+      sync,
+      { label: `Archived ${title}`, documentId: selectedId, readState: doc?.readState ?? "unread" },
+      `Archived ${title}.`,
+    );
     // The row leaves the list on the next tick; move the selection off it first.
     setSelectedId(items.find((row) => row.id !== selectedId)?.id ?? null);
     void patchItem(db, sync, selectedId, { readState: "archived" });
@@ -928,7 +959,30 @@ export function Shell() {
 
   function handleUnarchive() {
     if (selectedId == null || !db || !sync) return;
+    const title = doc?.title || "the piece";
+    announceUndo(
+      db,
+      sync,
+      { label: `Unarchived ${title}`, documentId: selectedId, readState: "archived" },
+      `Unarchived ${title}.`,
+    );
     void patchItem(db, sync, selectedId, { readState: "unread" });
+  }
+
+  /** Put one logged write back from the History popover. */
+  function handleUndoRow(row: UndoRow) {
+    if (!db || !sync) return;
+    void undoRow(db, sync, row);
+    toast(`Undid: ${row.label}`);
+  }
+
+  /** ⌘Z and the palette's Undo: the newest write, whatever it was. */
+  function handleUndoLatest() {
+    if (!db || !sync) return;
+    void undoLatest(db, sync).then((row) => {
+      if (row) toast(`Undid: ${row.label}`);
+      else toast("Nothing to undo.");
+    });
   }
 
   function handleRecolor(clientId: string, hue: number) {
@@ -1272,6 +1326,7 @@ export function Shell() {
             chooseView("curio");
             setPendingAsk(prompt);
           }}
+          onUndo={handleUndoLatest}
           onToggleFocus={toggleFocusMode}
           onToggleTheme={() => {
             toggleTheme();
@@ -1355,14 +1410,17 @@ export function Shell() {
               <div className="flex h-full min-h-0 flex-col">
                 <header className="header-bar flex shrink-0 items-center justify-between gap-2 border-b border-border bg-sidebar px-3">
                   <h1 className="type-heading truncate">Ask Curio</h1>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label="Past conversations"
-                    onClick={() => setChatsOpen(true)}
-                  >
-                    <ClockCounterClockwise className="h-4 w-4" />
-                  </Button>
+                  <div className="flex items-center gap-1">
+                    <UndoHistoryButton entries={undoHistory} onUndo={handleUndoRow} />
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label="Past conversations"
+                      onClick={() => setChatsOpen(true)}
+                    >
+                      <ClockCounterClockwise className="h-4 w-4" />
+                    </Button>
+                  </div>
                 </header>
                 <div className="min-h-0 flex-1">
                   <CurioChat
@@ -1784,6 +1842,10 @@ export function Shell() {
                 </div>
 
                 <div className="flex items-center gap-2">
+                  {/* Undo lives in the app header, not the reader toolbar, so it
+                      is on screen on the Ask page too — where the agent most
+                      often changes something. */}
+                  <UndoHistoryButton entries={undoHistory} onUndo={handleUndoRow} />
                   {!isSettings && !isCurio && !isToday && !isDiscover ? (
                     <ReaderToolbar
                       doc={doc}
