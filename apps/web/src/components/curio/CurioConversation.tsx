@@ -1,14 +1,16 @@
 "use client";
 
-import { ArrowRight, Copy } from "@phosphor-icons/react";
+import { ArrowRight, ArrowCounterClockwise, Copy } from "@phosphor-icons/react";
 import { Curio } from "@curio/ui/components/curio/mascot";
+import { cn } from "@curio/ui/lib/utils";
 import { Markdown } from "../Markdown";
-import type { AgentSource } from "@/lib/api";
+import type { AgentAction, AgentSource } from "@/lib/api";
 
 export interface CurioTurn {
   role: "user" | "assistant";
   text: string;
   sources?: AgentSource[];
+  actions?: AgentAction[];
 }
 
 /**
@@ -37,6 +39,9 @@ export function CurioTranscript({
   turns,
   streaming,
   liveSources,
+  liveActions,
+  undone,
+  onUndo,
   phase,
   error,
   busy,
@@ -47,6 +52,10 @@ export function CurioTranscript({
   /** The answer being streamed right now, not yet a turn. */
   streaming: string;
   liveSources: AgentSource[];
+  liveActions: AgentAction[];
+  /** Tool call ids whose action has already been undone. */
+  undone: Set<string>;
+  onUndo: (action: AgentAction) => void;
   phase: string | null;
   error: string;
   busy: boolean;
@@ -68,13 +77,24 @@ export function CurioTranscript({
             key={index}
             text={turn.text}
             sources={turn.sources ?? []}
+            actions={turn.actions ?? []}
+            undone={undone}
+            onUndo={onUndo}
             onOpenSource={onOpenSource}
           />
         ),
       )}
 
       {streaming ? (
-        <AssistantTurn text={streaming} sources={liveSources} onOpenSource={onOpenSource} live />
+        <AssistantTurn
+          text={streaming}
+          sources={liveSources}
+          actions={liveActions}
+          undone={undone}
+          onUndo={onUndo}
+          onOpenSource={onOpenSource}
+          live
+        />
       ) : null}
 
       {busy && !streaming ? (
@@ -105,11 +125,17 @@ export function CurioTranscript({
 function AssistantTurn({
   text,
   sources,
+  actions,
+  undone,
+  onUndo,
   onOpenSource,
   live = false,
 }: {
   text: string;
   sources: AgentSource[];
+  actions: AgentAction[];
+  undone: Set<string>;
+  onUndo: (action: AgentAction) => void;
   onOpenSource: (source: AgentSource) => void;
   live?: boolean;
 }) {
@@ -119,6 +145,10 @@ function AssistantTurn({
         <div className="answer-prose prose prose-neutral max-w-none dark:prose-invert">
           <Markdown anchors={false}>{text}</Markdown>
         </div>
+      ) : null}
+
+      {actions.length ? (
+        <AgentActionStrip actions={actions} undone={undone} onUndo={onUndo} />
       ) : null}
 
       {text && sources.length ? (
@@ -178,6 +208,55 @@ function AssistantTurn({
   );
 }
 
+/**
+ * What the agent changed, under the answer. A reading-state change is the one
+ * action with a way back: the row carries the state it replaced, so Undo puts
+ * the library back the way it was. Every other write is shown, not reversed.
+ */
+export function AgentActionStrip({
+  actions,
+  undone,
+  onUndo,
+}: {
+  actions: AgentAction[];
+  undone: Set<string>;
+  onUndo: (action: AgentAction) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-1 rounded-[var(--radius-card)] border border-border/70 bg-foreground/[0.02] px-3 py-2">
+      {actions.map((action) => {
+        const isUndone = undone.has(action.id);
+        const reversible = action.kind === "read_state" && action.documentId !== undefined;
+        return (
+          <div key={action.id} className="flex items-center gap-2">
+            <span
+              className={cn(
+                "min-w-0 flex-1 truncate type-caption",
+                isUndone ? "text-faint-foreground line-through" : "text-muted-foreground",
+              )}
+            >
+              {action.label}
+            </span>
+            {reversible && !isUndone ? (
+              <button
+                type="button"
+                onClick={() => onUndo(action)}
+                className="flex flex-none items-center gap-1 rounded-[var(--radius-control)] px-1.5 py-0.5 type-caption text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
+              >
+                <ArrowCounterClockwise className="h-3 w-3" />
+                Undo
+              </button>
+            ) : null}
+            {isUndone ? (
+              <span className="flex-none type-caption text-faint-foreground">Undone</span>
+            ) : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 /** The whole conversation as markdown, for pasting into a note. */
 export function transcriptAsMarkdown(turns: CurioTurn[]): string {
   return turns
@@ -188,7 +267,10 @@ export function transcriptAsMarkdown(turns: CurioTurn[]): string {
             .map((s) => `- ${s.title || `Document ${s.documentId}`} (lines ${s.startLine}–${s.endLine})`)
             .join("\n")}`
         : "";
-      return `${heading}\n\n${turn.text}${sources}`;
+      const actions = turn.actions?.length
+        ? `\n\nActions:\n${turn.actions.map((a) => `- ${a.label}`).join("\n")}`
+        : "";
+      return `${heading}\n\n${turn.text}${sources}${actions}`;
     })
     .join("\n\n---\n\n");
 }

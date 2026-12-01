@@ -431,9 +431,30 @@ export interface AgentSource {
   snippet: string;
 }
 
+/**
+ * A write the agent made while answering. The transcript shows these as actions
+ * under the answer, and a reading-state change carries the state it replaced so
+ * the UI can offer an undo.
+ */
+export interface AgentAction {
+  /** The tool call id, unique within the turn. Keys the undone set. */
+  id: string;
+  kind: "read_state" | "annotation" | "connection" | "saved";
+  /** The sentence shown on the action strip. */
+  label: string;
+  /** Present on a read-state change: the document it moved. */
+  documentId?: number;
+  /** The state to restore on undo. Null when the document could not be read. */
+  previousState?: string | null;
+  /** The state the agent wrote. */
+  readState?: string;
+}
+
 export interface AskHandlers {
   onDelta?: (text: string) => void;
   onSources?: (sources: AgentSource[]) => void;
+  /** Writes the agent made, as they happen. */
+  onActions?: (actions: AgentAction[]) => void;
   /** What the agent is doing right now, or null once the answer starts. */
   onPhase?: (phase: string | null) => void;
   /** Abort the stream — the composer's stop button. */
@@ -441,14 +462,31 @@ export interface AskHandlers {
 }
 
 /** A plain-language label for the wait a tool call creates. */
-function phaseForTool(tool: string | undefined): string {
+function phaseForTool(tool: string | undefined, input: unknown): string {
+  const query =
+    input && typeof input === "object" && typeof (input as { query?: unknown }).query === "string"
+      ? (input as { query: string }).query
+      : null;
+  const host = (() => {
+    const url =
+      input && typeof input === "object" && typeof (input as { url?: unknown }).url === "string"
+        ? (input as { url: string }).url
+        : null;
+    if (!url) return null;
+    try {
+      return new URL(url).hostname.replace(/^www\./, "");
+    } catch {
+      return null;
+    }
+  })();
+
   switch (tool) {
     case "search_library":
-      return "Searching the library…";
+      return query ? `Searching for “${query}”…` : "Searching the library…";
     case "read_passage":
       return "Reading…";
     case "search_annotations":
-      return "Reading your marks…";
+      return query ? `Reading your marks on “${query}”…` : "Reading your marks…";
     case "list_library":
       return "Looking through your library…";
     case "get_document":
@@ -457,8 +495,84 @@ function phaseForTool(tool: string | undefined): string {
       return "Reading the shape of your library…";
     case "review_queue":
       return "Finding what is due…";
+    case "scout_web":
+      return query ? `Scouting the web for “${query}”…` : "Scouting the web…";
+    case "plan_reading":
+      return "Writing today's plan…";
+    case "save_document":
+      return host ? `Saving ${host}…` : "Saving that link…";
+    case "save_note":
+      return "Writing that into your library…";
+    case "save_annotation":
+      return "Saving your note…";
+    case "connect":
+      return "Drawing a connection…";
+    case "set_read_state":
+      return "Updating your library…";
+    case "use_skill":
+      return "Picking a playbook…";
     default:
       return "Working…";
+  }
+}
+
+/** A tool output, normalised into the action the transcript shows. */
+function actionFrom(tool: string | undefined, output: unknown, id: string): AgentAction | null {
+  if (!output || typeof output !== "object") return null;
+  const o = output as Record<string, unknown>;
+
+  if (tool === "set_read_state") {
+    const documentId = typeof o.documentId === "number" ? o.documentId : undefined;
+    const readState = typeof o.readState === "string" ? o.readState : undefined;
+    if (documentId === undefined || !readState) return null;
+    const title = typeof o.title === "string" && o.title ? o.title : `Document ${documentId}`;
+    return {
+      id,
+      kind: "read_state",
+      documentId,
+      readState,
+      previousState: typeof o.previousState === "string" ? o.previousState : null,
+      label: labelReadState(readState, title),
+    };
+  }
+
+  if (tool === "save_annotation") {
+    const saved = o.saved as { documentId?: number; kind?: string } | undefined;
+    if (!saved || typeof saved.documentId !== "number") return null;
+    return {
+      id,
+      kind: "annotation",
+      documentId: saved.documentId,
+      label: saved.kind === "note" ? "Saved a note" : "Saved a highlight",
+    };
+  }
+
+  if (tool === "connect") {
+    return { id, kind: "connection", label: "Drew a connection" };
+  }
+
+  if (tool === "save_document") {
+    return { id, kind: "saved", label: "Saved a link" };
+  }
+
+  if (tool === "save_note") {
+    return { id, kind: "saved", label: "Wrote a note into the library" };
+  }
+
+  return null;
+}
+
+/** The action strip's sentence for one reading-state change. */
+function labelReadState(state: string, title: string): string {
+  switch (state) {
+    case "archived":
+      return `Archived ${title}`;
+    case "reading":
+      return `Marked ${title} as reading`;
+    case "read":
+      return `Marked ${title} as read`;
+    default:
+      return `Moved ${title} back to unread`;
   }
 }
 
@@ -568,7 +682,9 @@ export async function ask(
   // call id. Track the pair so a result can be read as the tool that made it.
   const toolNames = new Map<string, string>();
   const sources = new Map<string, AgentSource>();
+  const actions = new Map<string, AgentAction>();
   const emit = () => handlers.onSources?.([...sources.values()]);
+  const emitActions = () => handlers.onActions?.([...actions.values()]);
 
   // The answer only starts after the model decides to search, the tool runs and
   // the model writes its first token — ten seconds of nothing, without this.
@@ -590,6 +706,7 @@ export async function ask(
         delta?: string;
         toolCallId?: string;
         toolName?: string;
+        input?: unknown;
         output?: unknown;
       };
       try {
@@ -602,12 +719,18 @@ export async function ask(
         handlers.onDelta?.(part.delta);
       } else if (part.type === "tool-input-available" && part.toolCallId && part.toolName) {
         toolNames.set(part.toolCallId, part.toolName);
-        handlers.onPhase?.(phaseForTool(part.toolName));
+        handlers.onPhase?.(phaseForTool(part.toolName, part.input));
       } else if (part.type === "tool-output-available" && part.toolCallId) {
-        for (const source of citationsFrom(toolNames.get(part.toolCallId), part.output)) {
+        const tool = toolNames.get(part.toolCallId);
+        for (const source of citationsFrom(tool, part.output)) {
           sources.set(`${source.documentId}:${source.startLine}:${source.endLine}`, source);
         }
         emit();
+        const action = actionFrom(tool, part.output, part.toolCallId);
+        if (action) {
+          actions.set(part.toolCallId, action);
+          emitActions();
+        }
         handlers.onPhase?.("Writing…");
       }
     }

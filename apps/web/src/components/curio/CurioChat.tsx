@@ -2,11 +2,15 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Copy, DotsThree, Plus } from "@phosphor-icons/react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Curio } from "@curio/ui/components/curio/mascot";
 import { Popover, PopoverContent, PopoverTrigger } from "@curio/ui/components/ui/popover";
-import { ask, type AgentSource } from "@/lib/api";
+import { ask, type AgentAction, type AgentSource } from "@/lib/api";
+import { patchItem } from "@/lib/local/items";
+import { useLocal } from "@/lib/local/provider";
 import { useSuggestions, useThreadById } from "@/lib/queries";
 import { CurioComposer } from "./CurioComposer";
+import { CurioActions } from "./CurioActions";
 import { CurioTranscript, transcriptAsMarkdown, type CurioTurn } from "./CurioConversation";
 import { SuggestionRows } from "./SuggestionRows";
 
@@ -37,11 +41,15 @@ export function CurioChat({
   onOpenSource: (source: AgentSource) => void;
 }) {
   const suggestions = useSuggestions();
+  const { db, sync } = useLocal();
+  const client = useQueryClient();
 
   const [input, setInput] = useState("");
   const [turns, setTurns] = useState<CurioTurn[]>([]);
   const [streaming, setStreaming] = useState("");
   const [sources, setSources] = useState<AgentSource[]>([]);
+  const [liveActions, setLiveActions] = useState<AgentAction[]>([]);
+  const [undone, setUndone] = useState<Set<string>>(new Set());
   const [phase, setPhase] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -81,6 +89,7 @@ export function CurioChat({
     setError("");
     setStreaming("");
     setSources([]);
+    setLiveActions([]);
     setInput("");
     setTurns((prev) => [...prev, { role: "user", text: q }]);
 
@@ -88,6 +97,7 @@ export function CurioChat({
     controller.current = abort;
     let answer = "";
     let found: AgentSource[] = [];
+    let wrote: AgentAction[] = [];
 
     try {
       const id = await ask(threadId ? { threadId } : {}, q, {
@@ -100,13 +110,23 @@ export function CurioChat({
           found = next;
           setSources(next);
         },
+        onActions: (next) => {
+          wrote = next;
+          setLiveActions(next);
+          // A reading-state change landed on the server; pull it into the local
+          // library so the list and the reader agree without a manual refresh.
+          if (next.some((action) => action.kind === "read_state")) void sync?.run();
+        },
         onPhase: setPhase,
       });
       if (id && id !== threadId) {
         seededFor.current = id;
         onThreadCreated(id);
       }
-      setTurns((prev) => [...prev, { role: "assistant", text: answer, sources: found }]);
+      setTurns((prev) => [
+        ...prev,
+        { role: "assistant", text: answer, sources: found, actions: wrote },
+      ]);
     } catch (e) {
       if (!(e instanceof DOMException && e.name === "AbortError")) {
         setError(
@@ -117,10 +137,25 @@ export function CurioChat({
     } finally {
       setStreaming("");
       setSources([]);
+      setLiveActions([]);
       setPhase(null);
       setBusy(false);
       controller.current = null;
     }
+  }
+
+  /**
+   * Put a reading-state change back. The action carries the state the agent
+   * replaced, so undo is the same local write the reader would make by hand:
+   * the local row updates first and the patch queues behind it.
+   */
+  function undoAction(action: AgentAction) {
+    if (action.kind !== "read_state" || action.documentId === undefined) return;
+    if (!db || !sync) return;
+    void patchItem(db, sync, action.documentId, { readState: action.previousState ?? "unread" });
+    setUndone((prev) => new Set(prev).add(action.id));
+    // The plan and its suggestions were written from the old state.
+    void client.invalidateQueries({ queryKey: ["plan"] });
   }
 
   function stop() {
@@ -173,6 +208,9 @@ export function CurioChat({
               turns={turns}
               streaming={streaming}
               liveSources={sources}
+              liveActions={liveActions}
+              undone={undone}
+              onUndo={undoAction}
               phase={phase}
               error={error}
               busy={busy}
@@ -195,7 +233,7 @@ export function CurioChat({
           </div>
         </>
       ) : (
-        <div className="flex flex-1 flex-col justify-center gap-8 overflow-y-auto px-1 py-6">
+        <div className="flex flex-1 flex-col justify-center gap-7 overflow-y-auto px-1 py-6">
           <div className="flex flex-col items-center gap-3 py-3 text-center">
             <Curio size={96} />
             <div className="flex flex-col gap-1">
@@ -206,9 +244,17 @@ export function CurioChat({
             </div>
           </div>
 
+          {/* The fixed doors first, so every capability is discoverable; the
+              library's own questions below are the fast path once you know what
+              to ask. */}
+          <CurioActions onPick={send} disabled={busy} />
+
           <div className="flex flex-col gap-3">
             {chips.length ? (
-              <SuggestionRows suggestions={chips} onPick={send} disabled={busy} />
+              <>
+                <h2 className="type-label text-center text-faint-foreground">Or ask about your library</h2>
+                <SuggestionRows suggestions={chips} onPick={send} disabled={busy} />
+              </>
             ) : null}
             <p className="text-center text-xs leading-relaxed text-muted-foreground">
               Your other agents can read the same library. Point an MCP client at it, or call the API.
