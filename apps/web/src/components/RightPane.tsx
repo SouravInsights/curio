@@ -21,10 +21,19 @@ import { Curio } from "@curio/ui/components/curio/mascot";
 import { HUES } from "@curio/ui/lib/highlight-palette";
 import { useQueryClient } from "@tanstack/react-query";
 import { keyFor } from "@/lib/shortcuts";
-import { ask, type AgentAction, type AgentSource } from "@/lib/api";
+import {
+  actionsFromTrace,
+  ask,
+  sourcesFromTrace,
+  stepsFromTrace,
+  traceFromParts,
+  type AgentAction,
+  type AgentSource,
+  type AgentStep,
+} from "@/lib/api";
 import { Markdown } from "./Markdown";
 import { CurioComposer } from "./curio/CurioComposer";
-import { AgentActionStrip } from "./curio/CurioConversation";
+import { AgentActionStrip, AgentActivity } from "./curio/CurioConversation";
 import type { LocalAnnotation } from "@/lib/local/db";
 import { patchItem, type ReaderDoc } from "@/lib/local/items";
 import { useLocal } from "@/lib/local/provider";
@@ -35,6 +44,7 @@ interface Turn {
   text: string;
   sources?: AgentSource[];
   actions?: AgentAction[];
+  steps?: AgentStep[];
 }
 
 /** How an edge reads in the list. The raw kind is the data; this is the word. */
@@ -123,6 +133,7 @@ export function RightPane({
   const [streaming, setStreaming] = useState("");
   const [sources, setSources] = useState<AgentSource[]>([]);
   const [liveActions, setLiveActions] = useState<AgentAction[]>([]);
+  const [liveSteps, setLiveSteps] = useState<AgentStep[]>([]);
   const [undone, setUndone] = useState<Set<string>>(new Set());
   const [phase, setPhase] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -139,7 +150,16 @@ export function RightPane({
     loadedFor.current = doc.id;
     setTurns(
       thread.data.messages
-        .map((message) => ({ role: message.role, text: textOf(message.parts) }))
+        .map((message) => {
+          const trace = traceFromParts(message.parts);
+          return {
+            role: message.role,
+            text: textOf(message.parts),
+            sources: trace.length ? sourcesFromTrace(trace) : undefined,
+            actions: trace.length ? actionsFromTrace(trace) : undefined,
+            steps: trace.length ? stepsFromTrace(trace) : undefined,
+          };
+        })
         .filter((turn) => turn.text),
     );
   }, [doc, thread.data]);
@@ -152,6 +172,7 @@ export function RightPane({
     setStreaming("");
     setSources([]);
     setLiveActions([]);
+    setLiveSteps([]);
     setQuestion("");
     setTurns((prev) => [...prev, { role: "user", text: q }]);
 
@@ -160,6 +181,7 @@ export function RightPane({
     let answer = "";
     let found: AgentSource[] = [];
     let wrote: AgentAction[] = [];
+    let worked: AgentStep[] = [];
 
     try {
       await ask({ documentId: doc.id }, q, {
@@ -177,11 +199,15 @@ export function RightPane({
           setLiveActions(next);
           if (next.some((action) => action.kind === "read_state")) void sync?.run();
         },
+        onSteps: (next) => {
+          worked = next;
+          setLiveSteps(next);
+        },
         onPhase: setPhase,
       });
       setTurns((prev) => [
         ...prev,
-        { role: "assistant", text: answer, sources: found, actions: wrote },
+        { role: "assistant", text: answer, sources: found, actions: wrote, steps: worked },
       ]);
       // The turn may have drawn an edge; the Connections tab should see it.
       void client.invalidateQueries({ queryKey: ["connections", doc.id] });
@@ -196,6 +222,7 @@ export function RightPane({
       setStreaming("");
       setSources([]);
       setLiveActions([]);
+      setLiveSteps([]);
       setPhase(null);
       setBusy(false);
       controller.current = null;
@@ -290,20 +317,23 @@ export function RightPane({
                       text={turn.text}
                       sources={turn.sources ?? []}
                       actions={turn.actions ?? []}
+                      steps={turn.steps ?? []}
                       undone={undone}
                       onUndo={undoAction}
                       onOpenSource={onOpenSource}
                     />
                   ),
                 )}
-                {streaming ? (
+                {streaming || liveSteps.length ? (
                   <Answer
                     text={streaming}
                     sources={sources}
                     actions={liveActions}
+                    steps={liveSteps}
                     undone={undone}
                     onUndo={undoAction}
                     onOpenSource={onOpenSource}
+                    live
                   />
                 ) : null}
                 {busy && !streaming ? (
@@ -437,22 +467,27 @@ function Answer({
   text,
   sources,
   actions,
+  steps,
   undone,
   onUndo,
   onOpenSource,
+  live = false,
 }: {
   text: string;
   sources: AgentSource[];
   actions: AgentAction[];
+  steps: AgentStep[];
   undone: Set<string>;
   onUndo: (action: AgentAction) => void;
   onOpenSource: (source: AgentSource) => void;
+  live?: boolean;
 }) {
   const groups = groupSources(sources);
   const named = groups.length > 1;
 
   return (
     <div className="flex flex-col gap-3">
+      {steps.length ? <AgentActivity steps={steps} live={live} /> : null}
       {text ? (
         <div className="answer-prose prose prose-sm prose-neutral dark:prose-invert">
           <Markdown anchors={false}>{text}</Markdown>

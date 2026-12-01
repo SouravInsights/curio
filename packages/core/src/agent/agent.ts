@@ -23,7 +23,53 @@ import type { Scope } from "@curio/core/services/scope";
 
 export interface AgentHooks {
   /** The finished answer and its token cost, so a caller can persist the turn. */
-  onFinish?: (text: string, totalTokens: number) => void | Promise<void>;
+  onFinish?: (text: string, totalTokens: number, trace: AgentTraceStep[]) => void | Promise<void>;
+}
+
+/**
+ * One tool call, in the order the model made it, with its input and output.
+ *
+ * The assistant message is stored with this trace beside its text. It is not
+ * sent back to the model — `convertToModelMessages` ignores data parts — it is
+ * what lets the transcript rebuild the citations, the activity list and the
+ * undo buttons after a reload.
+ */
+export interface AgentTraceStep {
+  toolCallId: string;
+  toolName: string;
+  input: unknown;
+  output: unknown;
+}
+
+/** Map every tool call to its result, across all steps, in call order. */
+function traceOf(event: unknown): AgentTraceStep[] {
+  const steps = (event as { steps?: unknown[] }).steps;
+  if (!Array.isArray(steps)) return [];
+  const outputs = new Map<string, unknown>();
+  for (const raw of steps) {
+    const results = (raw as { toolResults?: unknown[] }).toolResults;
+    if (!Array.isArray(results)) continue;
+    for (const result of results) {
+      const r = result as { toolCallId?: string; output?: unknown };
+      if (r.toolCallId) outputs.set(r.toolCallId, r.output);
+    }
+  }
+  const trace: AgentTraceStep[] = [];
+  for (const raw of steps) {
+    const calls = (raw as { toolCalls?: unknown[] }).toolCalls;
+    if (!Array.isArray(calls)) continue;
+    for (const call of calls) {
+      const c = call as { toolCallId?: string; toolName?: string; input?: unknown };
+      if (!c.toolCallId || !c.toolName) continue;
+      trace.push({
+        toolCallId: c.toolCallId,
+        toolName: c.toolName,
+        input: c.input,
+        output: outputs.get(c.toolCallId),
+      });
+    }
+  }
+  return trace;
 }
 
 /**
@@ -59,7 +105,7 @@ export async function runAgent(messages: UIMessage[], scope: Scope, hooks: Agent
         usage?: { totalTokens?: number };
       };
       const total = finished.totalUsage?.totalTokens ?? finished.usage?.totalTokens ?? 0;
-      await hooks.onFinish?.(finished.text ?? "", total);
+      await hooks.onFinish?.(finished.text ?? "", total, traceOf(event));
       await flushTraces();
     },
   });

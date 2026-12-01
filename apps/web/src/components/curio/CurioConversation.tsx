@@ -1,16 +1,40 @@
 "use client";
 
-import { ArrowRight, ArrowCounterClockwise, Copy } from "@phosphor-icons/react";
+import {
+  ArrowRight,
+  ArrowCounterClockwise,
+  Archive,
+  BookOpen,
+  Books,
+  CaretRight,
+  CheckCircle,
+  CircleNotch,
+  Compass,
+  Copy,
+  Highlighter,
+  MagnifyingGlass,
+  NotePencil,
+  ShareNetwork,
+  Sparkle,
+  SunHorizon,
+  Warning,
+} from "@phosphor-icons/react";
 import { Curio } from "@curio/ui/components/curio/mascot";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@curio/ui/components/ui/collapsible";
 import { cn } from "@curio/ui/lib/utils";
 import { Markdown } from "../Markdown";
-import type { AgentAction, AgentSource } from "@/lib/api";
+import type { AgentAction, AgentSource, AgentStep } from "@/lib/api";
 
 export interface CurioTurn {
   role: "user" | "assistant";
   text: string;
   sources?: AgentSource[];
   actions?: AgentAction[];
+  steps?: AgentStep[];
 }
 
 /**
@@ -40,6 +64,7 @@ export function CurioTranscript({
   streaming,
   liveSources,
   liveActions,
+  liveSteps,
   undone,
   onUndo,
   phase,
@@ -53,6 +78,7 @@ export function CurioTranscript({
   streaming: string;
   liveSources: AgentSource[];
   liveActions: AgentAction[];
+  liveSteps: AgentStep[];
   /** Tool call ids whose action has already been undone. */
   undone: Set<string>;
   onUndo: (action: AgentAction) => void;
@@ -78,6 +104,7 @@ export function CurioTranscript({
             text={turn.text}
             sources={turn.sources ?? []}
             actions={turn.actions ?? []}
+            steps={turn.steps ?? []}
             undone={undone}
             onUndo={onUndo}
             onOpenSource={onOpenSource}
@@ -85,11 +112,12 @@ export function CurioTranscript({
         ),
       )}
 
-      {streaming ? (
+      {streaming || liveSteps.length ? (
         <AssistantTurn
           text={streaming}
           sources={liveSources}
           actions={liveActions}
+          steps={liveSteps}
           undone={undone}
           onUndo={onUndo}
           onOpenSource={onOpenSource}
@@ -126,6 +154,7 @@ function AssistantTurn({
   text,
   sources,
   actions,
+  steps,
   undone,
   onUndo,
   onOpenSource,
@@ -134,6 +163,7 @@ function AssistantTurn({
   text: string;
   sources: AgentSource[];
   actions: AgentAction[];
+  steps: AgentStep[];
   undone: Set<string>;
   onUndo: (action: AgentAction) => void;
   onOpenSource: (source: AgentSource) => void;
@@ -141,6 +171,8 @@ function AssistantTurn({
 }) {
   return (
     <div className="flex flex-col gap-3">
+      {steps.length ? <AgentActivity steps={steps} live={live} /> : null}
+
       {text ? (
         <div className="answer-prose prose prose-neutral max-w-none dark:prose-invert">
           <Markdown anchors={false}>{text}</Markdown>
@@ -206,6 +238,85 @@ function AssistantTurn({
       ) : null}
     </div>
   );
+}
+
+/**
+ * What the agent did, as a list.
+ *
+ * Open while the agent works, so a search or a read is visible the moment it
+ * happens; collapsed to one line once the answer is done, so a finished turn
+ * does not push the answer down. The reader opens it when they want to check
+ * the work, not by default.
+ */
+export function AgentActivity({ steps, live }: { steps: AgentStep[]; live?: boolean }) {
+  const running = steps.some((step) => step.status === "running");
+  return (
+    <Collapsible defaultOpen={Boolean(live) && running} className="flex flex-col">
+      <CollapsibleTrigger className="group flex w-fit items-center gap-1.5 rounded-[var(--radius-row)] py-0.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30">
+        <CaretRight className="h-3 w-3 flex-none text-faint-foreground transition-transform group-data-[state=open]:rotate-90" />
+        <span className="type-caption text-muted-foreground">
+          {running
+            ? "Working…"
+            : `Worked through ${steps.length} step${steps.length === 1 ? "" : "s"}`}
+        </span>
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <ol className="mt-2 flex flex-col gap-2 border-l border-border pl-3">
+          {steps.map((step) => (
+            <li key={step.id} className="flex items-center gap-2">
+              <span className="flex-none text-faint-foreground">{stepIcon(step.tool)}</span>
+              <span className="min-w-0 flex-1 truncate type-caption text-muted-foreground">
+                {step.label}
+              </span>
+              {step.detail ? (
+                <span className="flex-none type-meta tabular-nums text-faint-foreground">
+                  {step.detail}
+                </span>
+              ) : null}
+              {step.status === "running" ? (
+                <CircleNotch className="h-3 w-3 flex-none animate-spin text-faint-foreground" />
+              ) : step.status === "error" ? (
+                <Warning className="h-3 w-3 flex-none text-destructive" />
+              ) : (
+                <CheckCircle className="h-3 w-3 flex-none text-green-600/70 dark:text-green-500/70" />
+              )}
+            </li>
+          ))}
+        </ol>
+      </CollapsibleContent>
+    </Collapsible>
+  );
+}
+
+/** The glyph for one kind of work, so the list scans by shape. */
+function stepIcon(tool: string) {
+  const className = "h-3.5 w-3.5";
+  switch (tool) {
+    case "search_library":
+    case "search_annotations":
+      return <MagnifyingGlass className={className} />;
+    case "read_passage":
+      return <BookOpen className={className} />;
+    case "list_library":
+    case "list_topics":
+    case "get_document":
+      return <Books className={className} />;
+    case "scout_web":
+      return <Compass className={className} />;
+    case "plan_reading":
+      return <SunHorizon className={className} />;
+    case "review_queue":
+      return <Highlighter className={className} />;
+    case "set_read_state":
+      return <Archive className={className} />;
+    case "connect":
+      return <ShareNetwork className={className} />;
+    case "save_note":
+    case "save_annotation":
+      return <NotePencil className={className} />;
+    default:
+      return <Sparkle className={className} />;
+  }
 }
 
 /**

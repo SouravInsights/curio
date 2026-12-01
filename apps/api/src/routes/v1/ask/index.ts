@@ -103,10 +103,15 @@ const ask: FastifyPluginAsyncTypebox = async (fastify) => {
       const thread = await threadById(scope, threadId);
 
       const result = await runAgent((thread?.messages ?? []) as UIMessage[], scope, {
-        onFinish: async (text) => {
-          if (text.trim()) {
-            await appendMessage(scope, threadId, "assistant", [{ type: "text", text }]);
-          }
+        onFinish: async (text, _tokens, trace) => {
+          if (!text.trim() && trace.length === 0) return;
+          const parts: unknown[] = [];
+          if (text.trim()) parts.push({ type: "text", text });
+          // The tool trace rides beside the text as a data part. The model does
+          // not see it again; the transcript uses it to rebuild citations, the
+          // activity list and the undo buttons on reload.
+          if (trace.length) parts.push({ type: "data-curio-trace", data: { trace } });
+          await appendMessage(scope, threadId, "assistant", parts);
         },
       });
       const response = result.toUIMessageStreamResponse();

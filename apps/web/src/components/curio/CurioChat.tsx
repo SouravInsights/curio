@@ -5,7 +5,16 @@ import { Copy, DotsThree, Plus } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Curio } from "@curio/ui/components/curio/mascot";
 import { Popover, PopoverContent, PopoverTrigger } from "@curio/ui/components/ui/popover";
-import { ask, type AgentAction, type AgentSource } from "@/lib/api";
+import {
+  actionsFromTrace,
+  ask,
+  sourcesFromTrace,
+  stepsFromTrace,
+  traceFromParts,
+  type AgentAction,
+  type AgentSource,
+  type AgentStep,
+} from "@/lib/api";
 import { patchItem } from "@/lib/local/items";
 import { useLocal } from "@/lib/local/provider";
 import { useSuggestions, useThreadById } from "@/lib/queries";
@@ -31,6 +40,8 @@ export function CurioChat({
   onNew,
   onThreadCreated,
   onOpenSource,
+  pendingPrompt,
+  onPendingConsumed,
 }: {
   threadId: number | null;
   /** Start over: clear the conversation. */
@@ -39,6 +50,9 @@ export function CurioChat({
   onThreadCreated: (id: number) => void;
   /** Open a cited span in the reader. */
   onOpenSource: (source: AgentSource) => void;
+  /** A capability picked elsewhere (the palette): run it once, then clear. */
+  pendingPrompt?: string | null;
+  onPendingConsumed?: () => void;
 }) {
   const suggestions = useSuggestions();
   const { db, sync } = useLocal();
@@ -49,12 +63,15 @@ export function CurioChat({
   const [streaming, setStreaming] = useState("");
   const [sources, setSources] = useState<AgentSource[]>([]);
   const [liveActions, setLiveActions] = useState<AgentAction[]>([]);
+  const [liveSteps, setLiveSteps] = useState<AgentStep[]>([]);
   const [undone, setUndone] = useState<Set<string>>(new Set());
   const [phase, setPhase] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const controller = useRef<AbortController | null>(null);
   const seededFor = useRef<number | null>(null);
+  /** The last pending prompt this instance consumed, so a re-render cannot repeat it. */
+  const consumedPrompt = useRef<string | null>(null);
 
   const thread = useThreadById(threadId);
 
@@ -71,13 +88,21 @@ export function CurioChat({
     seededFor.current = threadId;
     setTurns(
       thread.data.messages
-        .map((message) => ({
-          role: message.role,
-          text: (message.parts as { type?: string; text?: string }[])
+        .map((message) => {
+          const parts = message.parts as { type?: string; text?: string }[];
+          const text = parts
             .filter((part) => part.type === "text" && part.text)
             .map((part) => part.text)
-            .join(""),
-        }))
+            .join("");
+          const trace = traceFromParts(message.parts);
+          return {
+            role: message.role,
+            text,
+            sources: trace.length ? sourcesFromTrace(trace) : undefined,
+            actions: trace.length ? actionsFromTrace(trace) : undefined,
+            steps: trace.length ? stepsFromTrace(trace) : undefined,
+          };
+        })
         .filter((turn) => turn.text),
     );
   }, [threadId, thread.data]);
@@ -90,6 +115,7 @@ export function CurioChat({
     setStreaming("");
     setSources([]);
     setLiveActions([]);
+    setLiveSteps([]);
     setInput("");
     setTurns((prev) => [...prev, { role: "user", text: q }]);
 
@@ -98,6 +124,7 @@ export function CurioChat({
     let answer = "";
     let found: AgentSource[] = [];
     let wrote: AgentAction[] = [];
+    let worked: AgentStep[] = [];
 
     try {
       const id = await ask(threadId ? { threadId } : {}, q, {
@@ -117,6 +144,10 @@ export function CurioChat({
           // library so the list and the reader agree without a manual refresh.
           if (next.some((action) => action.kind === "read_state")) void sync?.run();
         },
+        onSteps: (next) => {
+          worked = next;
+          setLiveSteps(next);
+        },
         onPhase: setPhase,
       });
       if (id && id !== threadId) {
@@ -125,7 +156,7 @@ export function CurioChat({
       }
       setTurns((prev) => [
         ...prev,
-        { role: "assistant", text: answer, sources: found, actions: wrote },
+        { role: "assistant", text: answer, sources: found, actions: wrote, steps: worked },
       ]);
     } catch (e) {
       if (!(e instanceof DOMException && e.name === "AbortError")) {
@@ -138,6 +169,7 @@ export function CurioChat({
       setStreaming("");
       setSources([]);
       setLiveActions([]);
+      setLiveSteps([]);
       setPhase(null);
       setBusy(false);
       controller.current = null;
@@ -161,6 +193,17 @@ export function CurioChat({
   function stop() {
     controller.current?.abort();
   }
+
+  // A capability chosen in the palette arrives here after the Ask view opens.
+  // Run it once and tell the shell it has been spent, so a re-render or a
+  // remount cannot ask the same question twice.
+  useEffect(() => {
+    if (!pendingPrompt || consumedPrompt.current === pendingPrompt) return;
+    consumedPrompt.current = pendingPrompt;
+    void send(pendingPrompt);
+    onPendingConsumed?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingPrompt]);
 
   const started = turns.length > 0 || busy;
   const chips = suggestions.data ?? [];
@@ -209,6 +252,7 @@ export function CurioChat({
               streaming={streaming}
               liveSources={sources}
               liveActions={liveActions}
+              liveSteps={liveSteps}
               undone={undone}
               onUndo={undoAction}
               phase={phase}

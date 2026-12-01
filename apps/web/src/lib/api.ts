@@ -455,11 +455,36 @@ export interface AskHandlers {
   onSources?: (sources: AgentSource[]) => void;
   /** Writes the agent made, as they happen. */
   onActions?: (actions: AgentAction[]) => void;
+  /** The tool calls the agent made, so the UI can show its work. */
+  onSteps?: (steps: AgentStep[]) => void;
   /** What the agent is doing right now, or null once the answer starts. */
   onPhase?: (phase: string | null) => void;
   /** Abort the stream — the composer's stop button. */
   signal?: AbortSignal;
 }
+
+/**
+ * One tool call in the agent's work, as the transcript shows it. Reads only:
+ * a write also becomes an `AgentAction` with an undo, so it is not listed twice.
+ */
+export interface AgentStep {
+  id: string;
+  tool: string;
+  label: string;
+  /** What the call returned, in one phrase: "4 results", "lines 120–133". */
+  detail?: string;
+  status: "running" | "done" | "error";
+}
+
+/** The tools that write. They are shown as actions, not as steps. */
+const WRITE_TOOLS = new Set([
+  "set_read_state",
+  "save_annotation",
+  "connect",
+  "save_document",
+  "save_note",
+  "save_persona",
+]);
 
 /** A plain-language label for the wait a tool call creates. */
 function phaseForTool(tool: string | undefined, input: unknown): string {
@@ -576,10 +601,92 @@ function labelReadState(state: string, title: string): string {
   }
 }
 
+/** A tool output, normalised into the one-phrase detail the activity list shows. */
+function stepDetail(tool: string, output: unknown): string | undefined {
+  if (!output || typeof output !== "object") return undefined;
+  const o = output as Record<string, unknown>;
+  const count = (value: unknown, one: string, many: string): string | undefined => {
+    if (!Array.isArray(value)) return undefined;
+    return `${value.length} ${value.length === 1 ? one : many}`;
+  };
+  switch (tool) {
+    case "search_library":
+      return count(o.matches, "result", "results") ?? undefined;
+    case "search_annotations":
+      return count(o.annotations, "mark", "marks") ?? undefined;
+    case "list_library":
+      return count(o.documents, "document", "documents") ?? undefined;
+    case "list_topics":
+      return Array.isArray(o) ? `${o.length} topics` : undefined;
+    case "read_passage":
+      return typeof o.startLine === "number"
+        ? `lines ${o.startLine}–${typeof o.endLine === "number" ? o.endLine : o.startLine}`
+        : undefined;
+    case "scout_web":
+      return count(o.added, "page added", "pages added") ?? undefined;
+    case "plan_reading":
+      return o.plan ? "written" : "nothing to plan";
+    case "review_queue":
+      return count(o.cards, "mark due", "marks due") ?? undefined;
+    default:
+      return undefined;
+  }
+}
+
 /** Keep a source preview to one readable line; the text itself is a click away. */
 function snippetOf(value: unknown): string {
   if (typeof value !== "string") return "";
   return value.replace(/\s+/g, " ").trim().slice(0, 160);
+}
+
+/** One persisted tool call, as the assistant message carries it. */
+export interface AgentTraceEntry {
+  toolCallId: string;
+  toolName: string;
+  input: unknown;
+  output: unknown;
+}
+
+/** The trace a stored assistant message carries, or empty when it has none. */
+export function traceFromParts(parts: unknown[]): AgentTraceEntry[] {
+  const part = (parts as { type?: string }[]).find(
+    (candidate) => candidate.type === "data-curio-trace",
+  ) as { data?: { trace?: unknown } } | undefined;
+  const trace = part?.data?.trace;
+  return Array.isArray(trace) ? (trace as AgentTraceEntry[]) : [];
+}
+
+/**
+ * Rebuild the turn's citations, activity and writes from a persisted trace.
+ * Same helpers the live stream uses, so a reloaded turn reads the same as it did
+ * when it arrived.
+ */
+export function actionsFromTrace(trace: AgentTraceEntry[]): AgentAction[] {
+  return trace
+    .map((entry) => actionFrom(entry.toolName, entry.output, entry.toolCallId))
+    .filter((action): action is AgentAction => action !== null);
+}
+
+export function stepsFromTrace(trace: AgentTraceEntry[]): AgentStep[] {
+  return trace
+    .filter((entry) => !WRITE_TOOLS.has(entry.toolName))
+    .map((entry) => ({
+      id: entry.toolCallId,
+      tool: entry.toolName,
+      label: phaseForTool(entry.toolName, entry.input).replace(/…$/, ""),
+      detail: stepDetail(entry.toolName, entry.output),
+      status: "done" as const,
+    }));
+}
+
+export function sourcesFromTrace(trace: AgentTraceEntry[]): AgentSource[] {
+  const sources = new Map<string, AgentSource>();
+  for (const entry of trace) {
+    for (const source of citationsFrom(entry.toolName, entry.output)) {
+      sources.set(`${source.documentId}:${source.startLine}:${source.endLine}`, source);
+    }
+  }
+  return [...sources.values()];
 }
 
 /** The citations a tool's output carries, normalized to line spans. */
@@ -683,8 +790,10 @@ export async function ask(
   const toolNames = new Map<string, string>();
   const sources = new Map<string, AgentSource>();
   const actions = new Map<string, AgentAction>();
+  const steps = new Map<string, AgentStep>();
   const emit = () => handlers.onSources?.([...sources.values()]);
   const emitActions = () => handlers.onActions?.([...actions.values()]);
+  const emitSteps = () => handlers.onSteps?.([...steps.values()]);
 
   // The answer only starts after the model decides to search, the tool runs and
   // the model writes its first token — ten seconds of nothing, without this.
@@ -708,6 +817,7 @@ export async function ask(
         toolName?: string;
         input?: unknown;
         output?: unknown;
+        errorText?: string;
       };
       try {
         part = JSON.parse(payload);
@@ -720,8 +830,36 @@ export async function ask(
       } else if (part.type === "tool-input-available" && part.toolCallId && part.toolName) {
         toolNames.set(part.toolCallId, part.toolName);
         handlers.onPhase?.(phaseForTool(part.toolName, part.input));
+        if (!WRITE_TOOLS.has(part.toolName)) {
+          steps.set(part.toolCallId, {
+            id: part.toolCallId,
+            tool: part.toolName,
+            label: phaseForTool(part.toolName, part.input).replace(/…$/, ""),
+            status: "running",
+          });
+          emitSteps();
+        }
+      } else if (part.type === "tool-output-error" && part.toolCallId) {
+        const step = steps.get(part.toolCallId);
+        if (step) {
+          steps.set(part.toolCallId, {
+            ...step,
+            status: "error",
+            detail: part.errorText?.slice(0, 80),
+          });
+          emitSteps();
+        }
       } else if (part.type === "tool-output-available" && part.toolCallId) {
         const tool = toolNames.get(part.toolCallId);
+        const step = steps.get(part.toolCallId);
+        if (step && tool) {
+          steps.set(part.toolCallId, {
+            ...step,
+            status: "done",
+            detail: stepDetail(tool, part.output),
+          });
+          emitSteps();
+        }
         for (const source of citationsFrom(tool, part.output)) {
           sources.set(`${source.documentId}:${source.startLine}:${source.endLine}`, source);
         }
