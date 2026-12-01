@@ -272,6 +272,30 @@ export function createCurioApi(options: ApiClientOptions) {
           data: LibraryItem[];
           meta: { counts: Record<string, number> };
         }>(`/api/v1/library${query(params)}`, init),
+
+      /** Add many links at once. Idempotent by identity. */
+      import: (
+        links: {
+          url: string;
+          kind?: string;
+          title?: string;
+          author?: string;
+          sourceHandle?: string;
+        }[],
+        init?: ApiFetchInit,
+      ) =>
+        client
+          .request<{
+            data: {
+              results: { url: string; id: number | null; created: boolean; ok: boolean }[];
+            };
+          }>("/api/v1/library/import", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ links }),
+            ...init,
+          })
+          .then((r) => r.data),
     },
 
     topics: {

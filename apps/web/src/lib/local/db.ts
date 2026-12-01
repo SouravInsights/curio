@@ -146,5 +146,10 @@ export async function dropDb(userId: string): Promise<void> {
   await db?.delete();
 }
 
+/** Whether an identity's database exists, without opening (and creating) it. */
+export async function dbExists(userId: string): Promise<boolean> {
+  return Dexie.exists(`curio-${userId}`);
+}
+
 export const META_CURSOR = "sync.cursor";
 export const META_ITEMS_CURSOR = "sync.items.cursor";

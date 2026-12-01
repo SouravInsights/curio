@@ -1,12 +1,6 @@
 import { useLiveQuery } from "dexie-react-hooks";
-import {
-  addLink,
-  getPublicList,
-  guestRead,
-  saveList as addListToLibrary,
-  type PublicListItem,
-} from "@/lib/api";
-import { type CurioDb, type LocalItem, openDb } from "./db";
+import { getPublicList, guestRead, type PublicListItem } from "@/lib/api";
+import { type CurioDb, type LocalItem, dbExists, openDb } from "./db";
 import { contentCache, openContentDb } from "./content";
 
 /**
@@ -162,81 +156,11 @@ export async function guestOpenPiece(db: CurioDb, url: string): Promise<number> 
 
 /** Whether the guest store holds anything worth moving, for a busy indicator. */
 export async function guestHasData(): Promise<boolean> {
+  // Do not open the DB just to ask: a completed migration drops it, and opening
+  // would recreate an empty one on every boot.
+  if (!(await dbExists(GUEST_ID))) return false;
   const guest = openDb(GUEST_ID);
   return (await guest.items.count()) > 0 || (await guest.annotations.count()) > 0;
-}
-
-/**
- * Move a guest's reading into an account, once.
- *
- * This is the promise the note makes: what a guest kept should survive sign-up.
- * Lists they saved are re-read through the normal pipeline, so provenance and
- * embeddings are what a signed-in save would produce. Every other piece they
- * opened or pasted is added by URL. Only then are their highlights remapped
- * from the guest document ids onto the account's, and queued for sync. The
- * caller drops the guest stores only after this returns.
- */
-export async function migrateGuest(
-  accountDb: CurioDb,
-  runSync: () => Promise<void>,
-): Promise<{ pieces: number; marks: number; skipped: number }> {
-  const guest = openDb(GUEST_ID);
-  const items = await guest.items.toArray();
-  const marks = (await guest.annotations.toArray()).filter((row) => !row.deleted);
-  const slugs = await guestListSlugs(guest);
-  let skipped = 0;
-
-  // 1. The lists they picked up, through the normal pipeline.
-  for (const slug of slugs) {
-    try {
-      await addListToLibrary(slug);
-    } catch {
-      // The link may be gone. Count it rather than lose the rest in silence.
-      skipped += 1;
-    }
-  }
-  await runSync();
-
-  // 2. Anything else they opened or pasted, by URL. The list items above are
-  //    already in the account now, so they are skipped.
-  const known = new Set(
-    (await accountDb.items.toArray()).map((row) => row.url).filter((url): url is string => !!url),
-  );
-  for (const item of items) {
-    if (!item.url || known.has(item.url)) continue;
-    try {
-      await addLink(item.url);
-      known.add(item.url);
-    } catch {
-      skipped += 1;
-    }
-  }
-  await runSync();
-
-  // 3. Their highlights, remapped onto the account's document ids.
-  const byUrl = new Map(
-    (await accountDb.items.toArray())
-      .filter((row) => row.url)
-      .map((row) => [row.url as string, row.id]),
-  );
-  let moved = 0;
-  for (const mark of marks) {
-    const guestItem = items.find((row) => row.id === mark.documentId);
-    const documentId = guestItem?.url ? byUrl.get(guestItem.url) : undefined;
-    if (documentId == null) continue;
-    await accountDb.annotations.put({ ...mark, documentId });
-    await accountDb.outbox.add({
-      entity: "annotation",
-      op: "upsert",
-      id: mark.clientId,
-      createdAt: Date.now(),
-      attempts: 0,
-    });
-    moved += 1;
-  }
-  if (moved) await runSync();
-
-  return { pieces: items.length, marks: moved, skipped };
 }
 
 /**

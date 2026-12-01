@@ -55,9 +55,12 @@ skin is the same surface `--shadow-float` describes and nothing more: the
 `--popover` background, `--radius-card`, a caption line and a dismiss. No
 border, no blur, no ring.
 
-The width is content, capped at `max-w-md`: a toast is as wide as its sentence.
-Sonner sizes to a fixed `--width`, so the root overrides it to `fit-content`.
-Callers pass a sentence and, when earned, one action button.
+The width is fixed and viewport-bounded (`min(100vw - 2rem, 24rem)`), not
+content. Sonner reads `--width` for both the fixed-position toaster and each
+toast, and every toast is `position: absolute`, so `fit-content` gives the
+toaster no width and each toast shrink-wraps to one character per line. The
+sentence wraps inside the fixed box. Callers pass a sentence and, when earned,
+one action button.
 
 ## Dialog motion
 

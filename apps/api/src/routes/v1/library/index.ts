@@ -2,6 +2,7 @@ import type { FastifyPluginAsyncTypebox } from "@fastify/type-provider-typebox";
 import { Type } from "@sinclair/typebox";
 import { useLogger } from "evlog/fastify";
 import { libraryCounts, listLibrary } from "@curio/core/services/library";
+import { importLinks, type ImportLink } from "@curio/core/imports/ingest";
 import { authOf } from "../../../plugins/auth";
 import { commonErrors } from "../../../schemas/response";
 
@@ -75,6 +76,47 @@ const library: FastifyPluginAsyncTypebox = async (fastify) => {
         data: rows.map((row) => ({ ...row, addedAt: row.addedAt.toISOString() })),
         meta: { counts },
       };
+    },
+  );
+
+  // Bring a batch of links in at once. The migration after sign-up uses this
+  // instead of one request per piece, so a guest's reading lands in a few
+  // round trips rather than one per article.
+  fastify.post(
+    "/library/import",
+    {
+      preHandler: fastify.requireAuth,
+      schema: {
+        tags: ["library"],
+        summary: "Add many links at once",
+        description:
+          "Runs each link through the normal pipeline with bounded concurrency. " +
+          "Idempotent by identity, so replaying a batch is safe.",
+        security: [{ bearerAuth: [] }],
+        body: Type.Object({
+          links: Type.Array(
+            Type.Object({
+              url: Type.String({ minLength: 4 }),
+              kind: Type.Optional(Type.String()),
+              title: Type.Optional(Type.String()),
+              author: Type.Optional(Type.String()),
+              sourceHandle: Type.Optional(Type.String()),
+            }),
+            { minItems: 1, maxItems: 200 },
+          ),
+        }),
+        response: { ...commonErrors, 200: Type.Any() },
+      },
+    },
+    async (request) => {
+      const { scope, user } = authOf(request);
+      const links = request.body.links as ImportLink[];
+      useLogger().set({ user: { id: user.id }, import: { links: links.length } });
+      const results = await importLinks(scope.libraryId, links, { origin: "import" });
+      useLogger().set({
+        import_result: { moved: results.filter((row) => row.ok).length },
+      });
+      return { data: { results } };
     },
   );
 };

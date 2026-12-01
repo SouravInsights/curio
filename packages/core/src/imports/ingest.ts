@@ -202,7 +202,13 @@ export async function saveNote(
 export async function addLink(
   libraryId: number,
   url: string,
-  opts: { kind?: Kind; origin?: string } = {},
+  opts: {
+    kind?: Kind;
+    origin?: string;
+    title?: string;
+    author?: string;
+    sourceHandle?: string;
+  } = {},
 ): Promise<{
   id: number;
   created: boolean;
@@ -215,6 +221,9 @@ export async function addLink(
     kind: opts.kind ?? "article",
     externalId: webExternalId(url),
     url,
+    title: opts.title,
+    author: opts.author,
+    sourceHandle: opts.sourceHandle,
     origin: opts.origin ?? "web",
   });
 
@@ -241,4 +250,60 @@ export async function addLink(
       note: error instanceof Error ? error.message : "understand failed",
     };
   }
+}
+
+/** One link in a batch import. */
+export interface ImportLink {
+  url: string;
+  kind?: Kind;
+  title?: string;
+  author?: string;
+  sourceHandle?: string;
+}
+
+/** One link's outcome, keyed back to the URL the caller sent. */
+export interface ImportLinkResult {
+  url: string;
+  id: number | null;
+  created: boolean;
+  ok: boolean;
+}
+
+/**
+ * Import many links at once, with bounded concurrency.
+ *
+ * The pipeline is model-bound, so the win over one link per request is running
+ * several reads and embeddings at the same time. Idempotent by identity, like
+ * `addLink`: a URL already in the library is found, not duplicated. A link that
+ * throws is reported `ok: false` and the rest of the batch still runs.
+ */
+export async function importLinks(
+  libraryId: number,
+  links: ImportLink[],
+  opts: { concurrency?: number; origin?: string } = {},
+): Promise<ImportLinkResult[]> {
+  const results: ImportLinkResult[] = [];
+  const queue = links.map((link, index) => ({ link, index }));
+  const worker = async () => {
+    for (;;) {
+      const next = queue.shift();
+      if (!next) return;
+      const { link, index } = next;
+      try {
+        const outcome = await addLink(libraryId, link.url, {
+          kind: link.kind,
+          title: link.title,
+          author: link.author,
+          sourceHandle: link.sourceHandle,
+          origin: opts.origin ?? "import",
+        });
+        results[index] = { url: link.url, id: outcome.id, created: outcome.created, ok: true };
+      } catch {
+        results[index] = { url: link.url, id: null, created: false, ok: false };
+      }
+    }
+  };
+  const workers = Math.min(Math.max(1, opts.concurrency ?? 4), links.length);
+  await Promise.all(Array.from({ length: workers }, worker));
+  return results;
 }

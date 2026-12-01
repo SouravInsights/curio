@@ -189,6 +189,36 @@ Boot order is "render from disk, verify in the background", not the conventional
 3. The first sync that 401s → sign out. Auth is assumed from local state and
    verified by the request that follows, never by a blocking `/me`.
 
+## Guest to account
+
+A visitor's library lives in `curio-guest`, the same shape as a signed-in one.
+Sign-up moves it into the account in `apps/web/src/lib/local/migrate.ts`.
+
+```mermaid
+flowchart LR
+    G[("curio-guest")] --> L["saved lists<br/>re-read by slug"]
+    G --> P["pasted links<br/>POST /library/import"]
+    G --> M["marks<br/>remapped by URL"]
+    L --> A[("curio-&lt;uid&gt;")]
+    P --> A
+    M --> A
+```
+
+Three rules make it durable rather than a best-effort spinner:
+
+- **The run's state is a row** (`meta` key `guest.migration`) written as work
+  lands. A reload, a crash or a closed tab resumes; it does not restart blind.
+- **Every step is idempotent.** Lists by slug, links by URL, marks by client id.
+  A resumed run finds what is already there and moves only the rest.
+- **The guest stores are dropped only on a clean finish.** Anything that could
+  not be moved keeps them, the row says `partial`, and the reader is offered a
+  retry. "Still on this device" is then true, not a toast line contradicted by
+  the drop that follows it.
+
+Speed is concurrency: `saveList` runs its pieces three at a time, and
+`POST /api/v1/library/import` runs pasted links server-side, so a library of
+thirty is a handful of round trips rather than one per article.
+
 ## What we keep versus retire
 
 | Keep | Retire |

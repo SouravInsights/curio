@@ -322,6 +322,12 @@ export const getConnections = (id: number): Promise<Connections> => api.document
 export const addLink = (url: string): Promise<{ id: number; read: string }> =>
   api.documents.create({ url });
 
+/** Bring many links in at once, with the server's bounded concurrency. */
+export const importLinks = (
+  links: { url: string; kind?: string; title?: string; author?: string; sourceHandle?: string }[],
+): Promise<{ results: { url: string; id: number | null; created: boolean; ok: boolean }[] }> =>
+  api.library.import(links);
+
 export const saveAnnotation = (
   documentId: number,
   input: Parameters<typeof api.documents.saveAnnotation>[1],

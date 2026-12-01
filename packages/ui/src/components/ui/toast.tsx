@@ -25,10 +25,13 @@ function Toaster() {
       gap={8}
       duration={4200}
       closeButton
-      // Sonner sizes every toast to a fixed width. The app's toasts have always
-      // been as wide as their sentence, so the width is content, capped by the
-      // toast's own `max-w-md`.
-      style={{ "--width": "fit-content" } as CSSProperties}
+      // Sonner reads `--width` twice: once for the fixed-position toaster, once
+      // for each toast. `fit-content` looks right but cannot work — every toast
+      // is `position: absolute`, so it contributes no intrinsic width to the
+      // toaster, the toaster collapses to zero, and each toast then shrinks to
+      // one character per line. Give the toaster a real, viewport-bounded width
+      // and let the sentence wrap inside it.
+      style={{ "--width": "min(100vw - 2rem, 24rem)" } as CSSProperties}
       icons={{
         success: <Check className="h-4 w-4 text-green-600 dark:text-green-500" weight="bold" />,
         error: <Warning className="h-4 w-4 text-destructive" weight="fill" />,
