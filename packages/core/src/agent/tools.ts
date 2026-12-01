@@ -49,10 +49,18 @@ export const SEARCH_BUDGET = 3;
 /** A per-question counter, shared by the tools a question may call repeatedly. */
 export interface ToolBudget {
   searches: number;
+  scouts: number;
 }
 
+/**
+ * How many `scout_web` calls one question may make. One call imports up to
+ * three pieces, each a full fetch-and-model pipeline; a second call is a minute
+ * of work the reader did not ask for.
+ */
+export const SCOUT_BUDGET = 1;
+
 /** Search: hybrid by default; `exact` for a literal phrase, `semantic` for meaning. */
-export const searchTool = (scope: Scope, budget: ToolBudget = { searches: 0 }) =>
+export const searchTool = (scope: Scope, budget: ToolBudget = { searches: 0, scouts: 0 }) =>
   tool({
     description:
       "Search everything in the library by meaning and by literal text. Returns " +
@@ -189,7 +197,7 @@ export const saveDocumentTool = (scope: Scope) =>
   });
 
 /** Fetch new reading for the reader — the scout, the one tool that reaches past the library. */
-export const scoutWebTool = (scope: Scope) =>
+export const scoutWebTool = (scope: Scope, budget: ToolBudget = { searches: 0, scouts: 0 }) =>
   tool({
     description:
       "Find new reading and add the best hits to the library. With a topic, search " +
@@ -207,6 +215,14 @@ export const scoutWebTool = (scope: Scope) =>
       limit: z.number().int().min(1).max(5).optional(),
     }),
     execute: async ({ query, limit }) => {
+      if (budget.scouts >= SCOUT_BUDGET) {
+        return {
+          added: [],
+          note:
+            "Already scouted for this question. Pitch what came back instead of searching again.",
+        };
+      }
+      budget.scouts += 1;
       const count = limit ?? 3;
       const outcome = query
         ? await scoutFor(scope, query, { limit: count })
@@ -409,7 +425,7 @@ export function curioTools(scope: Scope) {
   // One budget object per question, shared by every tool that may be called
   // repeatedly. `runAgent` builds the set once per turn, so the count resets on
   // the next question rather than living for the process.
-  const budget: ToolBudget = { searches: 0 };
+  const budget: ToolBudget = { searches: 0, scouts: 0 };
   return {
     plan_reading: planTool(scope),
     search_library: searchTool(scope, budget),
@@ -420,7 +436,7 @@ export function curioTools(scope: Scope) {
     list_topics: listTopicsTool(scope),
     save_document: saveDocumentTool(scope),
     save_note: saveNoteTool(scope),
-    scout_web: scoutWebTool(scope),
+    scout_web: scoutWebTool(scope, budget),
     get_persona: getPersonaTool(scope),
     save_persona: savePersonaTool(scope),
     review_queue: reviewQueueTool(scope),

@@ -121,7 +121,7 @@ export async function searchWeb(query: string, limit: number): Promise<WebResult
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
     body: JSON.stringify({ query, limit }),
-    signal: AbortSignal.timeout(45_000),
+    signal: AbortSignal.timeout(20_000),
   });
   if (!res.ok) throw new Error(`firecrawl search → http ${res.status}`);
 
@@ -154,7 +154,7 @@ export async function searchHackerNews(query: string, limit = 20): Promise<Scout
   const url =
     `https://hn.algolia.com/api/v1/search?query=${encodeURIComponent(query)}` +
     `&tags=story&hitsPerPage=${Math.min(Math.max(limit, 1), 50)}`;
-  const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+  const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
   if (!res.ok) return [];
   const body = (await res.json()) as { hits?: HnHit[] };
   return (body.hits ?? [])
@@ -231,7 +231,7 @@ function topKeys(counts: Map<string, number>, limit: number): string[] {
     .map(([key]) => key);
 }
 
-/** Import candidates through the pipeline, in rank order. */
+/** Import candidates through the pipeline, in rank order, concurrently. */
 async function importCandidates(
   scope: Scope,
   query: string,
@@ -239,12 +239,18 @@ async function importCandidates(
   found: number,
   picked: ScoutCandidate[],
 ): Promise<ScoutOutcome> {
+  // Each import is a fetch plus a model call, so a sequential loop turned three
+  // pieces into a minute of silence. They are independent; run them together.
+  const settled = await Promise.allSettled(
+    picked.map(async (candidate) => ({
+      candidate,
+      link: await addLink(scope.libraryId, candidate.url, { kind: "article", origin: "scout" }),
+    })),
+  );
   const added: ScoutOutcome["added"] = [];
-  for (const candidate of picked) {
-    const link = await addLink(scope.libraryId, candidate.url, {
-      kind: "article",
-      origin: "scout",
-    });
+  for (const result of settled) {
+    if (result.status !== "fulfilled") continue;
+    const { candidate, link } = result.value;
     added.push({
       documentId: link.id,
       url: candidate.url,
@@ -313,7 +319,7 @@ export async function scoutForTaste(
 
   // Hacker News, per topic. Always available.
   const hn = await Promise.all(
-    taste.topics.slice(0, 3).map((topic) => searchHackerNews(topic, 15).catch(() => [])),
+    taste.topics.slice(0, 2).map((topic) => searchHackerNews(topic, 15).catch(() => [])),
   );
   for (const list of hn) candidates.push(...list);
 
@@ -321,8 +327,8 @@ export async function scoutForTaste(
     // The reader's own sources: other posts from sites they already read, and
     // other work by authors they keep.
     const sourceQueries = [
-      ...taste.hosts.slice(0, 3).map((host) => `site:${host}`),
-      ...taste.authors.slice(0, 2).map((author) => `"${author}"`),
+      ...taste.hosts.slice(0, 2).map((host) => `site:${host}`),
+      ...taste.authors.slice(0, 1).map((author) => `"${author}"`),
     ];
     const bySource = await Promise.all(
       sourceQueries.map((query) => searchWeb(query, 6).catch(() => [])),
@@ -331,9 +337,9 @@ export async function scoutForTaste(
       for (const result of list) candidates.push({ ...result, via: "source", score: 600 });
     }
 
-    // The topics themselves, across the open web.
+    // The topic itself, across the open web.
     const byTopic = await Promise.all(
-      taste.topics.slice(0, 2).map((topic) => searchWeb(topic, 6).catch(() => [])),
+      taste.topics.slice(0, 1).map((topic) => searchWeb(topic, 6).catch(() => [])),
     );
     for (const list of byTopic) {
       for (const result of list) candidates.push({ ...result, via: "web", score: 400 });
