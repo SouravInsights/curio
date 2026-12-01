@@ -372,13 +372,18 @@ export function Shell() {
    * never will, so the piece's URL is the identity, and any span from a
    * different extraction of the page simply does not land and is dropped.
    */
-  const readerHighlights = useReaderHighlights(
+  const readerHighlightsQuery = useReaderHighlights(
     {
       id: signedIn ? selectedId : null,
       url: signedIn ? null : (localItem?.url ?? null),
     },
     readerHighlightsOn,
-  ).data;
+  );
+  // A disabled query still hands back whatever it already fetched — `enabled:
+  // false` stops the request, it does not clear the cache. So the switch has to
+  // empty the layer here, or the underlines stay on screen and merely stop
+  // refreshing.
+  const readerHighlights = readerHighlightsOn ? readerHighlightsQuery.data : undefined;
   const toggleReaderHighlights = useCallback(
     () => setReaderHighlights((on) => !on),
     [setReaderHighlights],

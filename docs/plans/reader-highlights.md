@@ -95,6 +95,13 @@ stores and what the highlight engine already resolves into the DOM
 behaviour for the reader's own lost marks. No new anchoring work, and no new
 failure mode: a reader span either lands or it does not.
 
+One thing that is easy to get wrong: the dotted rule is positioned relative to
+its paragraph, so it scrolls with the text, but `getClientRects()` answers in
+**viewport** coordinates. Measuring a span once at paint time and reusing those
+boxes to hit-test a click fails every time, because the reader restores the saved
+scroll position just after the layer paints. The boxes are measured at click
+time, from the Range, which is DOM-anchored and survives scrolling.
+
 ## Two ways in
 
 A reader with an account names the article by its document id, which carries the
@@ -111,9 +118,11 @@ layer, and the toggle is theirs too.
 ## Two layers, one engine
 
 The reader's own marks keep the wash, the wave and the palette. Reader
-highlights are a second layer with different rules: a hairline underline, no
-wash, no wave, not selectable, not editable. Clicking one opens the count, the
-names, and the switch that turns the layer off.
+highlights are a second layer with different rules: a **dotted** neutral rule,
+no wash, no wave, not selectable, not editable. Dotted and neutral on purpose: a
+solid coloured hairline under a sentence reads as a link, and this is a note in
+the margin, not a link. Clicking one opens the count, the names, and the switch
+that turns the layer off.
 
 It draws in the same per-paragraph layer the bars use, from the same located
 spans, so there is one place that knows where a mark sits on screen.

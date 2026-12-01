@@ -13,6 +13,7 @@ import {
   type RefObject,
 } from "react";
 import { HUES, paint, type Paint } from "@curio/ui/lib/highlight-palette";
+import { createPortal } from "react-dom";
 import { cut } from "@curio/ui/lib/highlight-anchor";
 import { CLEAR, drawBars, drawReaderBars, playWave, type Under } from "./wave";
 import type { HighlightRailItem } from "@curio/ui/components/highlight/highlight-rail";
@@ -157,8 +158,6 @@ export function Highlight({
   const readerLayers = useRef<HTMLElement[]>([]);
   /** Reader marks resolved onto the live text. Rebuilt whenever the text is. */
   const readerSpans = useRef<ResolvedReaderMark[]>([]);
-  /** The boxes a resolved reader mark occupies, for hit-testing a click. */
-  const readerRects = useRef(new Map<number, DOMRect[]>());
   const readerMarksRef = useRef<ReaderMark[]>(readerMarks);
   readerMarksRef.current = readerMarks;
   const pop = useRef<HTMLDivElement>(null);
@@ -430,7 +429,6 @@ export function Highlight({
     const list = readerMarksRef.current;
     const parasNow = paras.current;
     const resolved: ResolvedReaderMark[] = [];
-    const rects = new Map<number, DOMRect[]>();
 
     if (list.length && parasNow.length) {
       const full = parasNow.map((_, i) => textOf(i)).join("");
@@ -458,7 +456,6 @@ export function Highlight({
     for (const item of resolved) {
       const boxes = Array.from(item.range.getClientRects());
       if (!boxes.length) continue;
-      rects.set(item.mark.id, boxes);
       const bucket = byPara.get(item.para) ?? [];
       bucket.push({ id: item.mark.id, rects: boxes });
       byPara.set(item.para, bucket);
@@ -471,7 +468,6 @@ export function Highlight({
       if (p && layer) drawReaderBars(p, layer, bucket);
     }
     readerSpans.current = resolved;
-    readerRects.current = rects;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [containerRef]);
 
@@ -492,8 +488,14 @@ export function Highlight({
   /**
    * A click on a reader mark opens its count.
    *
-   * Hit-tested against the boxes, not the DOM: the underline sits behind the
-   * text, so the click target is the text and never the bar.
+   * The boxes are measured **now**, never cached. `getClientRects` answers in
+   * viewport coordinates, and the reader restores the saved scroll position just
+   * after the layer paints — so any box stored at paint time is already wrong by
+   * the time a reader clicks, and the hit test misses every time. The Range is
+   * DOM-anchored, so it survives scrolling and re-measures correctly.
+   *
+   * Hit-tested at all because the dotted rule paints behind the text: the click
+   * target is the text, never the rule.
    */
   useEffect(() => {
     const container = containerRef.current;
@@ -501,9 +503,9 @@ export function Highlight({
     const click = (event: MouseEvent) => {
       const { clientX: x, clientY: y } = event;
       for (const item of readerSpans.current) {
-        const boxes = readerRects.current.get(item.mark.id);
+        const boxes = Array.from(item.range.getClientRects());
         if (
-          !boxes?.some(
+          !boxes.some(
             (r) => x >= r.left && x <= r.right && y >= r.top - 2 && y <= r.bottom + 2,
           )
         )
@@ -911,48 +913,54 @@ export function Highlight({
   return (
     <HighlightContext.Provider value={value}>
       {children ?? <HighlightToolbar />}
-      {readerPop ? (
-        <div
-          data-reader-pop
-          role="dialog"
-          aria-label="Highlights from other readers"
-          className="fixed z-50 w-[288px] rounded-[var(--radius-card)] border border-border bg-popover p-3 text-popover-foreground shadow-[var(--shadow-popover)]"
-          style={{
-            left: readerPop.left,
-            top: readerPop.top,
-            transform: readerPop.above ? "translateY(-100%)" : undefined,
-          }}
-        >
-          <p className="type-caption line-clamp-3 text-muted-foreground">
-            {readerPop.mark.quote}
-          </p>
-          <p className="mt-2 type-caption font-medium text-foreground">
-            {readerPop.mark.readers === 1
-              ? "1 reader highlighted this"
-              : `${readerPop.mark.readers} readers highlighted this`}
-          </p>
-          {readerPop.mark.handles.length ? (
-            <p className="mt-0.5 type-caption text-faint-foreground">
-              {readerPop.mark.handles.map((handle) => `@${handle}`).join(", ")}
-              {readerPop.mark.readers > readerPop.mark.handles.length
-                ? ` and ${readerPop.mark.readers - readerPop.mark.handles.length} more`
-                : ""}
-            </p>
-          ) : null}
-          {onToggleReaderMarks ? (
-            <button
-              type="button"
-              onClick={() => {
-                setReaderPop(null);
-                onToggleReaderMarks();
+      {readerPop
+        ? createPortal(
+            // Portalled, because `fixed` is only viewport-fixed while no ancestor
+            // has a transform. The reader sits inside resizable panels and, on a
+            // phone, inside a sheet; both are free to grow one later.
+            <div
+              data-reader-pop
+              role="dialog"
+              aria-label="Highlights from other readers"
+              className="fixed z-50 w-[288px] rounded-[var(--radius-card)] border border-border bg-popover p-3 text-popover-foreground shadow-[var(--shadow-popover)]"
+              style={{
+                left: readerPop.left,
+                top: readerPop.top,
+                transform: readerPop.above ? "translateY(-100%)" : undefined,
               }}
-              className="mt-2.5 type-caption text-faint-foreground underline decoration-border underline-offset-2 hover:text-foreground"
             >
-              Hide highlights from other readers
-            </button>
-          ) : null}
-        </div>
-      ) : null}
+              <p className="type-caption line-clamp-3 text-muted-foreground">
+                {readerPop.mark.quote}
+              </p>
+              <p className="mt-2 type-caption font-medium text-foreground">
+                {readerPop.mark.readers === 1
+                  ? "1 reader highlighted this"
+                  : `${readerPop.mark.readers} readers highlighted this`}
+              </p>
+              {readerPop.mark.handles.length ? (
+                <p className="mt-0.5 type-caption text-faint-foreground">
+                  {readerPop.mark.handles.map((handle) => `@${handle}`).join(", ")}
+                  {readerPop.mark.readers > readerPop.mark.handles.length
+                    ? ` and ${readerPop.mark.readers - readerPop.mark.handles.length} more`
+                    : ""}
+                </p>
+              ) : null}
+              {onToggleReaderMarks ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReaderPop(null);
+                    onToggleReaderMarks();
+                  }}
+                  className="mt-2.5 type-caption text-faint-foreground underline decoration-border underline-offset-2 hover:text-foreground"
+                >
+                  Hide highlights from other readers
+                </button>
+              ) : null}
+            </div>,
+            document.body,
+          )
+        : null}
       <p aria-live="polite" className="sr-only">
         {said}
       </p>

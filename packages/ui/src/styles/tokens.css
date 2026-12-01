@@ -59,9 +59,10 @@
   --favorite: #f5b800;
   --danger: #d93f3f;
   --brand: #2f6bff;
-  /* The hairline under a line another reader marked. Faint on purpose: it is a
-     hint that someone else stopped here, not a mark of your own. */
-  --reader-highlight: #2f6bff5c;
+  /* The dotted rule under a line another reader marked. Neutral, not the
+     accent: a coloured rule reads as a link, and this is a note in the margin.
+     Half the foreground, so it holds on both themes. */
+  --reader-highlight: #1c1c1e80;
 }
 
 .dark {
@@ -104,7 +105,7 @@
   --favorite: #ffd60a;
   --danger: #ff6b6b;
   --brand: #5b8cff;
-  --reader-highlight: #5b8cff6b;
+  --reader-highlight: #f2f2f780;
 }
 
 :root {

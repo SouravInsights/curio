@@ -118,9 +118,10 @@ export function drawReaderBars(
       bar.style.top = `${r.top - origin.top}px`;
       bar.style.width = `${r.width}px`;
       bar.style.height = `${r.height}px`;
-      // The line sits on the box's bottom edge. `border-box` is global, so the
-      // border is drawn inside the measured text box, not below it.
-      bar.style.borderBottom = "1.5px solid var(--reader-highlight)";
+      // A dotted rule, not a solid one. A solid hairline under a sentence reads
+      // as a link; dots read as a note in the margin, which is what this is. Two
+      // pixels, because a 1px dotted border renders as a broken grey smudge.
+      bar.style.borderBottom = "2px dotted var(--reader-highlight)";
       bars.push(bar);
     }
   }
