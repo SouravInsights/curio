@@ -287,6 +287,15 @@ export const getBody = (id: number): Promise<{ markdown: string | null }> => api
 export const getReaderHighlights = (id: number): Promise<ReaderHighlight[]> =>
   api.documents.highlights(id);
 
+/**
+ * The same, for a reader with no library copy: named by URL.
+ *
+ * A guest's reading never reaches the server, so there is no document id to ask
+ * about. The URL is the identity they have.
+ */
+export const getReaderHighlightsByUrl = (url: string): Promise<ReaderHighlight[]> =>
+  api.highlights.byUrl(url);
+
 /** Marked lines across every reader, most-marked first. Public. */
 export const highlightsFeed = (limit?: number): Promise<FeedHighlight[]> =>
   api.highlights.feed(limit);

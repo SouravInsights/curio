@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { db } from "@curio/core/db/index";
 import { annotations, connections, documents, libraries } from "@curio/core/db/schema";
+import { webExternalId } from "@curio/core/lib/identity";
 import type { Scope } from "./scope";
 import { afterCursor, cursorTimestamp, formatCursor, parseCursor } from "./cursor";
 
@@ -334,6 +335,54 @@ function shareable() {
 }
 
 /**
+ * The aggregate over one article's copies: the spans, with their readers.
+ *
+ * `excludeLibraryId` leaves out the reader who is looking at it, whose own marks
+ * are already drawn in their own colours. `contentHash` narrows to one
+ * extraction, which is what makes a returned quote a literal substring of the
+ * text on screen. A caller with no copy of its own passes null and the client
+ * drops whatever does not land.
+ */
+async function aggregateSpans(opts: {
+  externalId: string;
+  contentHash: string | null;
+  excludeLibraryId: number | null;
+  limit: number;
+}): Promise<ReaderHighlight[]> {
+  const where = [...shareable(), eq(documents.externalId, opts.externalId)];
+  if (opts.excludeLibraryId !== null) where.push(ne(annotations.libraryId, opts.excludeLibraryId));
+  if (opts.contentHash) where.push(eq(documents.contentHash, opts.contentHash));
+
+  const rows = await db
+    .select({
+      anchorKey: annotations.anchorKey,
+      occurrence: annotations.occurrence,
+      quote: sql<string>`min(${annotations.quote})`,
+      readers: sql<number>`count(distinct ${annotations.libraryId})::int`,
+    })
+    .from(annotations)
+    .innerJoin(documents, eq(documents.id, annotations.documentId))
+    .innerJoin(libraries, eq(libraries.id, annotations.libraryId))
+    .where(and(...where))
+    .groupBy(annotations.anchorKey, annotations.occurrence)
+    .orderBy(asc(annotations.occurrence), asc(annotations.anchorKey))
+    .limit(opts.limit);
+
+  if (!rows.length) return [];
+  const handles = await contributorHandles(
+    opts.externalId,
+    opts.excludeLibraryId,
+    opts.contentHash,
+  );
+  return rows.map((row) => ({
+    quote: row.quote,
+    occurrence: row.occurrence,
+    readers: row.readers,
+    handles: handles.get(`${row.anchorKey}|${row.occurrence}`) ?? [],
+  }));
+}
+
+/**
  * The reader layer for one document: every span another reader marked.
  *
  * Scoped by the viewer's own copy, because that copy names both keys the
@@ -353,51 +402,42 @@ export async function readerHighlights(
     .where(and(eq(documents.id, documentId), eq(documents.libraryId, scope.libraryId)))
     .limit(1);
   if (!doc) return [];
+  return aggregateSpans({
+    externalId: doc.externalId,
+    contentHash: doc.contentHash,
+    excludeLibraryId: scope.libraryId,
+    limit,
+  });
+}
 
-  const where = [
-    ...shareable(),
-    eq(documents.externalId, doc.externalId),
-    ne(annotations.libraryId, scope.libraryId),
-  ];
-  if (doc.contentHash) where.push(eq(documents.contentHash, doc.contentHash));
-
-  const rows = await db
-    .select({
-      anchorKey: annotations.anchorKey,
-      occurrence: annotations.occurrence,
-      quote: sql<string>`min(${annotations.quote})`,
-      readers: sql<number>`count(distinct ${annotations.libraryId})::int`,
-    })
-    .from(annotations)
-    .innerJoin(documents, eq(documents.id, annotations.documentId))
-    .innerJoin(libraries, eq(libraries.id, annotations.libraryId))
-    .where(and(...where))
-    .groupBy(annotations.anchorKey, annotations.occurrence)
-    .orderBy(asc(annotations.occurrence), asc(annotations.anchorKey))
-    .limit(limit);
-
-  if (!rows.length) return [];
-  const handles = await contributorHandles(doc.externalId, scope.libraryId, doc.contentHash);
-  return rows.map((row) => ({
-    quote: row.quote,
-    occurrence: row.occurrence,
-    readers: row.readers,
-    handles: handles.get(`${row.anchorKey}|${row.occurrence}`) ?? [],
-  }));
+/**
+ * The same aggregate for a reader with no library copy — a guest.
+ *
+ * The URL is the only identity a guest has: their reading never reaches the
+ * server, so there is no document row and no extraction to match on. Spans from
+ * a different extraction of the same page may not land in their text, and the
+ * engine drops those, which is what it already does with a lost mark.
+ */
+export async function readerHighlightsByUrl(
+  url: string,
+  limit = 200,
+): Promise<ReaderHighlight[]> {
+  return aggregateSpans({
+    externalId: webExternalId(url),
+    contentHash: null,
+    excludeLibraryId: null,
+    limit,
+  });
 }
 
 /** The handles behind a document's spans, keyed the way the spans are. */
 async function contributorHandles(
   externalId: string,
-  excludeLibraryId: number,
+  excludeLibraryId: number | null,
   contentHash: string | null,
 ): Promise<Map<string, string[]>> {
-  const where = [
-    ...shareable(),
-    eq(documents.externalId, externalId),
-    ne(annotations.libraryId, excludeLibraryId),
-    isNotNull(libraries.handle),
-  ];
+  const where = [...shareable(), eq(documents.externalId, externalId), isNotNull(libraries.handle)];
+  if (excludeLibraryId !== null) where.push(ne(annotations.libraryId, excludeLibraryId));
   if (contentHash) where.push(eq(documents.contentHash, contentHash));
 
   const rows = await db

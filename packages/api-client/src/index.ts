@@ -439,6 +439,18 @@ export function createCurioApi(options: ApiClientOptions) {
         client
           .request<{ data: FeedHighlight[] }>(`/api/v1/highlights${query({ limit })}`, init)
           .then((r) => r.data),
+
+      /**
+       * One article's marked lines, named by its URL. Public, and the only way
+       * in for a reader with no library copy — a guest.
+       */
+      byUrl: (url: string, init?: ApiFetchInit) =>
+        client
+          .request<{ data: ReaderHighlight[] }>(
+            `/api/v1/highlights/article${query({ url })}`,
+            init,
+          )
+          .then((r) => r.data),
     },
 
     reviews: {

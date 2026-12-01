@@ -30,7 +30,7 @@ export const keys = {
   me: ["me"] as const,
   search: (query: string) => ["search", query] as const,
   connections: (id: number) => ["connections", id] as const,
-  readerHighlights: (id: number) => ["reader-highlights", id] as const,
+  readerHighlights: (key: number | string) => ["reader-highlights", key] as const,
   reviews: ["reviews"] as const,
   thread: (documentId: number) => ["thread", documentId] as const,
   threads: ["threads"] as const,
@@ -110,17 +110,27 @@ export function useConnections(id: number | null) {
 }
 
 /**
- * What other readers marked in this document.
+ * What other readers marked in the open document.
  *
  * Server-computed and snapshotted, like every other derived read: the last
  * answer paints first, then the request revalidates behind it. `enabled` is the
  * reader's switch — off means no request at all, not a hidden layer.
+ *
+ * Two ways to name the document, because there are two kinds of reader. An
+ * account names it by id, which carries the extraction and lands the spans
+ * exactly. A guest names it by URL, the only identity they have, and any span
+ * from a different extraction of the page simply does not land.
  */
-export function useReaderHighlights(id: number | null, enabled: boolean) {
+export function useReaderHighlights(
+  target: { id: number | null; url: string | null },
+  enabled: boolean,
+) {
+  const { id, url } = target;
   return useSnapshottedQuery(
-    keys.readerHighlights(id ?? -1),
-    () => api.getReaderHighlights(id as number),
-    { enabled: enabled && id !== null, staleTime: 5 * 60 * 1000 },
+    keys.readerHighlights(id ?? url ?? "-"),
+    () =>
+      id !== null ? api.getReaderHighlights(id) : api.getReaderHighlightsByUrl(url as string),
+    { enabled: enabled && (id !== null || url !== null), staleTime: 5 * 60 * 1000 },
   );
 }
 

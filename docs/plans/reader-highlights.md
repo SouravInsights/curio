@@ -95,6 +95,19 @@ stores and what the highlight engine already resolves into the DOM
 behaviour for the reader's own lost marks. No new anchoring work, and no new
 failure mode: a reader span either lands or it does not.
 
+## Two ways in
+
+A reader with an account names the article by its document id, which carries the
+extraction (`content_hash`), so every returned quote is a literal substring of
+the text on screen.
+
+A guest has no server row and never will: their reading stays on the device. The
+URL is the identity they have, so `GET /api/v1/highlights/article?url=` serves
+the same aggregate without the extraction filter. A span from a different
+extraction of the page may not land in their text, and the engine drops it, which
+is what it already does with a lost mark. Guests are not left out: it is the same
+layer, and the toggle is theirs too.
+
 ## Two layers, one engine
 
 The reader's own marks keep the wash, the wave and the palette. Reader

@@ -358,22 +358,31 @@ export function Shell() {
 
   const marks = useDocumentMarks(db, selectedId);
 
+  const localItem = useItem(db, selectedId);
+
   /**
    * What other readers marked in the open document.
    *
    * A server read, not a local one: the aggregate is computed where every
    * library is, and it is derived, so the snapshot cache is the right home. Off
    * means no request at all — the switch is not a hidden layer.
+   *
+   * A reader with an account names the document by its id, which also carries
+   * the extraction, so the spans land exactly. A guest has no server row and
+   * never will, so the piece's URL is the identity, and any span from a
+   * different extraction of the page simply does not land and is dropped.
    */
   const readerHighlights = useReaderHighlights(
-    signedIn ? selectedId : null,
+    {
+      id: signedIn ? selectedId : null,
+      url: signedIn ? null : (localItem?.url ?? null),
+    },
     readerHighlightsOn,
   ).data;
   const toggleReaderHighlights = useCallback(
     () => setReaderHighlights((on) => !on),
     [setReaderHighlights],
   );
-  const localItem = useItem(db, selectedId);
   const localItems = useLibraryItems(db, filterParams(state, sort));
   const counts = useLibraryCounts(db);
   const { markdown, loading: bodyLoading, error: bodyError } = useBody(content, selectedId);
@@ -1373,7 +1382,7 @@ export function Shell() {
                   appearance={appearance}
                   onAppearance={setAppearance}
                   readerHighlights={readerHighlightsOn}
-                  onToggleReaderHighlights={signedIn ? toggleReaderHighlights : undefined}
+                  onToggleReaderHighlights={toggleReaderHighlights}
                 />
                 <div className="min-h-0 flex-1">
                   <ReaderPane
@@ -1391,7 +1400,7 @@ export function Shell() {
                     onAppearance={setAppearance}
                     renderToolbar={false}
                     readerHighlights={readerHighlights}
-                    onToggleReaderHighlights={signedIn ? toggleReaderHighlights : undefined}
+                    onToggleReaderHighlights={toggleReaderHighlights}
                     loading={readerLoading}
                     bodyLoading={bodyLoading}
                     bodyError={bodyError}
@@ -1754,7 +1763,7 @@ export function Shell() {
                       onToggleFocus={toggleFocusMode}
                       focus={focus && !askOpen}
                       readerHighlights={readerHighlightsOn}
-                      onToggleReaderHighlights={signedIn ? toggleReaderHighlights : undefined}
+                      onToggleReaderHighlights={toggleReaderHighlights}
                     />
                   ) : null}
 
@@ -1842,7 +1851,7 @@ export function Shell() {
                     onAppearance={setAppearance}
                     renderToolbar={false}
                     readerHighlights={readerHighlights}
-                    onToggleReaderHighlights={signedIn ? toggleReaderHighlights : undefined}
+                    onToggleReaderHighlights={toggleReaderHighlights}
                     loading={readerLoading}
                     bodyLoading={bodyLoading}
                     bodyError={bodyError}
