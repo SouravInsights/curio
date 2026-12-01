@@ -127,12 +127,24 @@ can open.
 | `scout_web` | search the open web, import the best hits through the same pipeline |
 | `list_topics` | topics with counts |
 | `get_persona` · `save_persona` | the reader's profile |
-| `plan_reading` | today's plan: one to read, one to remember |
+| `plan_reading` | today's plan: one to read, one to remember; `deliver` emails it |
 | `use_skill` | load a reading playbook |
 
 The agent may only cite what a tool returned — the UI renders citations from tool
 output, never by scanning the model's prose. That is a structural guarantee, not
 a prompt request.
+
+Two rules keep the loop short, because every extra search is another model round
+trip the reader waits through. `search_tool` carries a **per-question budget**
+(`SEARCH_BUDGET`) and returns a note telling the model to write from what came
+back once it is spent. Chat reasoning defaults to **off** (`CHAT_REASONING_EFFORT`),
+since the job is retrieval and citation, not deduction.
+
+The assistant turn is stored with its text **and a trace of its tool calls**. The
+model never sees the trace again (`convertToModelMessages` ignores data parts);
+the transcript reads it on load to rebuild the citations, the activity list and
+the undo buttons, so a reloaded turn reads the same as when it arrived. The
+reader sees each call as it happens: a running spinner, then the result.
 
 ### The agent speaks first
 
@@ -169,7 +181,7 @@ repo root, or `CURIO_SKILLS_DIR` when the library lives elsewhere.
 | Skill | What it does |
 | :--- | :--- |
 | `build-persona` | read the library, write the reader's profile the others use |
-| `triage` | walk the unread pile one at a time |
+| `triage` | walk what you started — unread and half-read — one at a time |
 | `quiz` | graded recall, one question at a time |
 | `brief` | the argument of one piece, with line citations |
 | `connect` | place a piece against the library; record the edges |
