@@ -191,6 +191,14 @@ export const documents = pgTable(
      */
     sourceHandle: text("source_handle"),
 
+    /**
+     * Which path put this row here: web | agent | scout | inbox | import | plan |
+     * note. The library id already scopes a row to one person; this is the audit
+     * trail that says how it arrived, so a stray row can be traced to the loop
+     * that made it instead of guessed at.
+     */
+    origin: text("origin"),
+
     // reading state
     readState: text("read_state").notNull().default("unread"),
     favorite: boolean("favorite").notNull().default(false),

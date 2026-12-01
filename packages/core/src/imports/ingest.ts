@@ -26,6 +26,8 @@ export async function addDocument(
     markdown?: string;
     /** The handle whose list this piece arrived from, when it came from one. */
     sourceHandle?: string;
+    /** Which path added it: web | agent | scout | inbox | import | plan | note. */
+    origin?: string;
     addedAt?: Date;
     /**
      * Filed but never shown: a dedupe record, not a library row. The change
@@ -48,6 +50,7 @@ export async function addDocument(
         ...(input.url ? { url: input.url } : {}),
         ...(input.markdown ? { markdown: input.markdown } : {}),
         ...(input.sourceHandle ? { sourceHandle: input.sourceHandle } : {}),
+        ...(input.origin ? { origin: input.origin } : {}),
         updatedAt: new Date(),
       })
       .where(eq(documents.id, existing.id));
@@ -66,6 +69,7 @@ export async function addDocument(
       description: input.description ?? "",
       markdown: input.markdown ?? null,
       sourceHandle: input.sourceHandle ?? null,
+      origin: input.origin ?? null,
       addedAt: input.addedAt ?? new Date(),
       ...(input.hidden ? { hiddenAt: new Date() } : {}),
     })
@@ -84,7 +88,7 @@ export async function importDocuments(
   let built = 0;
 
   for (const doc of docs) {
-    const { id, created } = await addDocument(libraryId, doc);
+    const { id, created } = await addDocument(libraryId, { ...doc, origin: "import" });
     if (created) added++;
     else skipped++;
 
@@ -171,13 +175,14 @@ export async function pendingDocuments(limit: number): Promise<DocumentRow[]> {
  */
 export async function saveNote(
   libraryId: number,
-  input: { title: string; markdown: string },
+  input: { title: string; markdown: string; origin?: string },
 ): Promise<{ id: number; passages: number }> {
   const { id } = await addDocument(libraryId, {
     kind: "note",
     externalId: `note:${crypto.randomUUID()}`,
     title: input.title,
     markdown: input.markdown,
+    origin: input.origin ?? "note",
   });
   const row = await documentRow(id);
   if (!row) return { id, passages: 0 };
@@ -193,7 +198,7 @@ export async function saveNote(
 export async function addLink(
   libraryId: number,
   url: string,
-  opts: { kind?: Kind } = {},
+  opts: { kind?: Kind; origin?: string } = {},
 ): Promise<{
   id: number;
   created: boolean;
@@ -206,6 +211,7 @@ export async function addLink(
     kind: opts.kind ?? "article",
     externalId: webExternalId(url),
     url,
+    origin: opts.origin ?? "web",
   });
 
   const row = await documentRow(id);

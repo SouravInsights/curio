@@ -44,6 +44,43 @@ export function scoutConfigured(): boolean {
   return Boolean(env.SPRITES_FIRECRAWL_URL || env.FIRECRAWL_API_KEY);
 }
 
+/**
+ * Hosts that are not reading.
+ *
+ * A web search returns the loudest page on a topic, and on many topics that is
+ * a social post or a syndicated copy. Filing those is what turned one scout run
+ * into a row of Facebook, X and Medium links. The reader asked for something to
+ * read; a social network is not it, and a syndicated copy is not the piece.
+ */
+const NOT_READING_HOSTS = [
+  "facebook.com",
+  "fb.com",
+  "fb.watch",
+  "instagram.com",
+  "x.com",
+  "twitter.com",
+  "t.co",
+  "linkedin.com",
+  "tiktok.com",
+  "pinterest.com",
+  "threads.net",
+  "reddit.com",
+  "quora.com",
+  "youtube.com",
+  "youtu.be",
+  "medium.com",
+];
+
+/** True when a URL is a page worth filing, not a social post or a mirror. */
+export function isReadingHost(url: string): boolean {
+  try {
+    const host = new URL(url).hostname.replace(/^www\./, "").toLowerCase();
+    return !NOT_READING_HOSTS.some((blocked) => host === blocked || host.endsWith(`.${blocked}`));
+  } catch {
+    return false;
+  }
+}
+
 /** Search the open web. Returns null when the scout has no way out. */
 export async function searchWeb(query: string, limit: number): Promise<WebResult[] | null> {
   const viaConnector = Boolean(env.SPRITES_FIRECRAWL_URL);
@@ -67,6 +104,7 @@ export async function searchWeb(query: string, limit: number): Promise<WebResult
   };
   return (body.data?.web ?? [])
     .filter((r): r is Required<typeof r> => Boolean(r.url) && /^https?:/i.test(r.url!))
+    .filter((r) => isReadingHost(r.url))
     .map((r) => ({ url: r.url, title: r.title ?? "", description: r.description ?? "" }));
 }
 
@@ -87,7 +125,7 @@ export async function scoutFor(
 
   const added: ScoutOutcome["added"] = [];
   for (const result of results) {
-    const link = await addLink(scope.libraryId, result.url, { kind: "article" });
+    const link = await addLink(scope.libraryId, result.url, { kind: "article", origin: "scout" });
     added.push({
       documentId: link.id,
       url: result.url,

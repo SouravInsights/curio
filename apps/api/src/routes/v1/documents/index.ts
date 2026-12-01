@@ -41,7 +41,7 @@ const documents: FastifyPluginAsyncTypebox = async (fastify) => {
       const { scope, user } = authOf(request);
       const { url, kind } = request.body;
       useLogger().set({ user: { id: user.id }, import: { url, kind: kind ?? "article" } });
-      const result = await addLink(scope.libraryId, url, { kind: kind as never });
+      const result = await addLink(scope.libraryId, url, { kind: kind as never, origin: "web" });
       useLogger().set({ import_result: result });
       reply.code(201);
       return { data: result };

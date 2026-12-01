@@ -115,6 +115,29 @@ export async function readerAddresses(libraryId: number): Promise<Set<string>> {
 /** A subject that announces a forward: filed as reading, not answered as mail. */
 const FORWARD_RE = /^\s*(fwd?|fw)\s*:/i;
 
+/**
+ * Mail that is not reading.
+ *
+ * The agent's address is public by nature, so bounces, platform mail and
+ * notification mail all arrive at it. Filing a delivery-status report as a
+ * newsletter is exactly what put bounce reports and junk in the reader's
+ * library; a machine sender or a machine subject is never a newsletter.
+ */
+const MACHINE_SENDER_RE = /^(mailer-daemon|postmaster|no-?reply|do-?not-?reply|notifications?)/i;
+const MACHINE_SUBJECT_RE =
+  /delivery status notification|undeliverable|mail delivery (failed|failure)|returned mail|failure notice|message not delivered|auto-?reply|out of office|read receipt/i;
+
+/** True for mail that should never become a library row. */
+export function isMachineMail(message: { from?: string; subject?: string }): boolean {
+  const from = senderAddress(message.from).toLowerCase();
+  if (!from) return true;
+  if (MACHINE_SENDER_RE.test(from)) return true;
+  // The agent platform's own mail (welcome, quota, security) is not reading.
+  if (/@agentmail\.to$/i.test(from)) return true;
+  if (MACHINE_SUBJECT_RE.test(message.subject ?? "")) return true;
+  return false;
+}
+
 /** Reader mail, by its envelope: from a known address, and not a forward. */
 export function isReaderMail(
   readers: Set<string>,
@@ -212,6 +235,7 @@ export async function handleReaderMail(
     author: senderName(message.from),
     markdown: `## ${message.subject ?? "(no subject)"}\n\n${(message.extracted_text ?? message.text ?? "").trim()}\n\n---\n\n${answer}`,
     sourceHandle: senderAddress(message.from) || undefined,
+    origin: "inbox",
     addedAt: message.timestamp ? new Date(message.timestamp) : undefined,
     hidden: true,
   });
@@ -294,14 +318,21 @@ export async function syncInbox(scope: Scope, opts: { limit?: number } = {}): Pr
     // One bad message (a vanished thread, a proxy hiccup) must not poison the
     // whole poll — skip it and let the rest through.
     try {
-      // Own mail and reader mail were routed above, without any fetch.
-      if (isOwn(item) || isConversation(item)) {
-        result.existing++;
+      // Own mail, reader mail and machine mail were routed above, without any
+      // fetch. A bounce is not a newsletter, however much it looks like one.
+      if (isOwn(item) || isConversation(item) || isMachineMail(item)) {
+        result.skipped++;
         continue;
       }
 
       const message = await fetchMessage(item);
       if (!message) {
+        result.skipped++;
+        continue;
+      }
+
+      // Belt and braces: the full message can carry a subject the list omitted.
+      if (isMachineMail(message)) {
         result.skipped++;
         continue;
       }
@@ -325,6 +356,7 @@ export async function syncInbox(scope: Scope, opts: { limit?: number } = {}): Pr
         author: body.author,
         markdown: body.markdown,
         sourceHandle: senderAddress(message.from) || undefined,
+        origin: "inbox",
         addedAt: message.timestamp ? new Date(message.timestamp) : undefined,
       });
       filed.add(externalId);

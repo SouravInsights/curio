@@ -185,7 +185,7 @@ export const saveDocumentTool = (scope: Scope) =>
       url: z.string().describe("The page to save"),
       kind: z.enum(KINDS).optional(),
     }),
-    execute: async ({ url, kind }) => await addLink(scope.libraryId, url, { kind }),
+    execute: async ({ url, kind }) => await addLink(scope.libraryId, url, { kind, origin: "agent" }),
   });
 
 /** Fetch the open web for the reader — the scout, the one tool that reaches past the library. */
@@ -225,7 +225,7 @@ export const saveNoteTool = (scope: Scope) =>
       title: z.string().describe("The note's title"),
       markdown: z.string().describe("The note's full text, as markdown"),
     }),
-    execute: async ({ title, markdown }) => await saveNote(scope.libraryId, { title, markdown }),
+    execute: async ({ title, markdown }) => await saveNote(scope.libraryId, { title, markdown, origin: "agent" }),
   });
 
 /** Write a note or highlight back to the library. */

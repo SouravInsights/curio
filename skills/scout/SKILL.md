@@ -20,7 +20,13 @@ are prefixed `mcp__curio__`. From a shell, the `curio` CLI covers `scout`,
 
 ## The shape
 
-1. **Check the library first.** `search_library` with the topic. If the
+1. **Get the topic.** If the reader named a subject, that is the topic. If they
+   did not — a bare "find me something new" — ask for one before scouting. Never
+   scout the open web for a generic "something new"; a search with no subject is
+   how a run fills the library with whatever the web is loudest about, not with
+   what this reader wants.
+
+2. **Check the library first.** `search_library` with the topic. If the
    library already covers it, say what is there and offer from the shelf —
    scouting the web for what you already own is noise.
 
@@ -34,6 +40,11 @@ are prefixed `mcp__curio__`. From a shell, the `curio` CLI covers `scout`,
    - **Why read** — a real reason, tied to what the reader already reads.
    - **Why skip** — an honest one. If a hit is thin (read status `thin` or
      `failed`), say so and move on; do not pitch a page you did not get.
+
+   Scouting writes to the library, so keep the run small: at most three pieces,
+   and only pages that are real reading. Social posts, syndicated copies and
+   notification pages are already filtered out of the results; if a result still
+   looks like one, do not pitch it.
 
 4. **Decide each.** Read / later / archive, applied with `set_read_state`
    only once the reader decides. Freshly scouted pieces arrive as unread —

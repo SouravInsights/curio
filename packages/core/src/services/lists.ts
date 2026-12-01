@@ -857,6 +857,7 @@ export async function saveList(
           title: item.title,
           author: item.author || undefined,
           sourceHandle: raw.author.handle,
+          origin: "list",
         });
         if (created) {
           const row = await documentRow(id);

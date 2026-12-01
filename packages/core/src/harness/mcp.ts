@@ -189,7 +189,7 @@ export function createCurioServer(scope: Scope): McpServer {
         kind: z.enum(KINDS).optional(),
       },
     },
-    async ({ url, kind }) => ({ content: text(await addLink(scope.libraryId, url, { kind })) }),
+    async ({ url, kind }) => ({ content: text(await addLink(scope.libraryId, url, { kind, origin: "mcp" })) }),
   );
 
   register(
@@ -234,7 +234,7 @@ export function createCurioServer(scope: Scope): McpServer {
       },
     },
     async ({ title, markdown }) => ({
-      content: text(await saveNote(scope.libraryId, { title, markdown })),
+      content: text(await saveNote(scope.libraryId, { title, markdown, origin: "mcp" })),
     }),
   );
 
