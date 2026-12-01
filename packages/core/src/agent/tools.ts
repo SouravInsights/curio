@@ -9,7 +9,7 @@ import {
 } from "@curio/core/services/annotations";
 import { searchLibrary } from "@curio/core/services/search";
 import { addLink, saveNote } from "@curio/core/imports/ingest";
-import { scoutFor } from "@curio/core/services/scout";
+import { scoutFor, scoutForTaste } from "@curio/core/services/scout";
 import { getProfile, saveProfile } from "@curio/core/services/profile";
 import { buildPlan, deliverPlan, recipientFor, renderPlan } from "@curio/core/services/plan";
 import {
@@ -188,26 +188,41 @@ export const saveDocumentTool = (scope: Scope) =>
     execute: async ({ url, kind }) => await addLink(scope.libraryId, url, { kind, origin: "agent" }),
   });
 
-/** Fetch the open web for the reader — the scout, the one tool that reaches past the library. */
+/** Fetch new reading for the reader — the scout, the one tool that reaches past the library. */
 export const scoutWebTool = (scope: Scope) =>
   tool({
     description:
-      "Find new reading on the open web and add the best hits to the library. Each " +
-      "result is fetched, read, summarised and embedded, so it comes back as a real " +
-      "document you can pitch and cite. Use it when the reader asks for something to " +
-      "read about a topic, for fresh links, or when the library has nothing on the " +
-      "subject — but search the library first.",
+      "Find new reading and add the best hits to the library. With a topic, search " +
+      "Hacker News and the open web for it, leading with the sources the reader " +
+      "already trusts. With no topic, scout from the reader's own taste: the topics " +
+      "they read, other posts from the sites they have added, their authors, and " +
+      "Hacker News. Each result is fetched, read, summarised and embedded, so it " +
+      "comes back as a real document you can pitch and cite. Search the library " +
+      "first, and scout only what is missing.",
     inputSchema: z.object({
-      query: z.string().describe("What the reader wants to read about, in plain words"),
+      query: z
+        .string()
+        .optional()
+        .describe("A topic, in plain words. Omit to scout from the reader's taste."),
       limit: z.number().int().min(1).max(5).optional(),
     }),
     execute: async ({ query, limit }) => {
-      const outcome = await scoutFor(scope, query, { limit: limit ?? 3 });
+      const count = limit ?? 3;
+      const outcome = query
+        ? await scoutFor(scope, query, { limit: count })
+        : await scoutForTaste(scope, { limit: count });
       if (!outcome) {
         return {
           added: [],
-          note: "Web scouting is not configured (needs the Firecrawl connector or a " +
-            "FIRECRAWL_API_KEY). Say so, and offer from the library instead.",
+          note:
+            "Nothing to scout from yet: the library has no topics, sources or authors " +
+            "to read taste from. Ask the reader for a topic, or offer from the library.",
+        };
+      }
+      if (outcome.added.length === 0) {
+        return {
+          ...outcome,
+          note: `Looked ${outcome.via}, found nothing new worth adding. Say so, and offer from the library instead.`,
         };
       }
       return outcome;
