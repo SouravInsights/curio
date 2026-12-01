@@ -134,6 +134,13 @@
       "when": 1795923526709,
       "tag": "0018_ordinary_fallen_one",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796088948622,
+      "tag": "0019_ancient_sheva_callister",
+      "breakpoints": true
     }
   ]
 }

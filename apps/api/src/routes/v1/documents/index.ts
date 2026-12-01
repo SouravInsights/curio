@@ -8,7 +8,7 @@ import {
   getDocumentMarkdown,
   listLibrary,
 } from "@curio/core/services/library";
-import { connectionsFor, upsertAnnotation, type AnnotationInput } from "@curio/core/services/annotations";
+import { connectionsFor, readerHighlights, upsertAnnotation, type AnnotationInput } from "@curio/core/services/annotations";
 import { addLink } from "@curio/core/imports/ingest";
 import { authOf } from "../../../plugins/auth";
 import { commonErrors } from "../../../schemas/response";
@@ -200,6 +200,33 @@ const documents: FastifyPluginAsyncTypebox = async (fastify) => {
       }
       useLogger().set({ document: { id, cached: false } });
       return { data: { markdown: row.markdown } };
+    },
+  );
+
+  // Other readers' marks on the same text. The viewer's own marks are not here:
+  // they are already drawn, in their own colours.
+  fastify.get(
+    "/documents/:id/highlights",
+    {
+      preHandler: fastify.requireAuth,
+      schema: {
+        tags: ["documents"],
+        summary: "What other readers highlighted in this document",
+        description:
+          "Every span another reader marked on the same article and the same " +
+          "extraction, with how many marked it. No notes, and no names until a " +
+          "reader has published a handle. Empty when nobody else has read it.",
+        security: [{ bearerAuth: [] }],
+        params: IdParams,
+        response: { ...commonErrors, 200: Type.Any() },
+      },
+    },
+    async (request) => {
+      const { scope } = authOf(request);
+      const { id } = request.params;
+      const data = await readerHighlights(scope, id);
+      useLogger().set({ reader_highlights: { documentId: id, spans: data.length } });
+      return { data };
     },
   );
 

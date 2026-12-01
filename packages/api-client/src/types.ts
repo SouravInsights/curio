@@ -36,6 +36,8 @@ export interface Me {
   bio: string | null;
   /** The blobbies look, if the reader saved one. The handle seeds the rest. */
   look: AvatarLook | null;
+  /** Whether this reader's highlights join the public counts. */
+  shareHighlights: boolean;
 }
 
 /** The blobbies avatar override stored on the library row. */
@@ -143,6 +145,33 @@ export interface AnnotationSummary {
   hue: number;
   startLine: number | null;
   endLine: number | null;
+}
+
+/**
+ * A span other readers marked on the same text.
+ *
+ * The anchor is `(quote, occurrence)`, the same pair a mark stores, so the
+ * reader places it with the engine it already has. `readers` counts readers, not
+ * rows, and never includes the viewer.
+ */
+export interface ReaderHighlight {
+  quote: string;
+  occurrence: number;
+  readers: number;
+  /** Only readers who already publish a handle. Often empty. */
+  handles: string[];
+}
+
+/** A marked line in the public feed, with the piece it came from. */
+export interface FeedHighlight {
+  externalId: string;
+  quote: string;
+  occurrence: number;
+  readers: number;
+  title: string;
+  url: string | null;
+  site: string;
+  author: string;
 }
 
 /** One door on the browse page: a topic, with how much is behind it. */

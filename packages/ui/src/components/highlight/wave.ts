@@ -92,6 +92,42 @@ const halo = (glow: string, a: number, spread: number) =>
   `0 0 ${0.18 * spread}em ${alpha(glow, a)}, 0 0 ${0.7 * spread}em ${alpha(glow, a * 0.7)}`;
 
 /**
+ * The hairline under a line another reader marked.
+ *
+ * A reader mark is not a mark of yours: it gets an underline, not a wash, and
+ * no wave. It draws in its own layer so a rebuild of your marks never clears
+ * it, and so it paints over a wash rather than under it.
+ *
+ * The boxes come from a Range over the text, measured by the caller. Nothing is
+ * wrapped, so a reader mark can never disturb the text nodes your own marks are
+ * split across.
+ */
+export function drawReaderBars(
+  para: HTMLElement,
+  layer: HTMLElement,
+  marks: readonly { id: number; rects: readonly DOMRect[] }[],
+): void {
+  const origin = para.getBoundingClientRect();
+  const bars: HTMLElement[] = [];
+  for (const mark of marks) {
+    for (const r of lines([...mark.rects])) {
+      const bar = document.createElement("span");
+      bar.dataset.readerBar = String(mark.id);
+      bar.className = "absolute";
+      bar.style.left = `${r.left - origin.left}px`;
+      bar.style.top = `${r.top - origin.top}px`;
+      bar.style.width = `${r.width}px`;
+      bar.style.height = `${r.height}px`;
+      // The line sits on the box's bottom edge. `border-box` is global, so the
+      // border is drawn inside the measured text box, not below it.
+      bar.style.borderBottom = "1.5px solid var(--reader-highlight)";
+      bars.push(bar);
+    }
+  }
+  layer.replaceChildren(...bars);
+}
+
+/**
  * One character's pass: it squashes narrow and tall as the wave lifts it, flares
  * in the swatch's own colour with a glow round it, overshoots on the way down
  * and lands in its new ink.

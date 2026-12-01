@@ -8,6 +8,7 @@ import {
   type DiscoverList,
   type DocumentChange,
   type DocumentDetail,
+  type FeedHighlight,
   type GuestRead,
   type LibraryItem,
   type ListInput,
@@ -20,6 +21,7 @@ import {
   type PlanSettings,
   type PublicList,
   type PublicProfile,
+  type ReaderHighlight,
   type ReaderCard,
   type ReadingPlanState,
   type ReviewCard,
@@ -365,6 +367,12 @@ export function createCurioApi(options: ApiClientOptions) {
           .request<{ data: { markdown: string | null } }>(`/api/v1/documents/${id}/body`, init)
           .then((r) => r.data),
 
+      /** What other readers marked on the same text. The viewer's own marks are not here. */
+      highlights: (id: number, init?: ApiFetchInit) =>
+        client
+          .request<{ data: ReaderHighlight[] }>(`/api/v1/documents/${id}/highlights`, init)
+          .then((r) => r.data),
+
       /** Edges the agent drew to other documents, in both directions. */
       connections: (id: number, init?: ApiFetchInit) =>
         client
@@ -422,6 +430,14 @@ export function createCurioApi(options: ApiClientOptions) {
       ) =>
         client
           .request<{ data: AnnotationSummary[] }>(`/api/v1/annotations${query(params)}`, init)
+          .then((r) => r.data),
+    },
+
+    /** Marked lines across every reader. Public: counts and quotations, no names. */
+    highlights: {
+      feed: (limit?: number, init?: ApiFetchInit) =>
+        client
+          .request<{ data: FeedHighlight[] }>(`/api/v1/highlights${query({ limit })}`, init)
           .then((r) => r.data),
     },
 
@@ -617,6 +633,7 @@ export type {
   ConnectionEdge,
   Connections,
   DocumentDetail,
+  FeedHighlight,
   GuestRead,
   LibraryItem,
   ListAuthor,
@@ -632,6 +649,7 @@ export type {
   PublicList,
   PublicListItem,
   PublicProfile,
+  ReaderHighlight,
   ReaderCard,
   ReadingPlan,
   ReadingPlanRead,

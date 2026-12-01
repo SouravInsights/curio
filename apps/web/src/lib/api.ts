@@ -9,6 +9,7 @@ import {
   type DiscoverList,
   type DocumentChange,
   type DocumentDetail,
+  type FeedHighlight,
   type GuestRead,
   type LibraryItem,
   type ListAuthor,
@@ -24,6 +25,7 @@ import {
   type PublicList,
   type PublicListItem,
   type PublicProfile,
+  type ReaderHighlight,
   type ReaderCard,
   type ReadingPlan,
   type ReadingPlanRead,
@@ -65,7 +67,9 @@ export type {
   PublicList,
   PublicListItem,
   PublicProfile,
+  FeedHighlight,
   ReaderCard,
+  ReaderHighlight,
   ReadingPlan,
   ReadingPlanRead,
   ReadingPlanRemember,
@@ -102,12 +106,14 @@ export async function me(): Promise<Me | null> {
   }
 }
 
-/** Change the display name, the handle, the bio or the avatar look. */
+/** Change the display name, the handle, the bio, the avatar look, or sharing. */
 export const updateMe = (patch: {
   name?: string;
   handle?: string;
   bio?: string | null;
   look?: AvatarLook | null;
+  /** Take this reader's highlights out of every public count, or put them back. */
+  shareHighlights?: boolean;
 }): Promise<Me & { ok: boolean; reason?: string }> => api.me.update(patch);
 
 // ── reading lists ─────────────────────────────────────────────────────────────
@@ -276,6 +282,14 @@ export const getDocument = (id: number): Promise<DocumentDetail> => api.document
 
 /** Just the stored markdown — the content cache's fetch. */
 export const getBody = (id: number): Promise<{ markdown: string | null }> => api.documents.body(id);
+
+/** What other readers highlighted in this document. */
+export const getReaderHighlights = (id: number): Promise<ReaderHighlight[]> =>
+  api.documents.highlights(id);
+
+/** Marked lines across every reader, most-marked first. Public. */
+export const highlightsFeed = (limit?: number): Promise<FeedHighlight[]> =>
+  api.highlights.feed(limit);
 
 /**
  * Read a link with no account.

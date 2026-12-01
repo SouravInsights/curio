@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useState } from "react";
+import { useMemo } from "react";
 import {
   ArrowLeft,
   Archive,
@@ -12,6 +13,7 @@ import {
   CornersOut,
   DotsThree,
   Star,
+  UsersThree,
 } from "@phosphor-icons/react";
 import { Kbd } from "@curio/ui/components/ui/kbd";
 import { cn } from "@curio/ui/lib/utils";
@@ -19,7 +21,8 @@ import { TOOLBAR_ACTIVE, TOOLBAR_BUTTON } from "@/lib/toolbar";
 import { keyFor } from "@/lib/shortcuts";
 import type { LocalAnnotation } from "@/lib/local/db";
 import type { ReaderDoc } from "@/lib/local/items";
-import { Highlight, type CreatePayload } from "@curio/ui/components/highlight/highlight";
+import { Highlight, type CreatePayload, type ReaderMark } from "@curio/ui/components/highlight/highlight";
+import type { ReaderHighlight } from "@/lib/api";
 import { Button } from "@curio/ui/components/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@curio/ui/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@curio/ui/components/tooltip";
@@ -60,6 +63,8 @@ export function ReaderPane({
   onAppearance,
   onBack,
   renderToolbar = true,
+  readerHighlights = [],
+  onToggleReaderHighlights,
   loading = false,
   pendingUrl = null,
   loadingTitle = null,
@@ -84,6 +89,9 @@ export function ReaderPane({
   onAppearance: (value: Appearance) => void;
   /** Mobile only: return to the list. */
   onBack?: () => void;
+  /** What other readers marked in this document. Server-computed, not local. */
+  readerHighlights?: ReaderHighlight[];
+  onToggleReaderHighlights?: () => void;
   /**
    * Whether the pane draws its own floating toolbar. Desktop sets this false
    * and the shell renders `ReaderToolbar` in the content header instead; the
@@ -103,6 +111,20 @@ export function ReaderPane({
   const scrollerRef = useRef<HTMLDivElement>(null);
   const progressRef = useRef<HTMLDivElement>(null);
   const restoredFor = useRef<number | null>(null);
+
+  // Session ids for the reader layer. They never leave this component, so a
+  // position in the list is identity enough.
+  const readerMarks = useMemo<ReaderMark[]>(
+    () =>
+      readerHighlights.map((mark, index) => ({
+        id: index + 1,
+        quote: mark.quote,
+        occurrence: mark.occurrence,
+        readers: mark.readers,
+        handles: mark.handles,
+      })),
+    [readerHighlights],
+  );
 
   // Resume where the reader left off — once per document, after the text lays
   // out. A progress of 0 is "never opened", and 99+ is "done", so neither jumps.
@@ -300,6 +322,8 @@ export function ReaderPane({
           onRecolor={onRecolor}
           onDelete={onDelete}
           onShareQuote={onShareQuote}
+          readerMarks={readerMarks}
+          onToggleReaderMarks={onToggleReaderHighlights}
         />
       ) : null}
     </section>
@@ -318,6 +342,9 @@ export interface ReaderToolbarProps {
   onToggleFocus?: () => void;
   /** Whether focus mode is on — both panels out of the way. */
   focus?: boolean;
+  /** Whether other readers' highlights are drawn. The layer's one switch. */
+  readerHighlights?: boolean;
+  onToggleReaderHighlights?: () => void;
   /** Mobile only: return to the list. */
   onBack?: () => void;
   /** Mobile only: open the co-reader for this document. */
@@ -348,6 +375,8 @@ export function ReaderToolbar({
   onToggleFocus,
   focus,
   onBack,
+  readerHighlights = false,
+  onToggleReaderHighlights,
 }: ReaderToolbarProps) {
   // Any popper open in the toolbar. Tooltips stand down while one is, so a
   // tooltip never renders beneath an open menu.
@@ -425,6 +454,32 @@ export function ReaderToolbar({
         onChange={onAppearance}
         onOpenChange={setPopperOpen}
       />
+
+      {/* Other readers' marks. A view control, so it sits with the appearance
+          controls rather than with the document's own actions. */}
+      {onToggleReaderHighlights
+        ? tip(
+            readerHighlights
+              ? "Hide other readers' highlights"
+              : "Show other readers' highlights",
+            null,
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={onToggleReaderHighlights}
+              aria-label={
+                readerHighlights
+                  ? "Hide other readers' highlights"
+                  : "Show other readers' highlights"
+              }
+              aria-pressed={readerHighlights}
+              className={toolbarButton(readerHighlights)}
+            >
+              <UsersThree weight={readerHighlights ? "fill" : "regular"} />
+            </Button>,
+            popperOpen,
+          )
+        : null}
 
       {/* Focus mode: both panels out of the way. It lives here, not on a key
           alone, because a shortcut you have to already know is not a control. */}
@@ -540,6 +595,8 @@ export function MobileReaderHeader({
   onAsk,
   appearance,
   onAppearance,
+  readerHighlights = false,
+  onToggleReaderHighlights,
 }: ReaderToolbarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   if (!doc) return null;
@@ -607,6 +664,15 @@ export function MobileReaderHeader({
             label={doc.readState === "read" ? "Mark as unread" : "Mark as read"}
             onClick={onMarkRead}
           />
+          {onToggleReaderHighlights ? (
+            <MenuAction
+              icon={<UsersThree weight={readerHighlights ? "fill" : "regular"} />}
+              label={
+                readerHighlights ? "Hide reader highlights" : "Show reader highlights"
+              }
+              onClick={onToggleReaderHighlights}
+            />
+          ) : null}
           <MenuAction
             icon={archived ? <ArrowUUpLeft /> : <Archive />}
             label={archived ? "Unarchive" : "Archive"}

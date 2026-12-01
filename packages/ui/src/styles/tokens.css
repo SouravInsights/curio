@@ -59,6 +59,9 @@
   --favorite: #f5b800;
   --danger: #d93f3f;
   --brand: #2f6bff;
+  /* The hairline under a line another reader marked. Faint on purpose: it is a
+     hint that someone else stopped here, not a mark of your own. */
+  --reader-highlight: #2f6bff5c;
 }
 
 .dark {
@@ -101,6 +104,7 @@
   --favorite: #ffd60a;
   --danger: #ff6b6b;
   --brand: #5b8cff;
+  --reader-highlight: #5b8cff6b;
 }
 
 :root {

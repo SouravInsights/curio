@@ -30,6 +30,7 @@ export const keys = {
   me: ["me"] as const,
   search: (query: string) => ["search", query] as const,
   connections: (id: number) => ["connections", id] as const,
+  readerHighlights: (id: number) => ["reader-highlights", id] as const,
   reviews: ["reviews"] as const,
   thread: (documentId: number) => ["thread", documentId] as const,
   threads: ["threads"] as const,
@@ -106,6 +107,21 @@ export function useConnections(id: number | null) {
   return useSnapshottedQuery(keys.connections(id ?? -1), () => api.getConnections(id as number), {
     enabled: id !== null,
   });
+}
+
+/**
+ * What other readers marked in this document.
+ *
+ * Server-computed and snapshotted, like every other derived read: the last
+ * answer paints first, then the request revalidates behind it. `enabled` is the
+ * reader's switch — off means no request at all, not a hidden layer.
+ */
+export function useReaderHighlights(id: number | null, enabled: boolean) {
+  return useSnapshottedQuery(
+    keys.readerHighlights(id ?? -1),
+    () => api.getReaderHighlights(id as number),
+    { enabled: enabled && id !== null, staleTime: 5 * 60 * 1000 },
+  );
 }
 
 /** The marks due for recall. */

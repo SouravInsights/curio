@@ -18,6 +18,21 @@ import { APPEARANCE_DEFAULT, type Appearance } from "@/components/ReaderAppearan
 const APPEARANCE_KEY = "curio-appearance";
 const LAST_DOC_KEY = "curio-last-document";
 const LAST_CHAT_KEY = "curio-last-chat";
+const READER_HIGHLIGHTS_KEY = "curio-reader-highlights";
+
+/**
+ * Whether other readers' highlights are drawn in the reader.
+ *
+ * On until turned off: the layer is the point of a social reader, and the switch
+ * is one click away. Off means no request at all, not a hidden layer.
+ */
+function storedReaderHighlights(): boolean {
+  try {
+    return localStorage.getItem(READER_HIGHLIGHTS_KEY) !== "off";
+  } catch {
+    return true;
+  }
+}
 
 function storedAppearance(): Appearance {
   try {
@@ -94,6 +109,10 @@ export interface UiState {
   /** Font, size and measure. Persisted, so it is chosen once. */
   appearance: Appearance;
   setAppearance: Dispatch<SetStateAction<Appearance>>;
+
+  /** Other readers' highlights, drawn in the reader. On until turned off. */
+  readerHighlights: boolean;
+  setReaderHighlights: Dispatch<SetStateAction<boolean>>;
 }
 
 export function useUiState(): UiState {
@@ -113,6 +132,17 @@ export function useUiState(): UiState {
   const [appearance, setAppearance] = useState<Appearance>(() =>
     typeof window === "undefined" ? APPEARANCE_DEFAULT : storedAppearance(),
   );
+  const [readerHighlights, setReaderHighlights] = useState<boolean>(() =>
+    typeof window === "undefined" ? true : storedReaderHighlights(),
+  );
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(READER_HIGHLIGHTS_KEY, readerHighlights ? "on" : "off");
+    } catch {
+      // private mode: the choice holds for this visit
+    }
+  }, [readerHighlights]);
 
   useEffect(() => {
     try {
@@ -161,5 +191,7 @@ export function useUiState(): UiState {
     setQuery,
     appearance,
     setAppearance,
+    readerHighlights,
+    setReaderHighlights,
   };
 }

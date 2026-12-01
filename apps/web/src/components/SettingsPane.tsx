@@ -23,6 +23,7 @@ import {
   usePlan,
   useRefreshPlan,
   useSignOut,
+  useUpdateMe,
   useUpdatePlanSettings,
 } from "@/lib/queries";
 import { TextSizeStepper } from "./TextSizeStepper";
@@ -102,6 +103,7 @@ export function SettingsRoom({
   onBack: () => void;
 }) {
   const signOut = useSignOut();
+  const updateMe = useUpdateMe();
   const [dark, setDarkState] = useState(true);
   const [signedOut, setSignedOut] = useState(false);
 
@@ -484,6 +486,19 @@ export function SettingsRoom({
           {pane === "account" ? (
             <>
               <ProfileSettings user={user} />
+
+              <Section title="Reader highlights">
+                <Row
+                  label="Share my highlights"
+                  description="Let other readers see the lines you marked, as a count. Your notes are never shared, and your name appears only where you have published."
+                >
+                  <Switch
+                    aria-label="Share my highlights"
+                    checked={user.shareHighlights !== false}
+                    onCheckedChange={(shareHighlights) => updateMe.mutate({ shareHighlights })}
+                  />
+                </Row>
+              </Section>
 
               <Section title="Account">
                 <div className="flex items-center gap-3 py-3.5">

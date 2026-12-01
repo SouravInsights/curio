@@ -75,7 +75,7 @@ import { SHORTCUTS, keyFor, type ShortcutId } from "@/lib/shortcuts";
 import { SignIn } from "./SignIn";
 import { useQueryClient } from "@tanstack/react-query";
 import { useUiState } from "@/lib/store";
-import { useAddLink, useMe, useSearchResults } from "@/lib/queries";
+import { useAddLink, useMe, useReaderHighlights, useSearchResults } from "@/lib/queries";
 import { useLocal, dropGuestStores } from "@/lib/local/provider";
 import { guestAddLink, guestHasData, guestOpenPiece, guestSaveList, migrateGuest, useGuestSignal } from "@/lib/local/guest";
 import { clearNudge, reasonFor, type GuestContext, type GuestIntent, type GuestSurface } from "@/lib/nudges";
@@ -219,6 +219,8 @@ export function Shell() {
     setCurioThreadId,
     appearance,
     setAppearance,
+    readerHighlights: readerHighlightsOn,
+    setReaderHighlights,
   } = useUiState();
 
   const client = useQueryClient();
@@ -355,6 +357,22 @@ export function Shell() {
     : MORE_ITEMS;
 
   const marks = useDocumentMarks(db, selectedId);
+
+  /**
+   * What other readers marked in the open document.
+   *
+   * A server read, not a local one: the aggregate is computed where every
+   * library is, and it is derived, so the snapshot cache is the right home. Off
+   * means no request at all — the switch is not a hidden layer.
+   */
+  const readerHighlights = useReaderHighlights(
+    signedIn ? selectedId : null,
+    readerHighlightsOn,
+  ).data;
+  const toggleReaderHighlights = useCallback(
+    () => setReaderHighlights((on) => !on),
+    [setReaderHighlights],
+  );
   const localItem = useItem(db, selectedId);
   const localItems = useLibraryItems(db, filterParams(state, sort));
   const counts = useLibraryCounts(db);
@@ -1354,6 +1372,8 @@ export function Shell() {
                   onAsk={() => setAskOpen(true)}
                   appearance={appearance}
                   onAppearance={setAppearance}
+                  readerHighlights={readerHighlightsOn}
+                  onToggleReaderHighlights={signedIn ? toggleReaderHighlights : undefined}
                 />
                 <div className="min-h-0 flex-1">
                   <ReaderPane
@@ -1370,6 +1390,8 @@ export function Shell() {
                     appearance={appearance}
                     onAppearance={setAppearance}
                     renderToolbar={false}
+                    readerHighlights={readerHighlights}
+                    onToggleReaderHighlights={signedIn ? toggleReaderHighlights : undefined}
                     loading={readerLoading}
                     bodyLoading={bodyLoading}
                     bodyError={bodyError}
@@ -1731,6 +1753,8 @@ export function Shell() {
                       onAppearance={setAppearance}
                       onToggleFocus={toggleFocusMode}
                       focus={focus && !askOpen}
+                      readerHighlights={readerHighlightsOn}
+                      onToggleReaderHighlights={signedIn ? toggleReaderHighlights : undefined}
                     />
                   ) : null}
 
@@ -1817,6 +1841,8 @@ export function Shell() {
                     appearance={appearance}
                     onAppearance={setAppearance}
                     renderToolbar={false}
+                    readerHighlights={readerHighlights}
+                    onToggleReaderHighlights={signedIn ? toggleReaderHighlights : undefined}
                     loading={readerLoading}
                     bodyLoading={bodyLoading}
                     bodyError={bodyError}

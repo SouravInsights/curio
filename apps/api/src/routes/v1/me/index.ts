@@ -2,6 +2,7 @@ import type { FastifyPluginAsyncTypebox } from "@fastify/type-provider-typebox";
 import { Type } from "@sinclair/typebox";
 import { useLogger } from "evlog/fastify";
 import { getProfileForLibrary, updatePublicProfile } from "@curio/core/services/lists";
+import { getShareHighlights, setShareHighlights } from "@curio/core/services/annotations";
 import { exportLibrary } from "@curio/core/services/library";
 import { authOf } from "../../../plugins/auth";
 import { commonErrors } from "../../../schemas/response";
@@ -28,7 +29,10 @@ const me: FastifyPluginAsyncTypebox = async (fastify) => {
     },
     async (request) => {
       const { user: identity, scope } = authOf(request);
-      const profile = await getProfileForLibrary(scope);
+      const [profile, shareHighlights] = await Promise.all([
+        getProfileForLibrary(scope),
+        getShareHighlights(scope),
+      ]);
       useLogger().set({
         user: {
           id: identity.id,
@@ -44,6 +48,7 @@ const me: FastifyPluginAsyncTypebox = async (fastify) => {
           handle: profile?.handle ?? null,
           bio: profile?.bio ?? null,
           look: profile?.look ?? null,
+          shareHighlights,
         },
       };
     },
@@ -58,22 +63,27 @@ const me: FastifyPluginAsyncTypebox = async (fastify) => {
         summary: "Change the display name, the handle, the bio or the avatar",
         description:
           "The handle is unique and asked for once, at the first publish; this is " +
-          "where it is changed afterwards. Unset fields are left alone.",
+          "where it is changed afterwards. Unset fields are left alone. " +
+          "`shareHighlights` is the other switch: it takes this reader's marks out " +
+          "of every public count.",
         security: [{ bearerAuth: [] }],
         body: Type.Object({
           name: Type.Optional(Type.String({ minLength: 1, maxLength: 120 })),
           handle: Type.Optional(Type.String({ minLength: 2, maxLength: 32 })),
           bio: Type.Optional(Type.Union([Type.String({ maxLength: 280 }), Type.Null()])),
           look: Type.Optional(Type.Union([Type.Any(), Type.Null()])),
+          shareHighlights: Type.Optional(Type.Boolean()),
         }),
         response: { ...commonErrors, 200: Type.Any() },
       },
     },
     async (request) => {
       const { user: identity, scope } = authOf(request);
+      const { shareHighlights: share, ...profilePatch } = request.body;
+      if (share !== undefined) await setShareHighlights(scope, share);
       const result = await updatePublicProfile(
         scope,
-        request.body as Parameters<typeof updatePublicProfile>[1],
+        profilePatch as Parameters<typeof updatePublicProfile>[1],
       );
       if (!result.ok) {
         useLogger().set({ profile: { updated: false, reason: result.reason } });
@@ -81,7 +91,13 @@ const me: FastifyPluginAsyncTypebox = async (fastify) => {
       }
       useLogger().set({ profile: { handle: result.profile.handle, updated: true } });
       return {
-        data: { ok: true, id: identity.id, email: identity.email, ...result.profile },
+        data: {
+          ok: true,
+          id: identity.id,
+          email: identity.email,
+          ...result.profile,
+          shareHighlights: share ?? (await getShareHighlights(scope)),
+        },
       };
     },
   );

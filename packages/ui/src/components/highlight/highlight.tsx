@@ -14,7 +14,7 @@ import {
 } from "react";
 import { HUES, paint, type Paint } from "@curio/ui/lib/highlight-palette";
 import { cut } from "@curio/ui/lib/highlight-anchor";
-import { CLEAR, drawBars, playWave, type Under } from "./wave";
+import { CLEAR, drawBars, drawReaderBars, playWave, type Under } from "./wave";
 import type { HighlightRailItem } from "@curio/ui/components/highlight/highlight-rail";
 import {
   HighlightContext,
@@ -46,6 +46,28 @@ interface WaveRequest {
   nonce: number;
 }
 
+/** A reader mark resolved onto the live text, ready to be measured. */
+interface ResolvedReaderMark {
+  mark: ReaderMark;
+  para: number;
+  range: Range;
+}
+
+/** The reader popover, with the box it hangs off. */
+interface ReaderPop {
+  mark: ReaderMark;
+  left: number;
+  top: number;
+  /** Placed above the line when there is no room below. */
+  above: boolean;
+}
+
+/** Roughly how tall the reader popover runs, for flipping it above the line. */
+const READER_POP_HEIGHT = 190;
+
+/** A stable empty default, so an omitted prop does not re-run the layer each render. */
+const NO_READER_MARKS: ReaderMark[] = [];
+
 export interface CreatePayload {
   quote: string;
   prefix: string;
@@ -62,6 +84,23 @@ export interface HighlightMark {
   quote: string;
   occurrence: number;
   hue: number;
+}
+
+/**
+ * A span another reader marked.
+ *
+ * Not a mark of yours: it is drawn as a hairline underline, never a wash, and it
+ * is never editable. The anchor is the same `(quote, occurrence)` your own marks
+ * use, so it lands with the same placement.
+ */
+export interface ReaderMark {
+  id: number;
+  quote: string;
+  occurrence: number;
+  /** How many other readers marked this span. */
+  readers: number;
+  /** Their handles, for readers who already publish. Often empty. */
+  handles: string[];
 }
 
 interface Props {
@@ -85,6 +124,10 @@ interface Props {
   onCopyLink?: (range: Range | null) => Promise<boolean>;
   /** the tick data goes up so the reader can pin the rail outside the scroller */
   onTicks?: (ticks: HighlightRailItem[]) => void;
+  /** Other readers' marks: a hairline underline, no wash, never editable. */
+  readerMarks?: ReaderMark[];
+  /** The switch in the reader popover. The toolbar's toggle is the same one. */
+  onToggleReaderMarks?: () => void;
   /** Optional composed toolbar; defaults to HighlightToolbar. */
   children?: ReactNode;
 }
@@ -103,11 +146,21 @@ export function Highlight({
   onShareQuote,
   onTicks,
   onCopyLink,
+  readerMarks = NO_READER_MARKS,
+  onToggleReaderMarks,
   children,
 }: Props): ReactElement | null {
   const reduce = useReducedMotion();
   const paras = useRef<HTMLElement[]>([]);
   const layers = useRef<HTMLElement[]>([]);
+  /** The reader layer, one per paragraph, so rebuilding your marks never clears it. */
+  const readerLayers = useRef<HTMLElement[]>([]);
+  /** Reader marks resolved onto the live text. Rebuilt whenever the text is. */
+  const readerSpans = useRef<ResolvedReaderMark[]>([]);
+  /** The boxes a resolved reader mark occupies, for hit-testing a click. */
+  const readerRects = useRef(new Map<number, DOMRect[]>());
+  const readerMarksRef = useRef<ReaderMark[]>(readerMarks);
+  readerMarksRef.current = readerMarks;
   const pop = useRef<HTMLDivElement>(null);
   /** true when the current gesture was a double-click (word, not paragraph) */
   const wordSelect = useRef(false);
@@ -115,6 +168,7 @@ export function Highlight({
   const [marks, setMarks] = useState<Mark[]>([]);
   const [open, setOpen] = useState<Pop | null>(null);
   const [wave, setWave] = useState<WaveRequest | null>(null);
+  const [readerPop, setReaderPop] = useState<ReaderPop | null>(null);
   const [dark, setDark] = useState(false);
   const [said, setSaid] = useState("");
   const lastTicksKey = useRef("");
@@ -173,6 +227,15 @@ export function Highlight({
       p.classList.add("relative", "isolate");
       p.style.fontKerning = "none";
       p.style.fontVariantLigatures = "none";
+      const layer = document.createElement("span");
+      layer.setAttribute("aria-hidden", "true");
+      layer.className = "-z-10 pointer-events-none absolute inset-0";
+      p.appendChild(layer);
+      return layer;
+    });
+    // Appended after the wash layer, so a reader's underline paints over a mark
+    // of your own rather than under it.
+    readerLayers.current = paras.current.map((p) => {
       const layer = document.createElement("span");
       layer.setAttribute("aria-hidden", "true");
       layer.className = "-z-10 pointer-events-none absolute inset-0";
@@ -353,6 +416,133 @@ export function Highlight({
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [marks, wave, dark]);
+
+  /* ---------------- the reader layer ------------------ */
+
+  /**
+   * Resolve every reader mark onto the live text and draw its underline.
+   *
+   * Nothing is wrapped: the mark becomes a Range, and the boxes come from that.
+   * Wrapping would fight the engine that splits the same text nodes for your own
+   * marks, and two writers to one text node is where that ends badly.
+   */
+  const paintReader = useCallback(() => {
+    const list = readerMarksRef.current;
+    const parasNow = paras.current;
+    const resolved: ResolvedReaderMark[] = [];
+    const rects = new Map<number, DOMRect[]>();
+
+    if (list.length && parasNow.length) {
+      const full = parasNow.map((_, i) => textOf(i)).join("");
+      for (const mark of list) {
+        const index = nthIndexOf(full, mark.quote, mark.occurrence);
+        if (index === -1) continue; // lost anchor: stays hidden, like your own
+        let acc = 0;
+        for (let para = 0; para < parasNow.length; para++) {
+          const len = textOf(para).length;
+          if (index < acc + len) {
+            const range = rangeWithin(
+              parasNow[para]!,
+              index - acc,
+              index - acc + mark.quote.length,
+            );
+            if (range) resolved.push({ mark, para, range });
+            break;
+          }
+          acc += len;
+        }
+      }
+    }
+
+    const byPara = new Map<number, { id: number; rects: DOMRect[] }[]>();
+    for (const item of resolved) {
+      const boxes = Array.from(item.range.getClientRects());
+      if (!boxes.length) continue;
+      rects.set(item.mark.id, boxes);
+      const bucket = byPara.get(item.para) ?? [];
+      bucket.push({ id: item.mark.id, rects: boxes });
+      byPara.set(item.para, bucket);
+    }
+
+    readerLayers.current.forEach((layer) => layer.replaceChildren());
+    for (const [para, bucket] of byPara) {
+      const p = parasNow[para];
+      const layer = readerLayers.current[para];
+      if (p && layer) drawReaderBars(p, layer, bucket);
+    }
+    readerSpans.current = resolved;
+    readerRects.current = rects;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [containerRef]);
+
+  // The reader layer follows the text: your own marks rewrite it, the theme
+  // repaints it, and the panel resize moves it.
+  useLayoutEffect(() => {
+    paintReader();
+  }, [readerMarks, marks, dark, paintReader]);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    const observer = new ResizeObserver(() => paintReader());
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [containerRef, paintReader]);
+
+  /**
+   * A click on a reader mark opens its count.
+   *
+   * Hit-tested against the boxes, not the DOM: the underline sits behind the
+   * text, so the click target is the text and never the bar.
+   */
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    const click = (event: MouseEvent) => {
+      const { clientX: x, clientY: y } = event;
+      for (const item of readerSpans.current) {
+        const boxes = readerRects.current.get(item.mark.id);
+        if (
+          !boxes?.some(
+            (r) => x >= r.left && x <= r.right && y >= r.top - 2 && y <= r.bottom + 2,
+          )
+        )
+          continue;
+        const first = boxes[0]!;
+        const above = first.bottom + READER_POP_HEIGHT > window.innerHeight;
+        setOpen(null);
+        setReaderPop({
+          mark: item.mark,
+          left: Math.max(8, Math.min(first.left, window.innerWidth - 296)),
+          top: above ? first.top - 8 : first.bottom + 8,
+          above,
+        });
+        return;
+      }
+    };
+    container.addEventListener("click", click);
+    return () => container.removeEventListener("click", click);
+  }, [containerRef]);
+
+  // Dismissal is on pointerdown, which arrives before the click that opens the
+  // popover: on click, one gesture would close what it had just opened.
+  useEffect(() => {
+    if (!readerPop) return;
+    const down = (event: PointerEvent) => {
+      const target = event.target as Element | null;
+      if (target?.closest?.("[data-reader-pop]")) return;
+      setReaderPop(null);
+    };
+    const key = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setReaderPop(null);
+    };
+    document.addEventListener("pointerdown", down, true);
+    document.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("pointerdown", down, true);
+      document.removeEventListener("keydown", key);
+    };
+  }, [readerPop]);
 
   // Bars follow the panel's own size (the resize handle moves the text).
   useEffect(() => {
@@ -721,6 +911,48 @@ export function Highlight({
   return (
     <HighlightContext.Provider value={value}>
       {children ?? <HighlightToolbar />}
+      {readerPop ? (
+        <div
+          data-reader-pop
+          role="dialog"
+          aria-label="Highlights from other readers"
+          className="fixed z-50 w-[288px] rounded-[var(--radius-card)] border border-border bg-popover p-3 text-popover-foreground shadow-[var(--shadow-popover)]"
+          style={{
+            left: readerPop.left,
+            top: readerPop.top,
+            transform: readerPop.above ? "translateY(-100%)" : undefined,
+          }}
+        >
+          <p className="type-caption line-clamp-3 text-muted-foreground">
+            {readerPop.mark.quote}
+          </p>
+          <p className="mt-2 type-caption font-medium text-foreground">
+            {readerPop.mark.readers === 1
+              ? "1 reader highlighted this"
+              : `${readerPop.mark.readers} readers highlighted this`}
+          </p>
+          {readerPop.mark.handles.length ? (
+            <p className="mt-0.5 type-caption text-faint-foreground">
+              {readerPop.mark.handles.map((handle) => `@${handle}`).join(", ")}
+              {readerPop.mark.readers > readerPop.mark.handles.length
+                ? ` and ${readerPop.mark.readers - readerPop.mark.handles.length} more`
+                : ""}
+            </p>
+          ) : null}
+          {onToggleReaderMarks ? (
+            <button
+              type="button"
+              onClick={() => {
+                setReaderPop(null);
+                onToggleReaderMarks();
+              }}
+              className="mt-2.5 type-caption text-faint-foreground underline decoration-border underline-offset-2 hover:text-foreground"
+            >
+              Hide highlights from other readers
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       <p aria-live="polite" className="sr-only">
         {said}
       </p>
@@ -738,6 +970,34 @@ function nthIndexOf(text: string, quote: string, occurrence: number): number {
     seen++;
   }
   return at;
+}
+
+/**
+ * A Range over `[start, end)` of an element's own text, walked across whatever
+ * nodes the engine has split it into. Null when the run is empty or runs past
+ * the element.
+ */
+function rangeWithin(para: HTMLElement, start: number, end: number): Range | null {
+  if (end <= start) return null;
+  const walker = document.createTreeWalker(para, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  let acc = 0;
+  let began = false;
+  let node: Node | null;
+  while ((node = walker.nextNode())) {
+    const text = node as Text;
+    const next = acc + text.data.length;
+    if (!began && start >= acc && start < next) {
+      range.setStart(text, start - acc);
+      began = true;
+    }
+    if (began && end <= next) {
+      range.setEnd(text, end - acc);
+      return range;
+    }
+    acc = next;
+  }
+  return null;
 }
 
 export {

@@ -135,6 +135,12 @@ export const libraries = pgTable(
      * address they signed up with; unset, the briefing goes to that one.
      */
     planEnabled: boolean("plan_enabled").notNull().default(true),
+    /**
+     * Whether this reader's highlights join the public counts. On by default,
+     * because the count carries no name and no note; off means their marks are
+     * absent from every aggregate.
+     */
+    shareHighlights: boolean("share_highlights").notNull().default(true),
     planHour: smallint("plan_hour").notNull().default(7),
     planTimezone: text("plan_timezone").notNull().default("UTC"),
     planEmail: text("plan_email"),
@@ -213,6 +219,9 @@ export const documents = pgTable(
       sql`${table.readState} in ('unread','reading','read','archived')`,
     ),
     index("documents_library_added_idx").on(table.libraryId, table.addedAt.desc(), table.id.desc()),
+    // Reader highlights: every library that holds this article, found by the
+    // one identity they share.
+    index("documents_external_idx").on(table.externalId),
     // The pull: changes in a library, ordered by the (updated_at, id) cursor.
     index("documents_library_sync_idx").on(table.libraryId, table.updatedAt, table.id),
     index("documents_kind_idx").on(table.libraryId, table.kind),
@@ -298,6 +307,15 @@ export const annotations = pgTable(
     /** A note's own words. Empty for a plain highlight. */
     body: text("body").notNull().default(""),
     stale: boolean("stale").notNull().default(false),
+    /**
+     * The cross-reader identity of a span: the quote lowercased, whitespace
+     * collapsed, trailing punctuation trimmed. Two readers who mark the same
+     * sentence produce the same key, which is what makes a count a count.
+     * Generated in the database so no client has to agree on a normalizer.
+     */
+    anchorKey: text("anchor_key").generatedAlwaysAs(
+      sql`lower(regexp_replace(btrim(btrim(quote), '.,;:!?'), '[[:space:]]+', ' ', 'g'))`,
+    ),
 
     // recall — spaced repetition over the reader's own marks. A null `review_due_at`
     // means never reviewed, which the queue treats as due. Grading sets the next
@@ -320,6 +338,8 @@ export const annotations = pgTable(
     index("annotations_review_idx").on(table.libraryId, table.reviewDueAt),
     // The pull: changes in a library, ordered by the (updated_at, id) cursor.
     index("annotations_library_sync_idx").on(table.libraryId, table.updatedAt, table.id),
+    // Reader highlights: the spans of one article, grouped by their shared key.
+    index("annotations_anchor_idx").on(table.anchorKey),
   ],
 );
 
