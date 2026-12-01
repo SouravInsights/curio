@@ -209,6 +209,7 @@ export async function buildPlan(
         and(
           eq(documents.libraryId, scope.libraryId),
           isNull(documents.hiddenAt),
+          eq(documents.visibility, "library"),
           inArray(documents.readState, ["unread", "reading"]),
           ne(documents.readStatus, "failed"),
         ),
@@ -227,6 +228,7 @@ export async function buildPlan(
         and(
           eq(documents.libraryId, scope.libraryId),
           isNull(documents.hiddenAt),
+          eq(documents.visibility, "library"),
           eq(documents.readState, "read"),
         ),
       )

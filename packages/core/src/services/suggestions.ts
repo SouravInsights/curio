@@ -183,6 +183,7 @@ async function generate(scope: Scope): Promise<string[]> {
         and(
           eq(documents.libraryId, scope.libraryId),
           isNull(documents.hiddenAt),
+          eq(documents.visibility, "library"),
           ne(documents.readState, "archived"),
         ),
       )
@@ -289,6 +290,7 @@ async function topPassages(
       and(
         eq(documents.libraryId, libraryId),
         isNull(documents.hiddenAt),
+        eq(documents.visibility, "library"),
         ne(documents.readState, "archived"),
       ),
     )

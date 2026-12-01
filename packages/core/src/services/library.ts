@@ -49,7 +49,13 @@ export async function listLibrary(
   } = {},
 ) {
   const limit = opts.limit ?? 20;
-  const where = [eq(documents.libraryId, scope.libraryId), sql`${documents.hiddenAt} is null`];
+  const where = [
+    eq(documents.libraryId, scope.libraryId),
+    sql`${documents.hiddenAt} is null`,
+    // The library is the reader's reading. The agent's own rows (a filed email
+    // exchange, a system notice) are never library items, whatever their state.
+    eq(documents.visibility, "library"),
+  ];
   if (opts.kind) where.push(eq(documents.kind, opts.kind));
   // Archived rows leave the list; they are only returned when asked for by name.
   if (opts.readState) where.push(eq(documents.readState, opts.readState));
@@ -146,6 +152,7 @@ export async function pullDocuments(
     .where(
       and(
         eq(documents.libraryId, scope.libraryId),
+        eq(documents.visibility, "library"),
         afterCursor(documents.updatedAt, documents.id, parsed),
       ),
     )
@@ -218,7 +225,13 @@ export async function getDocumentForReader(scope: Scope, documentId: number) {
     db
       .select()
       .from(documents)
-      .where(and(eq(documents.id, documentId), eq(documents.libraryId, scope.libraryId)))
+      .where(
+        and(
+          eq(documents.id, documentId),
+          eq(documents.libraryId, scope.libraryId),
+          eq(documents.visibility, "library"),
+        ),
+      )
       .limit(1),
     db
       .select()
@@ -244,7 +257,13 @@ export async function getDocumentMarkdown(scope: Scope, documentId: number) {
   const [row] = await db
     .select({ markdown: documents.markdown })
     .from(documents)
-    .where(and(eq(documents.id, documentId), eq(documents.libraryId, scope.libraryId)))
+    .where(
+      and(
+        eq(documents.id, documentId),
+        eq(documents.libraryId, scope.libraryId),
+        eq(documents.visibility, "library"),
+      ),
+    )
     .limit(1);
   return row ?? null;
 }
@@ -255,7 +274,13 @@ export async function libraryCounts(scope: Scope) {
   const rows = await db
     .select({ readState: documents.readState, n: sql<number>`count(*)::int` })
     .from(documents)
-    .where(and(eq(documents.libraryId, scope.libraryId), sql`${documents.hiddenAt} is null`))
+    .where(
+      and(
+        eq(documents.libraryId, scope.libraryId),
+        sql`${documents.hiddenAt} is null`,
+        eq(documents.visibility, "library"),
+      ),
+    )
     .groupBy(documents.readState);
 
   const starred = await db
@@ -265,6 +290,7 @@ export async function libraryCounts(scope: Scope) {
       and(
         eq(documents.libraryId, scope.libraryId),
         sql`${documents.hiddenAt} is null`,
+        eq(documents.visibility, "library"),
         eq(documents.favorite, true),
       ),
     );
@@ -312,6 +338,7 @@ export async function listKinds(scope: Scope): Promise<{ name: string; count: nu
       and(
         eq(documents.libraryId, scope.libraryId),
         sql`${documents.hiddenAt} is null`,
+        eq(documents.visibility, "library"),
         ne(documents.readState, "archived"),
       ),
     )
@@ -335,6 +362,7 @@ export async function listTopics(scope: Scope): Promise<{ name: string; count: n
     from ${documents}, unnest(${documents.topics}) as t
     where ${documents.libraryId} = ${scope.libraryId}
       and ${documents.hiddenAt} is null
+      and ${documents.visibility} = 'library'
       and ${documents.readState} <> 'archived'
     group by t
     order by count desc, t asc

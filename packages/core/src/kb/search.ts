@@ -107,7 +107,11 @@ export async function search(query: string, opts: SearchOptions = {}): Promise<S
 
   const queryVector = mode === "exact" ? null : await embedOne(query);
 
-  const conditions = [isNull(documents.hiddenAt), ne(documents.readState, "archived")];
+  const conditions = [
+    isNull(documents.hiddenAt),
+    eq(documents.visibility, "library"),
+    ne(documents.readState, "archived"),
+  ];
   if (opts.libraryId) conditions.push(eq(documents.libraryId, opts.libraryId));
   if (opts.kind) conditions.push(eq(documents.kind, opts.kind));
   if (opts.documentId) conditions.push(eq(documents.id, opts.documentId));

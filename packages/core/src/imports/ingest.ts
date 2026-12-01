@@ -28,6 +28,8 @@ export async function addDocument(
     sourceHandle?: string;
     /** Which path added it: web | agent | scout | inbox | import | plan | note. */
     origin?: string;
+    /** `library` (shown to the reader) or `agent` (the agent's own material). */
+    visibility?: "library" | "agent";
     addedAt?: Date;
     /**
      * Filed but never shown: a dedupe record, not a library row. The change
@@ -51,6 +53,7 @@ export async function addDocument(
         ...(input.markdown ? { markdown: input.markdown } : {}),
         ...(input.sourceHandle ? { sourceHandle: input.sourceHandle } : {}),
         ...(input.origin ? { origin: input.origin } : {}),
+        ...(input.visibility ? { visibility: input.visibility } : {}),
         updatedAt: new Date(),
       })
       .where(eq(documents.id, existing.id));
@@ -70,6 +73,7 @@ export async function addDocument(
       markdown: input.markdown ?? null,
       sourceHandle: input.sourceHandle ?? null,
       origin: input.origin ?? null,
+      visibility: input.visibility ?? "library",
       addedAt: input.addedAt ?? new Date(),
       ...(input.hidden ? { hiddenAt: new Date() } : {}),
     })

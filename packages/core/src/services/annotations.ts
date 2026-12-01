@@ -44,6 +44,7 @@ export async function searchAnnotations(
     eq(annotations.libraryId, scope.libraryId),
     sql`${annotations.deletedAt} is null`,
     isNull(documents.hiddenAt),
+    eq(documents.visibility, "library"),
   ];
   const archived = opts.archived ?? "library";
   if (archived === "library") where.push(ne(documents.readState, "archived"));
@@ -330,6 +331,7 @@ function shareable() {
     eq(annotations.body, ""),
     isNull(annotations.deletedAt),
     isNull(documents.hiddenAt),
+    eq(documents.visibility, "library"),
     eq(libraries.shareHighlights, true),
   ];
 }

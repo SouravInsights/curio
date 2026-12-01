@@ -199,6 +199,19 @@ export const documents = pgTable(
      */
     origin: text("origin"),
 
+    /**
+     * Whether this row is the reader's reading or the agent's own material.
+     *
+     * `library` is what the reader added, forwarded or imported: it is what the
+     * list, the counts, the filters, topics, search and the plan read. `agent`
+     * is the agent's own — a filed email exchange, a system notice — kept for it
+     * to read, never shown in the library whatever the read state. The row still
+     * carries a read state; it is simply not a library item. This is the
+     * structural rule that keeps a briefing or a bounce out of the reader's
+     * shelves, so a filter bug cannot put one back.
+     */
+    visibility: text("visibility").notNull().default("library"),
+
     // reading state
     readState: text("read_state").notNull().default("unread"),
     favorite: boolean("favorite").notNull().default(false),
@@ -226,6 +239,7 @@ export const documents = pgTable(
       "documents_read_state_check",
       sql`${table.readState} in ('unread','reading','read','archived')`,
     ),
+    check("documents_visibility_check", sql`${table.visibility} in ('library','agent')`),
     index("documents_library_added_idx").on(table.libraryId, table.addedAt.desc(), table.id.desc()),
     // Reader highlights: every library that holds this article, found by the
     // one identity they share.
@@ -233,6 +247,8 @@ export const documents = pgTable(
     // The pull: changes in a library, ordered by the (updated_at, id) cursor.
     index("documents_library_sync_idx").on(table.libraryId, table.updatedAt, table.id),
     index("documents_kind_idx").on(table.libraryId, table.kind),
+    // The library reads: only rows the reader added, never the agent's own.
+    index("documents_library_visibility_idx").on(table.libraryId, table.visibility, table.addedAt.desc()),
     // "every word you've read": literal search over the whole stored page.
     index("documents_fts_idx").using("gin", sql`to_tsvector('english', ${table.markdown})`),
   ],

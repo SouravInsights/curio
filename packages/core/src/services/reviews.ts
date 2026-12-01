@@ -102,6 +102,7 @@ export async function reviewQueue(scope: Scope, limit = 20): Promise<ReviewCard[
       and(
         eq(annotations.libraryId, scope.libraryId),
         isNull(documents.hiddenAt),
+        eq(documents.visibility, "library"),
         ne(documents.readState, "archived"),
         sql`${annotations.deletedAt} is null`,
         sql`${annotations.stale} is false`,
@@ -127,6 +128,7 @@ export async function reviewStats(scope: Scope): Promise<{ due: number; total: n
       and(
         eq(annotations.libraryId, scope.libraryId),
         isNull(documents.hiddenAt),
+        eq(documents.visibility, "library"),
         ne(documents.readState, "archived"),
         sql`${annotations.deletedAt} is null`,
         sql`${annotations.stale} is false`,

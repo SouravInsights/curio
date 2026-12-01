@@ -236,6 +236,9 @@ export async function handleReaderMail(
     markdown: `## ${message.subject ?? "(no subject)"}\n\n${(message.extracted_text ?? message.text ?? "").trim()}\n\n---\n\n${answer}`,
     sourceHandle: senderAddress(message.from) || undefined,
     origin: "inbox",
+    // A reader-mail exchange is the agent's material, never a library item. It
+    // is the dedupe record and the conversation, not something to read.
+    visibility: "agent",
     addedAt: message.timestamp ? new Date(message.timestamp) : undefined,
     hidden: true,
   });
@@ -349,6 +352,11 @@ export async function syncInbox(scope: Scope, opts: { limit?: number } = {}): Pr
         continue;
       }
 
+      // A forward is the reader putting something in their own library; a
+      // newsletter arriving at the agent's address is not. The former is a
+      // library item, the latter only the agent's to read.
+      const readerAdded = FORWARD_RE.test(message.subject ?? "");
+
       const { id } = await addDocument(scope.libraryId, {
         kind: "newsletter",
         externalId,
@@ -357,6 +365,7 @@ export async function syncInbox(scope: Scope, opts: { limit?: number } = {}): Pr
         markdown: body.markdown,
         sourceHandle: senderAddress(message.from) || undefined,
         origin: "inbox",
+        visibility: readerAdded ? "library" : "agent",
         addedAt: message.timestamp ? new Date(message.timestamp) : undefined,
       });
       filed.add(externalId);
