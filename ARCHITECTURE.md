@@ -124,7 +124,7 @@ can open.
 | `connect` | an edge between two documents |
 | `set_read_state` | unread · reading · read · archived |
 | `save_document` · `save_note` | add a link, or write a note into the library |
-| `scout_web` | search the open web, import the best hits through the same pipeline |
+| `scout_web` | taste-driven or topic search: Hacker News, the reader's own sources, the open web |
 | `list_topics` | topics with counts |
 | `get_persona` · `save_persona` | the reader's profile |
 | `plan_reading` | today's plan: one to read, one to remember; `deliver` emails it |
@@ -133,6 +133,30 @@ can open.
 The agent may only cite what a tool returned — the UI renders citations from tool
 output, never by scanning the model's prose. That is a structural guarantee, not
 a prompt request.
+
+### The library is the reader's, by construction
+
+A document has a `visibility`: `library` or `agent`. The reader's list, the
+counts, the filters, topics, search, the plan and the suggestions all read
+`visibility = 'library'` only. `agent` rows — a filed email exchange, a system
+notice — are the agent's own: kept, searchable to it, never a library item,
+whatever their read state. A briefing or a bounce therefore cannot appear in any
+filter, and a new read path that forgets the flag is the only way one could.
+
+The inbox is the one writer that uses it: a newsletter arriving at the agent's
+address is `agent`; a forward from the reader is `library`, because that is the
+reader adding it. Machine mail (bounces, daemon senders, platform notices) is
+never filed at all.
+
+### The scout reads taste first
+
+`scout_web` is not a keyword search. With no topic it reads the reader's taste —
+the topics they read, the **hosts** they have added (so a saved Paul Graham
+piece leads to his other essays), their authors — and searches **Hacker News**
+(Algolia, scored by points and comments) and the reader's own sources via `site:`
+before the open web. With a topic, the same sources are used to aim the search.
+Candidates are deduped by normalized URL against the library, so a scout run
+never re-imports what the reader already has.
 
 Two rules keep the loop short, because every extra search is another model round
 trip the reader waits through. `search_tool` carries a **per-question budget**
