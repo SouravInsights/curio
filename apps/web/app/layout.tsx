@@ -7,6 +7,13 @@ import { PWA, SPLASH_IMAGES } from "@/lib/pwa";
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
 /**
+ * The canonical app origin. Crawlers require absolute asset URLs. Next resolves
+ * `images` against `metadataBase`, but it does not resolve `openGraph.videos`,
+ * so the video URL is built from here by hand.
+ */
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+
+/**
  * `viewport-fit=cover` lets the app paint under the notch; `interactive-widget`
  * resizes the layout when the keyboard opens instead of covering the field.
  * `themeColor` is per scheme, so the status bar follows the reader's theme; the
@@ -25,7 +32,7 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   // Makes file-based icons and social images absolute, which crawlers require.
-  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"),
+  metadataBase: new URL(APP_URL),
   title: { default: "Curio", template: "%s · Curio" },
   description: PWA.description,
   applicationName: PWA.name,
@@ -34,6 +41,11 @@ export const metadata: Metadata = {
   // `opengraph-image` route appends a query string, and some scrapers (WhatsApp
   // in particular) will not fetch an image URL with one. JPEG, not PNG, because
   // WhatsApp rejects the size and alpha of the PNG that preceded it.
+  //
+  // `og:type` stays `website`. Discord reads it to pick the layout, and
+  // `video.*` selects the click-to-play player (paused on the poster). The
+  // plain `website` card autoplays the video as a looping preview, which is
+  // what a share card wants. Both need the image: it is the poster frame.
   openGraph: {
     type: "website",
     siteName: PWA.name,
@@ -46,6 +58,15 @@ export const metadata: Metadata = {
         width: 1200,
         height: 630,
         alt: `${PWA.name}, a reading companion`,
+      },
+    ],
+    videos: [
+      {
+        url: new URL("/og.mp4", APP_URL),
+        secureUrl: new URL("/og.mp4", APP_URL),
+        type: "video/mp4",
+        width: 1920,
+        height: 1008,
       },
     ],
   },
