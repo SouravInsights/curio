@@ -68,7 +68,13 @@ const NOT_READING_HOSTS = [
   "quora.com",
   "youtube.com",
   "youtu.be",
+  // Medium and the publications it hosts on custom domains: the URL is not
+  // medium.com, but the page is a syndicated post on Medium's rail.
   "medium.com",
+  "gitconnected.com",
+  "towardsdatascience.com",
+  "betterprogramming.pub",
+  "levelup.gitconnected.com",
 ];
 
 /** True when a URL is a page worth filing, not a social post or a mirror. */
