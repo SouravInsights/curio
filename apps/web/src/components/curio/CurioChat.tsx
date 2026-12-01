@@ -265,10 +265,10 @@ export function CurioChat({
   );
 
   return (
-    <div className="mx-auto flex h-full w-full max-w-3xl flex-col px-4">
+    <div className="flex h-full w-full flex-col">
       {started ? (
         <>
-          <ConversationScroll contentClassName="py-6">
+          <ConversationScroll contentClassName="mx-auto w-full max-w-3xl px-4 py-6">
             <CurioTranscript
               turns={turns}
               streaming={streaming}
@@ -287,7 +287,7 @@ export function CurioChat({
               }}
             />
           </ConversationScroll>
-          <div className="shrink-0 pb-3 pt-2">
+          <div className="mx-auto w-full max-w-3xl shrink-0 px-4 pb-3 pt-2">
             {/* The same capabilities as the empty page, as a compact row, so a
                 job stays one click away once the conversation has started. */}
             <CurioActions variant="row" onPick={send} disabled={busy} />
@@ -302,43 +302,53 @@ export function CurioChat({
           </div>
         </>
       ) : (
-        <div className="flex flex-1 flex-col justify-center gap-7 overflow-y-auto px-1 py-6">
-          <div className="flex flex-col items-center gap-3 py-3 text-center">
-            <Curio size={96} />
-            <div className="flex flex-col gap-1">
-              <p className="type-heading">Ask Curio</p>
-              <p className="type-caption text-faint-foreground">
-                Answers come from what you have read, with the lines they came from.
+        <div className="flex-1 overflow-y-auto">
+          {/* The centring lives on this inner box, not the scroller. On a short
+              pane the empty state is taller than the space it has; `justify-center`
+              on the scroller would push the mascot off the top edge, out of
+              reach. `min-h-full` lets this box grow to its content, so it stays
+              centred when it fits and scrolls from the top when it does not.
+              The scroller spans the whole pane and this box is the one capped at
+              `max-w-3xl`, so the scrollbar rides the pane's edge instead of
+              standing next to the content. */}
+          <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col justify-center gap-7 px-4 py-6">
+            <div className="flex flex-col items-center gap-3 py-3 text-center">
+              <Curio size={96} />
+              <div className="flex flex-col gap-1">
+                <p className="type-heading">Ask Curio</p>
+                <p className="type-caption text-faint-foreground">
+                  Answers come from what you have read, with the lines they came from.
+                </p>
+              </div>
+            </div>
+
+            {/* The fixed doors first, so every capability is discoverable; the
+                library's own questions below are the fast path once you know what
+                to ask. */}
+            <CurioActions onPick={send} disabled={busy} />
+
+            <div className="flex flex-col gap-3">
+              {chips.length ? (
+                <>
+                  <h2 className="type-label text-center text-faint-foreground">Or ask about your library</h2>
+                  <SuggestionRows suggestions={chips} onPick={send} disabled={busy} />
+                </>
+              ) : null}
+              <p className="text-center text-xs leading-relaxed text-muted-foreground">
+                Your other agents can read the same library. Point an MCP client at it, or call the API.
               </p>
             </div>
-          </div>
 
-          {/* The fixed doors first, so every capability is discoverable; the
-              library's own questions below are the fast path once you know what
-              to ask. */}
-          <CurioActions onPick={send} disabled={busy} />
-
-          <div className="flex flex-col gap-3">
-            {chips.length ? (
-              <>
-                <h2 className="type-label text-center text-faint-foreground">Or ask about your library</h2>
-                <SuggestionRows suggestions={chips} onPick={send} disabled={busy} />
-              </>
-            ) : null}
-            <p className="text-center text-xs leading-relaxed text-muted-foreground">
-              Your other agents can read the same library. Point an MCP client at it, or call the API.
-            </p>
-          </div>
-
-          <div className="mt-2">
-            <CurioComposer
-              leading={!busy ? actions : undefined}
-              value={input}
-              onChange={setInput}
-              onSubmit={send}
-              onStop={stop}
-              busy={busy}
-            />
+            <div className="mt-2">
+              <CurioComposer
+                leading={!busy ? actions : undefined}
+                value={input}
+                onChange={setInput}
+                onSubmit={send}
+                onStop={stop}
+                busy={busy}
+              />
+            </div>
           </div>
         </div>
       )}
