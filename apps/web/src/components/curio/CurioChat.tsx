@@ -222,6 +222,9 @@ export function CurioChat({
             />
           </div>
           <div className="shrink-0 pb-3 pt-2">
+            {/* The same capabilities as the empty page, as a compact row, so a
+                job stays one click away once the conversation has started. */}
+            <CurioActions variant="row" onPick={send} disabled={busy} />
             <CurioComposer
               leading={!busy ? actions : undefined}
               value={input}

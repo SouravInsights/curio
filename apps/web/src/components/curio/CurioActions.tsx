@@ -48,7 +48,7 @@ const CAPABILITIES: Capability[] = [
     Icon: SunHorizon,
     label: "Daily briefing",
     blurb: "One to read, one to remember, by email.",
-    prompt: "What is my plan today",
+    prompt: "Email me today's briefing",
   },
   {
     Icon: Archive,
@@ -76,13 +76,42 @@ const CAPABILITIES: Capability[] = [
   },
 ];
 
+/**
+ * The six jobs, as buttons.
+ *
+ * `grid` is the discovery layout for the empty Ask page: icon, name and one line
+ * of what it does, all on screen at once. `row` is the same set as compact
+ * pills, pinned above the composer so a capability stays one click away once a
+ * conversation has started.
+ */
 export function CurioActions({
   onPick,
   disabled,
+  variant = "grid",
 }: {
   onPick: (prompt: string) => void;
   disabled?: boolean;
+  variant?: "grid" | "row";
 }) {
+  if (variant === "row") {
+    return (
+      <div className="no-scrollbar mb-2 flex flex-nowrap items-center gap-1.5 overflow-x-auto px-0.5">
+        {CAPABILITIES.map(({ Icon, label, prompt }) => (
+          <button
+            key={label}
+            type="button"
+            onClick={() => onPick(prompt)}
+            disabled={disabled}
+            className="flex shrink-0 items-center gap-1.5 rounded-[var(--radius-pill)] border border-border px-2.5 py-1 type-caption text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-50"
+          >
+            <Icon className="h-3.5 w-3.5 flex-none" weight="regular" />
+            {label}
+          </button>
+        ))}
+      </div>
+    );
+  }
+
   return (
     <section className="flex flex-col gap-3">
       <h2 className="type-label text-center text-faint-foreground">What Curio can do</h2>
