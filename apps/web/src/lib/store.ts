@@ -16,6 +16,11 @@ import { APPEARANCE_DEFAULT, type Appearance } from "@/components/ReaderAppearan
  */
 
 const APPEARANCE_KEY = "curio-appearance";
+/**
+ * Bumped when a default changes. A stored appearance below the current version
+ * may be the old default rather than a choice, and is read as one.
+ */
+const APPEARANCE_VERSION = 2;
 const LAST_DOC_KEY = "curio-last-document";
 const LAST_CHAT_KEY = "curio-last-chat";
 const READER_HIGHLIGHTS_KEY = "curio-reader-highlights";
@@ -37,7 +42,14 @@ function storedReaderHighlights(): boolean {
 function storedAppearance(): Appearance {
   try {
     const raw = localStorage.getItem(APPEARANCE_KEY);
-    return raw ? { ...APPEARANCE_DEFAULT, ...(JSON.parse(raw) as Appearance) } : APPEARANCE_DEFAULT;
+    if (!raw) return APPEARANCE_DEFAULT;
+    const { v, font, ...rest } = JSON.parse(raw) as Partial<Appearance> & { v?: number };
+    // The whole appearance is written on mount, so a reader who never opened the
+    // control still has a value on disk. Everything written before v2 was written
+    // under the serif default, so that stored font is not a choice and is dropped
+    // once. Size and width were always theirs, and are kept.
+    const chosen = v === APPEARANCE_VERSION && font ? { font } : {};
+    return { ...APPEARANCE_DEFAULT, ...rest, ...chosen };
   } catch {
     return APPEARANCE_DEFAULT;
   }
@@ -146,7 +158,7 @@ export function useUiState(): UiState {
 
   useEffect(() => {
     try {
-      localStorage.setItem(APPEARANCE_KEY, JSON.stringify(appearance));
+      localStorage.setItem(APPEARANCE_KEY, JSON.stringify({ ...appearance, v: APPEARANCE_VERSION }));
     } catch {
       // private mode: the choice holds for this visit
     }

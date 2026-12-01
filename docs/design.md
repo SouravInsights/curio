@@ -79,8 +79,8 @@ Chrome is small; the reading surface is the only large type.
 | `--text-ui` | 13px | body text in chrome |
 | `--text-byline` | 13.5px | buttons and controls |
 | `--text-strong` | 15px | a row's title |
-| `--text-reading` | 16px | the article, sans |
-| `--text-reading-serif` | 17px | the article, serif (default) |
+| `--text-reading` | 16px | the article, sans (default) |
+| `--text-reading-serif` | 17px | the article, serif |
 | `--text-title` | 24px | the article title, narrow |
 | `--text-display` | 26px | the article title |
 

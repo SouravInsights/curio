@@ -25,7 +25,7 @@ export interface Appearance {
 }
 
 export const APPEARANCE_DEFAULT: Appearance = {
-  font: "serif",
+  font: "sans",
   scale: 100,
   width: "wide",
 };
