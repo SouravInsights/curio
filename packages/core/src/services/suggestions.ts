@@ -122,6 +122,11 @@ export async function suggestions(scope: Scope, limit = WANTED): Promise<Suggest
  * playbook for. The gate reads the library, so it can never offer a job the
  * library cannot fill, and the wording carries the live count: a pile with a
  * number on it is a pile the reader can imagine finishing.
+ *
+ * The six claims the agent makes have a chip each: triage, pitch, the daily
+ * briefing, archive (through triage), connection, and recall/quiz. A chip that
+ * is missing for a reader is missing because the library has nothing behind it,
+ * never because the capability was hidden.
  */
 async function actionChips(scope: Scope): Promise<Suggestion[]> {
   const [counts, review] = await Promise.all([libraryCounts(scope), reviewStats(scope)]);
@@ -130,13 +135,23 @@ async function actionChips(scope: Scope): Promise<Suggestion[]> {
   const add = (skill: string, question: string) => {
     if (installed.has(skill)) chips.push({ kind: "action", question });
   };
-  if (counts.unread > 0) add("triage", `Triage ${counts.unread} unread`);
+
+  // "What you have started" is both piles: unread and half-read. Triage now
+  // walks them together, so the count and the chip say so.
+  const waiting = counts.unread + counts.reading;
+  if (waiting > 0) add("triage", `Triage ${waiting} waiting`);
   if (review.total > 0) {
-    add("quiz", `Quiz me on ${review.total} highlight${review.total === 1 ? "" : "s"}`);
+    add("recall", `Review ${review.total} highlight${review.total === 1 ? "" : "s"}`);
   }
+  if (counts.read > 0) add("quiz", "Quiz me on something I read");
   if (counts.read > 0) add("reader-recap", `Recap my ${counts.read} recent reads`);
   if (counts.all >= 4) add("connect", "What do the things I have read disagree about");
   if (counts.all >= 8) add("surprise-me", "Surprise me with something in my library");
+  // The daily briefing is a tool, not a skill on disk, so it is not gated on
+  // one. It is offered whenever there is something to plan.
+  if (waiting > 0 || review.due > 0) {
+    chips.push({ kind: "action", question: "What is my plan today" });
+  }
   return chips;
 }
 

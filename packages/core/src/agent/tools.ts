@@ -11,7 +11,7 @@ import { searchLibrary } from "@curio/core/services/search";
 import { addLink, saveNote } from "@curio/core/imports/ingest";
 import { scoutFor } from "@curio/core/services/scout";
 import { getProfile, saveProfile } from "@curio/core/services/profile";
-import { buildPlan, renderPlan } from "@curio/core/services/plan";
+import { buildPlan, deliverPlan, recipientFor, renderPlan } from "@curio/core/services/plan";
 import {
   REVIEW_GRADES,
   gradeReview,
@@ -35,13 +35,30 @@ import { findSkill, readingSkills } from "./skills";
 export const MAX_STEPS = 8;
 export const SEARCH_LIMIT = 6;
 
+/**
+ * How many `search_library` calls one question may make.
+ *
+ * Measured on "what have I saved about agents" over a four-document library:
+ * without a budget the model ran eight searches across four steps, most of them
+ * synonyms of the first, and the reader waited twenty-two seconds for an answer
+ * one search already supported. Four leaves room for a genuine second facet —
+ * a different kind, a different subject — and forces the answer after that.
+ */
+export const SEARCH_BUDGET = 3;
+
+/** A per-question counter, shared by the tools a question may call repeatedly. */
+export interface ToolBudget {
+  searches: number;
+}
+
 /** Search: hybrid by default; `exact` for a literal phrase, `semantic` for meaning. */
-export const searchTool = (scope: Scope) =>
+export const searchTool = (scope: Scope, budget: ToolBudget = { searches: 0 }) =>
   tool({
     description:
       "Search everything in the library by meaning and by literal text. Returns " +
       "documents with the passages that matched, each with a line span you can " +
-      "cite. Call it before answering; call again per facet for a set.",
+      "cite. Call it before answering; call again only for a different facet, " +
+      `never a synonym of a query you already ran (${SEARCH_BUDGET} calls per question).`,
     inputSchema: z.object({
       query: z.string().describe("What to look for, in plain words"),
       mode: z
@@ -56,9 +73,18 @@ export const searchTool = (scope: Scope) =>
         .enum(KINDS)
         .optional()
         .describe("Restrict to one kind of reading — articles, books, newsletters."),
-      limit: z.number().int().min(1).max(12).optional(),
+      limit: z.number().int().min(1).max(8).optional(),
     }),
     execute: async ({ query, mode, kind, limit }) => {
+      if (budget.searches >= SEARCH_BUDGET) {
+        return {
+          matches: [],
+          note:
+            "Search budget reached for this question. Answer from the results you " +
+            "already have, and say plainly what the library does not cover.",
+        };
+      }
+      budget.searches += 1;
       const hits = await searchLibrary(scope, query, { mode, kind, limit: limit ?? SEARCH_LIMIT });
       if (hits.length === 0) return { matches: [], note: "Nothing in the library matches." };
       return {
@@ -73,9 +99,13 @@ export const searchTool = (scope: Scope) =>
             text: p.content,
           })),
         })),
+        // A nudge in the data: the model attended to results before the system
+        // prompt, and one extra step costs the reader a model round trip.
+        note: "These are the strongest matches. Write the answer from them now; search again only if a named facet is still missing.",
       };
     },
   });
+
 
 /** Open an exact span — the reading harness's read_file. */
 export const readPassageTool = (scope: Scope) =>
@@ -244,14 +274,23 @@ export const setReadStateTool = (scope: Scope) =>
   tool({
     description:
       "Set a document's reading state: unread, reading, read, or archived. " +
-      "Use it to apply a triage order, or to mark something finished.",
+      "Use it to apply a triage order, or to mark something finished. The app " +
+      "offers an undo for every change, so apply it as soon as the reader decides.",
     inputSchema: z.object({
       documentId: z.number().int(),
       state: z.enum(["unread", "reading", "read", "archived"]),
     }),
     execute: async ({ documentId, state }) => {
+      // Read before writing: the app needs the state this replaced to offer an
+      // undo, and the title so the action reads as a sentence.
+      const before = await getDocument(scope, documentId);
       await setReadState(scope, documentId, state);
-      return { documentId, readState: state };
+      return {
+        documentId,
+        title: before?.title ?? "",
+        readState: state,
+        previousState: before?.readState ?? null,
+      };
     },
   });
 
@@ -333,22 +372,32 @@ export const planTool = (scope: Scope) =>
       "The plan for today: one unread piece worth reading, one of the reader's own " +
       "highlights worth remembering, and the reason for each. Written on a schedule; " +
       "call it when the reader asks what to read next or opens a session. Pass " +
-      "refresh true to write a new one now.",
-    inputSchema: z.object({ refresh: z.boolean().optional() }),
-    execute: async ({ refresh }) => {
+      "refresh true to write a new one now; pass deliver true to email it to the " +
+      "reader as well.",
+    inputSchema: z.object({
+      refresh: z.boolean().optional(),
+      deliver: z.boolean().optional().describe("Also email the plan to the reader"),
+    }),
+    execute: async ({ refresh, deliver }) => {
       const plan = await buildPlan(scope, { force: refresh });
       if (!plan) {
         return { plan: null, note: "Nothing to plan: no unread pieces and no highlights due." };
       }
-      return { plan, text: renderPlan(plan) };
+      // Sending is a separate act from writing, exactly as in the API route.
+      const delivery = deliver ? await deliverPlan(plan, await recipientFor(scope)) : "none";
+      return { plan, text: renderPlan(plan), delivery };
     },
   });
 
 /** The full set, scoped to one library. Fresh per call so a budget is per question. */
 export function curioTools(scope: Scope) {
+  // One budget object per question, shared by every tool that may be called
+  // repeatedly. `runAgent` builds the set once per turn, so the count resets on
+  // the next question rather than living for the process.
+  const budget: ToolBudget = { searches: 0 };
   return {
     plan_reading: planTool(scope),
-    search_library: searchTool(scope),
+    search_library: searchTool(scope, budget),
     read_passage: readPassageTool(scope),
     list_library: listLibraryTool(scope),
     search_annotations: searchAnnotationsTool(scope),

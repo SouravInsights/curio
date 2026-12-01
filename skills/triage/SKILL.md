@@ -1,12 +1,12 @@
 ---
 name: triage
-description: Walk the reader through their unread pile one document at a time, saying what each is worth and why
+description: Walk the reader through what they have started — unread and half-read — one document at a time, saying what each is worth and why
 ---
 
 # Triage
 
-Turn what the reader saved into what they will actually read. One document at a
-time, an honest pitch, and a decision that sticks.
+Turn what the reader saved and what they left half-finished into a decision that
+sticks. One document at a time, an honest pitch.
 
 ## Access
 
@@ -24,19 +24,23 @@ is unclear.
    If it is missing, say so once — "run the `build-persona` skill and triage gets
    sharper" — add `· · ·`, and continue without waiting.
 
-2. **Fetch the pile.** `list_library` with `readState="unread"`, `limit=10`.
-   Most recently added first.
+2. **Fetch both piles, in parallel.** `list_library` with `readState="reading"`,
+   `limit=10`, and with `readState="unread"`, `limit=10`. A piece they started
+   and abandoned is the strongest thing to triage: the decision is already half
+   made, and finishing beats starting. Present the in-progress pile first, most
+   recently opened first, then the unread.
 
 3. **Open with the overview:**
 
    **📚 Curio · Triage**
 
-   {N} unread. Let me take them one at a time and tell you what each is worth.
+   {N} waiting — {R} you have started, {U} unread. Let me take them one at a time
+   and tell you what each is worth.
 
    {3–4 sentences on the batch as a whole: the themes, the mix, any clusters or
    contrasts. Personalize against the profile.}
 
-   Let's start with the most recent.
+   Let's start with what you left off.
 
    · · ·
 
@@ -67,7 +71,8 @@ Reading time is `wordCount / 230` minutes, rounded up. Relative date from
 - **What it is** — 2–4 sentences in your own words, from the summary and topics.
   Synthesize; do not restate the summary line.
 - **Why read** — a real, opinionated reason. Connect it to something else in the
-  pile or something they have read. Use the profile.
+  pile or something they have read. Use the profile. For a piece they started,
+  say how much is left and why finishing is cheap.
 - **Why skip** — an honest reason they might not need it. Be willing to say the
   library already covers it, or that it has gone stale.
 
@@ -108,3 +113,6 @@ When the batch of ten runs out, fetch the next ten and continue seamlessly.
 - The pitch is an opinion, not a summary. The reader can read the summary.
 - "Why skip" must be real. If everything is worth reading, you are not triaging.
 - Do not change read state until the reader decides.
+- Every `set_read_state` the app sees gets an undo under the answer. Say what you
+  changed in one line — "Archived *Title*." — so the reader knows what the undo
+  would take back.
