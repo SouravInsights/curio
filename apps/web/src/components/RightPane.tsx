@@ -31,8 +31,9 @@ import {
   type AgentSource,
   type AgentStep,
 } from "@/lib/api";
-import { Markdown } from "./Markdown";
 import { CurioComposer } from "./curio/CurioComposer";
+import { ConversationScroll } from "./curio/ConversationScroll";
+import { StreamingAnswer } from "./curio/StreamingAnswer";
 import { AgentActionStrip, AgentActivity } from "./curio/CurioConversation";
 import type { LocalAnnotation } from "@/lib/local/db";
 import { patchItem, type ReaderDoc } from "@/lib/local/items";
@@ -308,7 +309,7 @@ export function RightPane({
         </div>
 
         <TabsContent value="ask" className="mt-0 flex min-h-0 flex-1 flex-col">
-          <div className="scroll-contain min-h-0 flex-1 overflow-y-auto px-4 py-5">
+          <ConversationScroll contentClassName="px-4 py-5">
             {doc?.summary ? (
               <Collapsible className="mb-5">
                 <CollapsibleTrigger className="group flex w-full items-center gap-1.5 rounded-[var(--radius-row)] py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30">
@@ -366,7 +367,7 @@ export function RightPane({
             ) : null}
 
             {error ? <p className="type-caption mt-3 text-destructive">{error}</p> : null}
-          </div>
+          </ConversationScroll>
 
           <div className="shrink-0 border-t border-border p-3">
             {doc && turns.length === 0 && !streaming && !busy ? (
@@ -508,11 +509,7 @@ function Answer({
   return (
     <div className="flex flex-col gap-3">
       {steps.length ? <AgentActivity steps={steps} live={live} /> : null}
-      {text ? (
-        <div className="answer-prose prose prose-sm prose-neutral dark:prose-invert">
-          <Markdown anchors={false}>{text}</Markdown>
-        </div>
-      ) : null}
+      {text ? <StreamingAnswer text={text} live={live} className="prose-sm" /> : null}
       {actions.length ? (
         <AgentActionStrip actions={actions} undone={undone} onUndo={onUndo} />
       ) : null}

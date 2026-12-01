@@ -21,6 +21,7 @@ import { useLocal } from "@/lib/local/provider";
 import { useSuggestions, useThreadById } from "@/lib/queries";
 import { CurioComposer } from "./CurioComposer";
 import { CurioActions } from "./CurioActions";
+import { ConversationScroll } from "./ConversationScroll";
 import { CurioTranscript, transcriptAsMarkdown, type CurioTurn } from "./CurioConversation";
 import { SuggestionRows } from "./SuggestionRows";
 
@@ -269,7 +270,7 @@ export function CurioChat({
     <div className="mx-auto flex h-full w-full max-w-3xl flex-col px-4">
       {started ? (
         <>
-          <div className="scroll-contain min-h-0 flex-1 overflow-y-auto py-6">
+          <ConversationScroll contentClassName="py-6">
             <CurioTranscript
               turns={turns}
               streaming={streaming}
@@ -287,7 +288,7 @@ export function CurioChat({
                 if (last) void send(last.text);
               }}
             />
-          </div>
+          </ConversationScroll>
           <div className="shrink-0 pb-3 pt-2">
             {/* The same capabilities as the empty page, as a compact row, so a
                 job stays one click away once the conversation has started. */}

@@ -12,6 +12,9 @@ const config = {
     // The design system lives in another package; without this its classes are
     // purged and every primitive renders unstyled.
     "../../packages/ui/src/**/*.{ts,tsx}",
+    // The streaming markdown renderer ships Tailwind classes in its dist; without
+    // this its blocks (code cards, tables, the caret) render unstyled.
+    "./node_modules/streamdown/dist/*.js",
   ],
   prefix: "",
   future: {

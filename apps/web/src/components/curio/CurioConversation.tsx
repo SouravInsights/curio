@@ -26,8 +26,8 @@ import {
   CollapsibleTrigger,
 } from "@curio/ui/components/ui/collapsible";
 import { cn } from "@curio/ui/lib/utils";
-import { Markdown } from "../Markdown";
 import type { AgentAction, AgentSource, AgentStep } from "@/lib/api";
+import { StreamingAnswer } from "./StreamingAnswer";
 
 export interface CurioTurn {
   role: "user" | "assistant";
@@ -174,9 +174,7 @@ function AssistantTurn({
       {steps.length ? <AgentActivity steps={steps} live={live} /> : null}
 
       {text ? (
-        <div className="answer-prose prose prose-neutral max-w-none dark:prose-invert">
-          <Markdown anchors={false}>{text}</Markdown>
-        </div>
+        <StreamingAnswer text={text} live={live} />
       ) : null}
 
       {actions.length ? (
