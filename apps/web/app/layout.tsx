@@ -29,19 +29,31 @@ export const metadata: Metadata = {
   title: { default: "Curio", template: "%s · Curio" },
   description: PWA.description,
   applicationName: PWA.name,
-  // The root is the running app, so a shared link needs its own card: the
-  // file-based `opengraph-image` supplies the picture, these supply the text.
+  // The root is the running app, so a shared link needs its own card. The image
+  // is a static JPEG in `public`, referenced by an explicit path: the file-based
+  // `opengraph-image` route appends a query string, and some scrapers (WhatsApp
+  // in particular) will not fetch an image URL with one. JPEG, not PNG, because
+  // WhatsApp rejects the size and alpha of the PNG that preceded it.
   openGraph: {
     type: "website",
     siteName: PWA.name,
     title: PWA.name,
     description: PWA.description,
     url: "/",
+    images: [
+      {
+        url: "/og.jpg",
+        width: 1200,
+        height: 630,
+        alt: `${PWA.name}, a reading companion`,
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
     title: PWA.name,
     description: PWA.description,
+    images: ["/og.jpg"],
   },
   // Installed on iOS the app runs full-screen from the home screen. iOS has no
   // manifest field for a launch screen: it wants one image per device geometry
