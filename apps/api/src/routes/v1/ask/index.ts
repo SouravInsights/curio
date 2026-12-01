@@ -124,11 +124,28 @@ const ask: FastifyPluginAsyncTypebox = async (fastify) => {
         "x-curio-thread": String(threadId),
       });
       if (response.body) {
-        const reader = response.body.getReader();
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          reply.raw.write(value);
+        // A tool that imports pages can run for half a minute with no bytes on
+        // the wire — the model is silent while `scout_web` fetches, reads and
+        // embeds. A proxy drops an idle stream, and the reader sees a network
+        // error for a request that is still working. An SSE comment every 15s
+        // keeps the connection open and is ignored by the client's parser.
+        const keepAlive = setInterval(() => {
+          if (reply.raw.destroyed || reply.raw.writableEnded) return;
+          try {
+            reply.raw.write(": keep-alive\n\n");
+          } catch {
+            // The client is gone; the read loop below will see it too.
+          }
+        }, 15_000);
+        try {
+          const reader = response.body.getReader();
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done || reply.raw.destroyed) break;
+            reply.raw.write(value);
+          }
+        } finally {
+          clearInterval(keepAlive);
         }
       }
       reply.raw.end();
