@@ -38,6 +38,16 @@ export const env = {
   /** On a Sprite: the OpenRouter connector gateway base. Replaces the key. */
   SPRITES_GATEWAY_URL: str(process.env.SPRITES_GATEWAY_URL),
   EMBEDDING_DIM: num(process.env.EMBEDDING_DIM, 1536),
+  /**
+   * How hard the chat model reasons before answering. The agent mostly retrieves
+   * and cites, so the default is the fastest setting, `minimal`; raise it for a
+   * harder question, or set `none` to turn reasoning off. Valid values are the
+   * OpenRouter efforts: xhigh, high, medium, low, minimal, none.
+   */
+  CHAT_REASONING_EFFORT: str(process.env.CHAT_REASONING_EFFORT),
+  /** Model ids. Unset uses the defaults in `kb/model.ts`. */
+  CHAT_MODEL_ID: str(process.env.CHAT_MODEL_ID),
+  PIPELINE_MODEL_ID: str(process.env.PIPELINE_MODEL_ID),
   PORT: num(process.env.PORT, 8787),
   /**
    * Public base URL of the app that serves the auth routes — the web origin,

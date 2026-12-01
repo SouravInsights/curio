@@ -20,8 +20,40 @@ import { env } from "@curio/core/config";
  */
 
 export const EMBEDDING_MODEL_ID = "openai/text-embedding-3-small";
-export const CHAT_MODEL_ID = "deepseek/deepseek-v4.1-flash";
-export const PIPELINE_MODEL_ID = "deepseek/deepseek-v4.1-flash";
+/**
+ * Model ids are defaults, overridable from the environment so a deploy can
+ * trade quality for latency without a code change. The chat model must support
+ * tool calling; check `tools` is in the model's `supported_parameters` on
+ * OpenRouter before swapping it.
+ */
+export const CHAT_MODEL_ID = env.CHAT_MODEL_ID || "deepseek/deepseek-v4.1-flash";
+export const PIPELINE_MODEL_ID = env.PIPELINE_MODEL_ID || "deepseek/deepseek-v4.1-flash";
+
+/**
+ * The reasoning effort the chat model runs at.
+ *
+ * The agent's job is retrieval, not deduction: it searches, reads the spans and
+ * writes. Reasoning tokens are latency the reader feels and value the answer
+ * rarely shows: on "what have I saved about agents", `none` answered in two
+ * model steps where `minimal` took three and nearly doubled the wait. So the
+ * default is off. Set `CHAT_REASONING_EFFORT` to `low`, `medium` or `high` for a
+ * deploy where the questions are harder than the retrieval.
+ */
+const REASONING_EFFORTS = ["xhigh", "high", "medium", "low", "minimal", "none"] as const;
+type ReasoningEffort = (typeof REASONING_EFFORTS)[number];
+
+const configuredEffort = env.CHAT_REASONING_EFFORT as ReasoningEffort;
+export const CHAT_REASONING_EFFORT: ReasoningEffort = REASONING_EFFORTS.includes(configuredEffort)
+  ? configuredEffort
+  : "none";
+
+/**
+ * Provider options for the agent. `exclude` keeps the reasoning out of the
+ * response, so it never lands in the thread history and slows the next turn.
+ */
+export const chatProviderOptions = {
+  openrouter: { reasoning: { effort: CHAT_REASONING_EFFORT, exclude: true } },
+} as const;
 
 function client() {
   if (env.SPRITES_GATEWAY_URL) {
