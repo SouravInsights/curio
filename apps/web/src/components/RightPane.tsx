@@ -24,6 +24,7 @@ import { keyFor } from "@/lib/shortcuts";
 import {
   actionsFromTrace,
   ask,
+  describeError,
   sourcesFromTrace,
   stepsFromTrace,
   traceFromParts,
@@ -231,10 +232,7 @@ export function RightPane({
       void client.invalidateQueries({ queryKey: ["connections", doc.id] });
     } catch (e) {
       if (!(e instanceof DOMException && e.name === "AbortError")) {
-        setError(
-          (e instanceof Error ? e.message : "Something went wrong.") +
-            " The agent needs a model key (or the Sprite gateway).",
-        );
+        setError(describeError(e));
       }
     } finally {
       setStreaming("");

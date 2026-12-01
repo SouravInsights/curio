@@ -486,6 +486,19 @@ const WRITE_TOOLS = new Set([
   "save_persona",
 ]);
 
+/**
+ * A sentence for a failed turn. A dropped stream is the common case — a proxy
+ * closed a long, quiet request — and the raw "network error" is not the
+ * reader's to decode. Never blame the model key unless that is what failed.
+ */
+export function describeError(error: unknown): string {
+  if (!(error instanceof Error)) return "Something went wrong. Try again.";
+  if (/network error|failed to fetch|load failed|networkerror/i.test(error.message)) {
+    return "The connection dropped before the answer finished. Try again.";
+  }
+  return error.message || "Something went wrong. Try again.";
+}
+
 /** A plain-language label for the wait a tool call creates. */
 function phaseForTool(tool: string | undefined, input: unknown): string {
   const query =

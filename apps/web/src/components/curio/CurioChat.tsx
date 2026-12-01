@@ -8,6 +8,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@curio/ui/components/ui
 import {
   actionsFromTrace,
   ask,
+  describeError,
   sourcesFromTrace,
   stepsFromTrace,
   traceFromParts,
@@ -179,10 +180,7 @@ export function CurioChat({
       }
     } catch (e) {
       if (!(e instanceof DOMException && e.name === "AbortError")) {
-        setError(
-          (e instanceof Error ? e.message : "Something went wrong.") +
-            " The agent needs a model key (or the Sprite gateway).",
-        );
+        setError(describeError(e));
       }
     } finally {
       setStreaming("");
