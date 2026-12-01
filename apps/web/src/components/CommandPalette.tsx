@@ -26,6 +26,7 @@ import { Curio } from "@curio/ui/components/curio/mascot";
 import { keyFor } from "@/lib/shortcuts";
 import type { LibraryItem } from "@/lib/api";
 import type { ReaderDoc } from "@/lib/local/items";
+import { CAPABILITIES } from "./curio/CurioActions";
 
 /**
  * The command palette: **contextual and flat**.
@@ -56,6 +57,7 @@ export function CommandPaletteView({
   onToggleFavorite,
   onMarkRead,
   onToggleAsk,
+  onRunCapability,
   onToggleFocus,
   onToggleTheme,
   onClose,
@@ -74,6 +76,7 @@ export function CommandPaletteView({
   onToggleFavorite: () => void;
   onMarkRead: () => void;
   onToggleAsk: () => void;
+  onRunCapability: (prompt: string) => void;
   onToggleFocus: () => void;
   onToggleTheme: () => void;
   onClose: () => void;
@@ -184,6 +187,18 @@ export function CommandPaletteView({
           Ask Curio
           <CommandShortcut>{keyFor("ask")}</CommandShortcut>
         </CommandItem>
+        {/* The agent's jobs, reachable from anywhere the palette opens. Pick one
+            and it opens the Ask page on a new conversation and runs it. */}
+        {CAPABILITIES.map(({ Icon, label, prompt }) => (
+          <CommandItem
+            key={label}
+            value={`curio ${label} ${prompt}`}
+            onSelect={run(() => onRunCapability(prompt))}
+          >
+            <Icon />
+            <span className="truncate">Curio: {label}</span>
+          </CommandItem>
+        ))}
         <CommandItem onSelect={run(onToggleFocus)}>
           <CornersOut />
           Focus mode

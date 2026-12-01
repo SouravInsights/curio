@@ -31,7 +31,8 @@ interface Capability {
   prompt: string;
 }
 
-const CAPABILITIES: Capability[] = [
+/** The same six jobs the palette and the Ask page offer. One list, one source. */
+export const CAPABILITIES: Capability[] = [
   {
     Icon: Funnel,
     label: "Triage",

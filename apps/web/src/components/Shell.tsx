@@ -232,6 +232,11 @@ export function Shell() {
    * for beats any general reminder.
    */
   const [guestIntent, setGuestIntent] = useState<{ kind: GuestIntent; at: number } | null>(null);
+  /**
+   * A capability picked from the command palette, waiting for the Ask page to
+   * mount. Cleared by `CurioChat` once it has sent the question.
+   */
+  const [pendingAsk, setPendingAsk] = useState<string | null>(null);
 
   /*
    * A guest lands in the room, not in an empty library, and it happens during
@@ -1255,6 +1260,18 @@ export function Shell() {
           onToggleFavorite={handleToggleFavorite}
           onMarkRead={handleMarkRead}
           onToggleAsk={() => setAskOpen((open) => !open)}
+          onRunCapability={(prompt) => {
+            // The palette's capability rows open the full Ask page on a fresh
+            // conversation and hand it the question to run.
+            setSurfaceMode(null);
+            setGuestIntent(null);
+            setSelectedId(null);
+            setFocus(false);
+            setAskOpen(false);
+            setCurioThreadId(null);
+            chooseView("curio");
+            setPendingAsk(prompt);
+          }}
           onToggleFocus={toggleFocusMode}
           onToggleTheme={() => {
             toggleTheme();
@@ -1353,6 +1370,8 @@ export function Shell() {
                     onNew={() => setCurioThreadId(null)}
                     onThreadCreated={setCurioThreadId}
                     onOpenSource={openFromChat}
+                    pendingPrompt={pendingAsk}
+                    onPendingConsumed={() => setPendingAsk(null)}
                   />
                 </div>
               </div>
@@ -1826,6 +1845,8 @@ export function Shell() {
                     onNew={() => setCurioThreadId(null)}
                     onThreadCreated={setCurioThreadId}
                     onOpenSource={openFromChat}
+                    pendingPrompt={pendingAsk}
+                    onPendingConsumed={() => setPendingAsk(null)}
                   />
                 ) : isToday && guest ? (
                   gate("today")
