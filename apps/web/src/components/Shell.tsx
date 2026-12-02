@@ -1438,6 +1438,8 @@ export function Shell() {
                   onAppearance={setAppearance}
                   readerHighlights={readerHighlightsOn}
                   onToggleReaderHighlights={toggleReaderHighlights}
+                  undoEntries={undoHistory}
+                  onUndoRow={handleUndoRow}
                 />
                 <div className="min-h-0 flex-1">
                   <ReaderPane

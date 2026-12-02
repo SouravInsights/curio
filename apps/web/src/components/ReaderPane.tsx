@@ -19,7 +19,7 @@ import { Kbd } from "@curio/ui/components/ui/kbd";
 import { cn } from "@curio/ui/lib/utils";
 import { TOOLBAR_ACTIVE, TOOLBAR_BUTTON } from "@/lib/toolbar";
 import { keyFor } from "@/lib/shortcuts";
-import type { LocalAnnotation } from "@/lib/local/db";
+import type { LocalAnnotation, UndoRow } from "@/lib/local/db";
 import type { ReaderDoc } from "@/lib/local/items";
 import { Highlight, type CreatePayload, type ReaderMark } from "@curio/ui/components/highlight/highlight";
 import type { ReaderHighlight } from "@/lib/api";
@@ -33,6 +33,7 @@ import {
   appearanceStyle,
   type Appearance,
 } from "./ReaderAppearance";
+import { UndoHistoryButton } from "./UndoHistory";
 
 /** One button in the reader toolbar. `active` paints the on state. */
 function toolbarButton(active = false) {
@@ -349,6 +350,9 @@ export interface ReaderToolbarProps {
   onBack?: () => void;
   /** Mobile only: open the co-reader for this document. */
   onAsk?: () => void;
+  /** Mobile only: the undo ledger, shown in the header. */
+  undoEntries?: UndoRow[];
+  onUndoRow?: (row: UndoRow) => void;
 }
 
 /**
@@ -597,6 +601,8 @@ export function MobileReaderHeader({
   onAppearance,
   readerHighlights = false,
   onToggleReaderHighlights,
+  undoEntries,
+  onUndoRow,
 }: ReaderToolbarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   if (!doc) return null;
@@ -629,6 +635,13 @@ export function MobileReaderHeader({
       ) : null}
 
       <ReaderAppearance value={appearance} onChange={onAppearance} />
+
+      {/* The undo ledger, in the same corner as the desk's header button, so a
+          reader who archives or stars a piece on a phone has the way back in
+          the place they would look for it. */}
+      {undoEntries && onUndoRow ? (
+        <UndoHistoryButton entries={undoEntries} onUndo={onUndoRow} />
+      ) : null}
 
       <Popover open={menuOpen} onOpenChange={setMenuOpen}>
         <PopoverTrigger asChild>
