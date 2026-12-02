@@ -91,32 +91,42 @@ export async function listLibrary(
 }
 
 /**
- * The list-row projection the client keeps locally. One row per document,
- * carrying both the server's fields and the reader's own (read state, star).
- * `hidden` is the tombstone: a hidden document is dropped from the local store.
+ * The list-row projection the client keeps locally.
+ *
+ * A change is one of two things. A **row** is a document the client should hold.
+ * A **removal** is a document it must delete: either the row was hidden, or it
+ * stopped being a library item (the agent's own rows, `visibility = 'agent'`).
+ * A removal carries no content — the client only deletes the row, and an agent
+ * row's content has no business travelling to the browser.
+ *
+ * The feed reports the removal for a row that leaves the library, which is what
+ * makes a device that already had it delete it. Filtering those rows out instead
+ * is the bug that strands a copy on one device forever.
  */
-export interface DocumentChange {
-  id: number;
-  externalId: string;
-  title: string;
-  url: string | null;
-  site: string;
-  author: string;
-  kind: string;
-  readState: string;
-  favorite: boolean;
-  readProgress: number;
-  lastReadAt: number | null;
-  summary: string | null;
-  topics: string[] | null;
-  questions: string[] | null;
-  wordCount: number | null;
-  /** The handle a saved list came from, for the row's provenance line. */
-  sourceHandle: string | null;
-  addedAt: number;
-  hidden: boolean;
-  updatedAt: number;
-}
+export type DocumentChange =
+  | { id: number; hidden: true; updatedAt: number }
+  | {
+      id: number;
+      hidden: false;
+      externalId: string;
+      title: string;
+      url: string | null;
+      site: string;
+      author: string;
+      kind: string;
+      readState: string;
+      favorite: boolean;
+      readProgress: number;
+      lastReadAt: number | null;
+      summary: string | null;
+      topics: string[] | null;
+      questions: string[] | null;
+      wordCount: number | null;
+      /** The handle a saved list came from, for the row's provenance line. */
+      sourceHandle: string | null;
+      addedAt: number;
+      updatedAt: number;
+    };
 
 /** Documents changed since a cursor — the library list's pull feed. */
 export async function pullDocuments(
@@ -125,6 +135,9 @@ export async function pullDocuments(
   limit = 500,
 ): Promise<{ changes: DocumentChange[]; cursor: string | null; hasMore: boolean }> {
   const parsed = parseCursor(cursor);
+  // Every row in the library, not only the ones still shown. A row that stopped
+  // being a library item has to appear here as a removal, or the device that
+  // already had it never learns. `visibility` is read below, not filtered here.
   const rows = await db
     .select({
       id: documents.id,
@@ -145,6 +158,7 @@ export async function pullDocuments(
       sourceHandle: documents.sourceHandle,
       addedAt: documents.addedAt,
       hiddenAt: documents.hiddenAt,
+      visibility: documents.visibility,
       updatedAt: documents.updatedAt,
       cursorTs: cursorTimestamp(documents.updatedAt),
     })
@@ -152,7 +166,6 @@ export async function pullDocuments(
     .where(
       and(
         eq(documents.libraryId, scope.libraryId),
-        eq(documents.visibility, "library"),
         afterCursor(documents.updatedAt, documents.id, parsed),
       ),
     )
@@ -162,8 +175,13 @@ export async function pullDocuments(
   let next = cursor;
   const changes: DocumentChange[] = rows.map((row) => {
     next = formatCursor(row.cursorTs, row.id);
+    const updatedAt = row.updatedAt.getTime();
+    if (row.hiddenAt !== null || row.visibility !== "library") {
+      return { id: row.id, hidden: true, updatedAt };
+    }
     return {
       id: row.id,
+      hidden: false,
       externalId: row.externalId,
       title: row.title,
       url: row.url,
@@ -180,8 +198,7 @@ export async function pullDocuments(
       wordCount: row.wordCount,
       sourceHandle: row.sourceHandle,
       addedAt: row.addedAt.getTime(),
-      hidden: row.hiddenAt !== null,
-      updatedAt: row.updatedAt.getTime(),
+      updatedAt,
     };
   });
 

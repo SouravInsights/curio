@@ -7,6 +7,13 @@ import { sql, type SQL } from "drizzle-orm";
  * Postgres's own microsecond precision via `to_char`, so two rows written in
  * the same millisecond can never be skipped or replayed forever; the id breaks
  * ties. The cursor is opaque to the client — never parse it, only echo it.
+ *
+ * **The invariant:** every write that changes what a client should hold must
+ * move `updated_at`. The cursor is the only way a device learns about a change,
+ * so a row edited without touching its timestamp is invisible to every device
+ * that has already pulled past it — the row sits stale forever, with no error
+ * and nothing to retry. This is why the library's own writes all set
+ * `updatedAt: new Date()`, and why a reclassification is not a bare `UPDATE`.
  */
 export interface Cursor {
   ts: string;

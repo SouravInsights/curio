@@ -284,7 +284,7 @@ function payloadOf(annotation: LocalAnnotation): Record<string, unknown> {
   };
 }
 
-function toItem(change: DocumentChange): LocalItem {
+function toItem(change: Extract<DocumentChange, { hidden: false }>): LocalItem {
   return {
     id: change.id,
     externalId: change.externalId,

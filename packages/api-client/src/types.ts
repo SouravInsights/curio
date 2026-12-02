@@ -336,28 +336,35 @@ export interface AnnotationChange {
 }
 
 /** One row of the document pull feed — the library list's local row. */
-export interface DocumentChange {
-  id: number;
-  externalId: string;
-  title: string;
-  url: string | null;
-  site: string;
-  author: string;
-  kind: string;
-  readState: string;
-  favorite: boolean;
-  readProgress: number;
-  lastReadAt: number | null;
-  summary: string | null;
-  topics: string[] | null;
-  questions: string[] | null;
-  wordCount: number | null;
-  /** The handle a saved list came from, for the row's provenance line. */
-  sourceHandle: string | null;
-  addedAt: number;
-  hidden: boolean;
-  updatedAt: number;
-}
+/**
+ * A change to the library list. `hidden: true` means delete the row. It arrives
+ * when a document is deleted or stops being a library item, so a device that
+ * already had it learns to let go.
+ */
+export type DocumentChange =
+  | { id: number; hidden: true; updatedAt: number }
+  | {
+      id: number;
+      hidden: false;
+      externalId: string;
+      title: string;
+      url: string | null;
+      site: string;
+      author: string;
+      kind: string;
+      readState: string;
+      favorite: boolean;
+      readProgress: number;
+      lastReadAt: number | null;
+      summary: string | null;
+      topics: string[] | null;
+      questions: string[] | null;
+      wordCount: number | null;
+      /** The handle a saved list came from, for the row's provenance line. */
+      sourceHandle: string | null;
+      addedAt: number;
+      updatedAt: number;
+    };
 
 /** A local mutation on its way to the server. Idempotent. */
 export type SyncMutation =

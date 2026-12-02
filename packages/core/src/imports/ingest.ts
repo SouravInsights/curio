@@ -54,6 +54,9 @@ export async function addDocument(
         ...(input.sourceHandle ? { sourceHandle: input.sourceHandle } : {}),
         ...(input.origin ? { origin: input.origin } : {}),
         ...(input.visibility ? { visibility: input.visibility } : {}),
+        // Re-adding a row that should be hidden must hide it too, or a dedupe
+        // record the client already holds never learns it left the library.
+        ...(input.hidden ? { hiddenAt: new Date() } : {}),
         updatedAt: new Date(),
       })
       .where(eq(documents.id, existing.id));
