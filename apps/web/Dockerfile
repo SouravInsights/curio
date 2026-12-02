@@ -46,15 +46,13 @@ ENV NEXT_PUBLIC_APP_URL=$APP_URL
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY --from=deps /app/ ./
 COPY --from=prepare /app/out/full/ ./
-# A fresh id per image, written both into the client bundle (Next inlines
-# `NEXT_PUBLIC_*`) and into a static file the running client can fetch.
+# A fresh id per image, passed to the build so `scripts/build.mjs` lands it in
+# both the client bundle (Next inlines `NEXT_PUBLIC_*`) and `public/version.json`.
 # Comparing the two is how an installed app learns a new build exists: the
 # worker file itself changes rarely, so `registration.update()` alone misses
 # most deploys. The source `COPY` above invalidates this layer, so the id is
 # new whenever the app changes.
-RUN BUILD_ID="$(date +%s)" \
- && printf '{"buildId":"%s"}' "$BUILD_ID" > apps/web/public/version.json \
- && cd apps/web && NEXT_PUBLIC_BUILD_ID="$BUILD_ID" bun run build
+RUN BUILD_ID="$(date +%s)" && cd apps/web && NEXT_PUBLIC_BUILD_ID="$BUILD_ID" bun run build
 
 FROM oven/bun:1.4-alpine AS runner
 WORKDIR /app

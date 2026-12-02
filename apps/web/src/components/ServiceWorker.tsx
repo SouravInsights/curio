@@ -78,11 +78,13 @@ export function ServiceWorker() {
     const checkForUpdate = async () => {
       if (document.visibilityState !== "visible") return;
       void registration.current?.update();
-      if (!ownBuild) return;
       try {
         const res = await fetch("/version.json", { cache: "no-store" });
         if (!res.ok) return;
         const { buildId } = (await res.json()) as { buildId?: string };
+        // `ownBuild` is undefined on a build made before the id existed. It
+        // still compares: that build has no id, so any id in the file is newer.
+        // That is what lets an app already installed recover on its own.
         if (buildId && buildId !== ownBuild) setReady(true);
       } catch {
         // Offline, or the file is missing. Try again on the next resume.
