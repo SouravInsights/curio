@@ -48,4 +48,4 @@ jobs:
         run: bash deploy/cloudrun/deploy.sh
         env:
           GCP_PROJECT: curioapi
-          CLOUDSDK_BILLING_QUOTA_PROJECT: curioapi
+          BUILD_MODE: docker

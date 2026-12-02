@@ -14,6 +14,11 @@ REGION="${GCP_REGION:-us-central1}"
 SERVICE="${SERVICE:-curio-api}"
 REPO="${REPO:-curio}"
 TAG="${TAG:-$(git rev-parse --short HEAD)}"
+# cloudbuild (default) builds in Google's cloud, which is right from an Apple
+# Silicon laptop. docker builds on the machine, which is right on a CI runner:
+# it is linux/amd64 already, and `docker push` uses the gcloud credential
+# without Cloud Build's source-bucket permissions.
+BUILD_MODE="${BUILD_MODE:-cloudbuild}"
 
 cd "$(dirname "$0")/../.."
 
@@ -27,9 +32,15 @@ if ! gcloud artifacts repositories describe "$REPO" \
 fi
 
 echo "— build + push $IMAGE —"
-gcloud builds submit --project "$PROJECT" \
-  --config deploy/cloudrun/cloudbuild.yaml \
-  --substitutions "_IMAGE=${IMAGE}" .
+if [ "$BUILD_MODE" = "docker" ]; then
+  gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+  docker build --file apps/api/Dockerfile --tag "$IMAGE" .
+  docker push "$IMAGE"
+else
+  gcloud builds submit --project "$PROJECT" \
+    --config deploy/cloudrun/cloudbuild.yaml \
+    --substitutions "_IMAGE=${IMAGE}" .
+fi
 
 echo "— deploy $SERVICE —"
 # Only wire the secrets that exist, so an optional key (Firecrawl, Resend) that
