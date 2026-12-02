@@ -1,7 +1,7 @@
 "use client";
 
 import { useLiveQuery } from "dexie-react-hooks";
-import { toast } from "@curio/ui/components/ui/toast";
+import { toast } from "@curio/ui/components/toast";
 import type { CurioDb, UndoRow } from "./local/db";
 import { patchItem } from "./local/items";
 import type { SyncLike } from "./local/provider";

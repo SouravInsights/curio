@@ -2,6 +2,7 @@
 
 import { ArrowCounterClockwise } from "@phosphor-icons/react";
 import { Popover, PopoverContent, PopoverTrigger } from "@curio/ui/components/ui/popover";
+import { useIsMobile } from "@curio/ui/hooks/use-mobile";
 import { cn } from "@curio/ui/lib/utils";
 import type { UndoRow } from "@/lib/local/db";
 
@@ -22,6 +23,7 @@ export function UndoHistoryButton({
   onUndo: (row: UndoRow) => void;
   className?: string;
 }) {
+  const isMobile = useIsMobile();
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -46,7 +48,9 @@ export function UndoHistoryButton({
       <PopoverContent side="bottom" align="end" sideOffset={8} collisionPadding={12} className="w-80 p-0">
         <div className="flex items-center justify-between border-b border-border px-3 py-2">
           <span className="type-label">History</span>
-          <span className="type-meta text-faint-foreground">⌘Z to undo the last</span>
+          {isMobile ? null : (
+            <span className="type-meta text-faint-foreground">⌘Z to undo the last</span>
+          )}
         </div>
         {entries.length === 0 ? (
           <p className="px-3 py-5 type-caption text-muted-foreground">
