@@ -1,0 +1,64 @@
+# Cloud Build: the API pipeline.
+#
+# A push to main builds the image and rolls a new Cloud Run revision. This is
+# the whole deploy — `deploy/cloudrun/deploy.sh` is the local escape hatch, and
+# both call `deploy-only.sh` so the service's shape lives in one place.
+#
+# Speed comes from two things. The build runs in Google's network, so the image
+# never crosses the public internet on its way to Artifact Registry. And each
+# build pulls the previous `latest` image as a layer cache, so a change that
+# only touches source reuses the dependency install.
+#
+# The build context is the repo root, which the API Dockerfile needs for
+# `turbo prune`. That is why the trigger points at this file rather than at the
+# Dockerfile: the Dockerfile's own directory is not the context.
+substitutions:
+  _REGION: us-central1
+  _SERVICE: curio-api
+  _REPO: curio
+
+steps:
+  - id: build
+    name: gcr.io/cloud-builders/docker
+    entrypoint: bash
+    env:
+      - DOCKER_BUILDKIT=1
+    args:
+      - -c
+      - |
+        set -euo pipefail
+        IMAGE="${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_SERVICE}"
+        docker pull "$$IMAGE:latest" || true
+        docker build \
+          --file=apps/api/Dockerfile \
+          --tag="$$IMAGE:$SHORT_SHA" \
+          --tag="$$IMAGE:latest" \
+          --cache-from="$$IMAGE:latest" \
+          --build-arg=BUILDKIT_INLINE_CACHE=1 \
+          .
+
+  - id: push
+    name: gcr.io/cloud-builders/docker
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        set -euo pipefail
+        IMAGE="${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_SERVICE}"
+        docker push "$$IMAGE:$SHORT_SHA"
+        docker push "$$IMAGE:latest"
+
+  - id: deploy
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: bash
+    args:
+      - deploy/cloudrun/deploy-only.sh
+      - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_SERVICE}:$SHORT_SHA
+    env:
+      - GCP_PROJECT=$PROJECT_ID
+      - GCP_REGION=${_REGION}
+      - SERVICE=${_SERVICE}
+
+options:
+  machineType: E2_HIGHCPU_8
+  logging: CLOUD_LOGGING_ONLY

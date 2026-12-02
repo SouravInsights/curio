@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Build the API image, push it, and deploy a new Cloud Run revision.
+# Build the API image, push it, and deploy a new Cloud Run revision — the local
+# escape hatch. The normal path is a push to main, which a Cloud Build trigger
+# builds with the root `cloudbuild.yaml`.
 #
 #   deploy/cloudrun/deploy.sh
 #
@@ -43,35 +45,5 @@ else
 fi
 
 echo "— deploy $SERVICE —"
-# Only wire the secrets that exist, so an optional key (Firecrawl, Resend) that
-# was never set does not fail the deploy. DATABASE_URL is the one that must be
-# there; without it the first query fails at runtime, which is the right place.
-SECRET_ARGS=""
-for name in DATABASE_URL BETTER_AUTH_SECRET OPENROUTER_API_KEY INTERNAL_CRON_SECRET \
-  AGENTMAIL_API_KEY AGENTMAIL_WEBHOOK_SECRET RESEND_API_KEY FIRECRAWL_API_KEY; do
-  if gcloud secrets describe "$name" --project "$PROJECT" >/dev/null 2>&1; then
-    SECRET_ARGS="${SECRET_ARGS:+$SECRET_ARGS,}${name}=${name}:latest"
-  else
-    echo "  (no $name secret — skipped)"
-  fi
-done
-
-# Public, because the web and machine clients reach it; auth is per-route.
-# 1 vCPU / 1GiB is the smallest that boots Bun + Fastify + Drizzle + the AI SDK.
-gcloud run deploy "$SERVICE" \
-  --project "$PROJECT" --region "$REGION" \
-  --image "$IMAGE" \
-  --allow-unauthenticated \
-  --port 8080 \
-  --cpu 1 --memory 1Gi \
-  --min-instances 0 --max-instances 10 \
-  --concurrency 80 \
-  --timeout 900 \
-  --env-vars-file deploy/cloudrun/env.yaml \
-  --set-secrets "$SECRET_ARGS"
-
-URL="$(gcloud run services describe "$SERVICE" \
-  --project "$PROJECT" --region "$REGION" --format='value(status.url)')"
-echo
-echo "deployed: $URL"
-echo "health:   $(curl -fsS "$URL/health" || echo 'not answering yet')"
+GCP_PROJECT="$PROJECT" GCP_REGION="$REGION" SERVICE="$SERVICE" \
+  bash deploy/cloudrun/deploy-only.sh "$IMAGE"

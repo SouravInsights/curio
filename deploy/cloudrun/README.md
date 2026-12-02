@@ -64,20 +64,37 @@ bash deploy/cloudrun/scheduler.sh
 
 ## The deploy loop
 
-A change to the API is three commands, all idempotent:
+**The normal path is a push to `main`.** A Cloud Build trigger builds
+`cloudbuild.yaml`, which builds the image, pushes it, and rolls a new Cloud Run
+revision. The web deploys at the same time through Vercel's Git integration.
 
-```bash
-bun run db:migrate                 # only when the schema changed
-bash deploy/cloudrun/deploy.sh     # build → push → new Cloud Run revision
-```
+One-time setup: connect the repository in **Cloud Build → Triggers → Connect
+repository**, then create a trigger on `^main$` whose configuration file is
+`cloudbuild.yaml` at the repo root. The trigger runs as the project's build
+service account, which already has `run.admin` and `artifactregistry.writer`.
 
-`deploy.sh` tags the image with the git SHA, so every revision maps to a commit.
+The image is tagged with the commit SHA, so every revision maps to a commit.
 Rollback is a revision switch:
 
 ```bash
 gcloud run revisions list --service curio-api --region us-central1
 gcloud run services update-traffic curio-api --region us-central1 --to-revisions REVISION=100
 ```
+
+### Deploying by hand
+
+`deploy/cloudrun/deploy.sh` is the escape hatch when the trigger is not an
+option. It builds the same image (Cloud Build by default, Docker on a CI runner)
+and calls `deploy/cloudrun/deploy-only.sh`, which the trigger also calls — so
+the service's shape lives in one place.
+
+```bash
+bun run db:migrate                 # only when the schema changed
+bash deploy/cloudrun/deploy.sh
+```
+
+The build is cached. The pipeline pulls the previous `latest` image as a layer
+cache, so a change that only touches source reuses the dependency install.
 
 ## Why the jobs are endpoints
 
