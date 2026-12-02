@@ -1,0 +1,43 @@
+name: CI
+
+# The check for a logic change: typecheck, lint, build. Runs on every pull
+# request and on main after a merge. The web's own build runs again on Vercel;
+# this one catches a broken package before either deploy starts.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.0
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck
+        run: bun run typecheck
+
+      - name: Lint
+        run: bun run lint
+
+      # `next build` collects page data for /api/auth/[...all], which imports the
+      # database module. The build needs the variable to exist, not a database.
+      - name: Build
+        run: bun run build
+        env:
+          DATABASE_URL: postgres://build:build@127.0.0.1:5432/build
+          BETTER_AUTH_SECRET: build-only-not-a-real-secret
