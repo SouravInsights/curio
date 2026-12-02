@@ -929,7 +929,7 @@ export function Highlight({
               data-reader-pop
               role="dialog"
               aria-label="Highlights from other readers"
-              className="fixed z-50 w-[288px] rounded-[var(--radius-card)] border border-border bg-popover p-3 text-popover-foreground shadow-[var(--shadow-popover)]"
+              className="fixed z-[var(--z-drop)] w-[288px] rounded-[var(--radius-card)] border border-border bg-popover p-3 text-popover-foreground shadow-[var(--shadow-popover)]"
               style={{
                 left: readerPop.left,
                 top: readerPop.top,

@@ -189,8 +189,13 @@
   --shadow-lift: 0 -6px 14px -12px #00000017, 0 12px 24px -14px #0000002e;
 
   /* ── layers: one scale, so a menu and a popover never argue ──────────── */
-  --z-drop: 50;
+  /* A popover floats above a modal, not behind it: Radix portals to the
+     body, outside the modal's stacking context, so the only way a select or
+     menu opened from inside a dialog clears the dialog's full-screen overlay
+     is a higher z-index. Get this backwards and the overlay swallows every
+     click meant for the menu. */
   --z-modal: 60;
+  --z-drop: 70;
 
   /* ── the reading column: one number, used by the article and its rail ── */
   --reader-measure: 680px;
