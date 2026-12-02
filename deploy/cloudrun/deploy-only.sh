@@ -16,12 +16,13 @@ SERVICE="${SERVICE:-curio-api}"
 cd "$(dirname "$0")/../.."
 
 # Only wire the secrets that exist, so an optional key (Firecrawl, Resend) that
-# was never set does not fail the deploy. DATABASE_URL is the one that must be
-# there; without it the first query fails at runtime, which is the right place.
+# was never set does not fail the deploy. One list call, not one describe per
+# name: eight sequential API round trips cost about twenty seconds.
+EXISTING_SECRETS="$(gcloud secrets list --project "$PROJECT" --format='value(name)' 2>/dev/null || true)"
 SECRET_ARGS=""
 for name in DATABASE_URL BETTER_AUTH_SECRET OPENROUTER_API_KEY INTERNAL_CRON_SECRET \
   AGENTMAIL_API_KEY AGENTMAIL_WEBHOOK_SECRET RESEND_API_KEY FIRECRAWL_API_KEY; do
-  if gcloud secrets describe "$name" --project "$PROJECT" >/dev/null 2>&1; then
+  if grep -qxF "$name" <<<"$EXISTING_SECRETS"; then
     SECRET_ARGS="${SECRET_ARGS:+$SECRET_ARGS,}${name}=${name}:latest"
   else
     echo "  (no $name secret — skipped)"
