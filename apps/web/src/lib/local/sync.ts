@@ -27,7 +27,16 @@ export class SyncEngine {
   private timer: ReturnType<typeof setInterval> | null = null;
   private running = false;
   private again = false;
+  /** When the last background pass started, so focus + visibility cannot stack. */
+  private lastBackgroundAt = 0;
   private readonly listeners = new Set<() => void>();
+
+  /**
+   * Focus and `visibilitychange` fire together when a tab is returned to, and a
+   * slow network can make one pass outlive the next tick. Neither should open a
+   * second set of requests for work that just ran.
+   */
+  private static readonly BACKGROUND_GAP_MS = 15_000;
 
   constructor(private readonly db: CurioDb) {}
 
@@ -38,8 +47,8 @@ export class SyncEngine {
 
   start(): void {
     if (this.timer) return;
-    void this.run();
-    this.timer = setInterval(() => void this.run(), 30_000);
+    this.backgroundRun();
+    this.timer = setInterval(() => this.backgroundRun(), 30_000);
     window.addEventListener("online", this.onOnline);
     window.addEventListener("focus", this.onOnline);
     document.addEventListener("visibilitychange", this.onVisible);
@@ -59,9 +68,16 @@ export class SyncEngine {
     return () => this.listeners.delete(listener);
   }
 
-  private readonly onOnline = () => void this.run();
+  private backgroundRun(): void {
+    const now = Date.now();
+    if (now - this.lastBackgroundAt < SyncEngine.BACKGROUND_GAP_MS) return;
+    this.lastBackgroundAt = now;
+    void this.run();
+  }
+
+  private readonly onOnline = () => this.backgroundRun();
   private readonly onVisible = () => {
-    if (document.visibilityState === "visible") void this.run();
+    if (document.visibilityState === "visible") this.backgroundRun();
   };
 
   /**

@@ -65,6 +65,25 @@ export interface ApiClientOptions {
   defaultInit?: ApiFetchInit;
 }
 
+/**
+ * A transient failure is not an answer. These statuses mean the request never
+ * reached the handler — a proxy throttle (429), or a gateway that could not
+ * reach the instance (502/503/504) — so a bounded retry is safe and turns a
+ * blip into a slow read instead of an error the reader sees.
+ */
+const RETRYABLE_STATUS = new Set([429, 502, 503, 504]);
+const MAX_ATTEMPTS = 3;
+
+/** Honour `Retry-After` when the server sends it; otherwise back off with jitter. */
+function retryDelayMs(response: Response, attempt: number): number {
+  const header = response.headers.get("retry-after");
+  const seconds = header ? Number(header) : Number.NaN;
+  if (Number.isFinite(seconds) && seconds >= 0) return Math.min(seconds * 1000, 10_000);
+  return Math.min(300 * 2 ** (attempt - 1) + Math.random() * 200, 5_000);
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 export function createApiClient(options: ApiClientOptions) {
   const baseUrl = options.baseUrl.replace(/\/+$/, "");
   const doFetch: ApiFetch = options.fetch ?? ((input, init) => fetch(input, init));
@@ -76,24 +95,33 @@ export function createApiClient(options: ApiClientOptions) {
       new Headers(await options.headers()).forEach((value, key) => headers.set(key, value));
     }
 
-    const response = await doFetch(`${baseUrl}${path}`, {
-      ...options.defaultInit,
-      ...init,
-      headers,
-      credentials: options.credentials,
-    });
+    const signal = init?.signal ?? options.defaultInit?.signal;
+    for (let attempt = 1; ; attempt++) {
+      const response = await doFetch(`${baseUrl}${path}`, {
+        ...options.defaultInit,
+        ...init,
+        headers,
+        credentials: options.credentials,
+      });
 
-    if (!response.ok) {
-      let body: ApiErrorBody | null = null;
-      try {
-        body = (await response.json()) as ApiErrorBody;
-      } catch {
-        body = null;
+      if (!RETRYABLE_STATUS.has(response.status) || attempt >= MAX_ATTEMPTS || signal?.aborted) {
+        if (!response.ok) {
+          let body: ApiErrorBody | null = null;
+          try {
+            body = (await response.json()) as ApiErrorBody;
+          } catch {
+            body = null;
+          }
+          throw new ApiError(response.status, body);
+        }
+        return response;
       }
-      throw new ApiError(response.status, body);
-    }
 
-    return response;
+      // Release the throttled response's body before waiting, or the socket
+      // stays checked out until the next GC.
+      await response.body?.cancel().catch(() => {});
+      await sleep(retryDelayMs(response, attempt));
+    }
   }
 
   async function request<T>(path: string, init?: ApiFetchInit): Promise<T> {
