@@ -49,7 +49,7 @@ steps:
         docker push "$$IMAGE:latest"
 
   - id: deploy
-    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    name: gcr.io/cloud-builders/gcloud
     entrypoint: bash
     args:
       - deploy/cloudrun/deploy-only.sh
