@@ -31,12 +31,13 @@ import { useIsMobile } from "@curio/ui/hooks/use-mobile";
 import {
   Books,
   Cards,
-  ClockCounterClockwise,
+  ChatsCircle,
   Compass,
   DotsThreeOutline,
   GearSix,
   Highlighter,
   MagnifyingGlass,
+  Plus,
   Question,
   SidebarSimple,
   Sparkle,
@@ -1361,15 +1362,28 @@ export function Shell() {
                 <header className="header-bar flex shrink-0 items-center justify-between gap-2 border-b border-border bg-sidebar px-3">
                   <h1 className="type-heading truncate">Ask Curio</h1>
                   <div className="flex items-center gap-1">
-                    <UndoHistoryButton entries={undoHistory} onUndo={handleUndoRow} />
+                    {/* New conversation is the primary action of a chat screen,
+                        so it is a visible button, not a row in a menu. Past
+                        conversations uses a chat-bubbles icon, not another
+                        circular arrow — two arrows side by side read as the
+                        same button twice. */}
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label="New conversation"
+                      onClick={() => setCurioThreadId(null)}
+                    >
+                      <Plus className="h-4 w-4" />
+                    </Button>
                     <Button
                       variant="ghost"
                       size="icon-sm"
                       aria-label="Past conversations"
                       onClick={() => setChatsOpen(true)}
                     >
-                      <ClockCounterClockwise className="h-4 w-4" />
+                      <ChatsCircle className="h-4 w-4" />
                     </Button>
+                    <UndoHistoryButton entries={undoHistory} onUndo={handleUndoRow} />
                   </div>
                 </header>
                 <div className="min-h-0 flex-1">
