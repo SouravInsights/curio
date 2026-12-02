@@ -38,6 +38,9 @@ jobs:
         with:
           workload_identity_provider: projects/145591127785/locations/global/workloadIdentityPools/github/providers/github
           service_account: curio-deployer@curioapi.iam.gserviceaccount.com
+          # The quota project. Without it, Storage returns 403 for the Cloud
+          # Build source bucket even though the service account can reach it.
+          project_id: curioapi
 
       - uses: google-github-actions/setup-gcloud@v2
 
@@ -45,3 +48,4 @@ jobs:
         run: bash deploy/cloudrun/deploy.sh
         env:
           GCP_PROJECT: curioapi
+          CLOUDSDK_BILLING_QUOTA_PROJECT: curioapi
