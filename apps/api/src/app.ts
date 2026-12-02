@@ -38,6 +38,13 @@ export async function buildApp(options: BuildAppOptions = {}) {
     requestIdHeader: "x-request-id",
     genReqId: (request) => (request.headers["x-request-id"] as string) ?? crypto.randomUUID(),
     bodyLimit: 6_000_000,
+    // A cold start on Cloud Run re-evaluates the whole module graph — the AI SDK,
+    // Drizzle, better-auth, every route file. Fastify's default 10s plugin
+    // timeout can fire before `routes` finishes loading, and the process exits
+    // with AVV_ERR_PLUGIN_EXEC_TIMEOUT. The server is not hanging; it is
+    // compiling. 60s covers a slow cold start and is well inside Cloud Run's
+    // startup-probe budget.
+    pluginTimeout: 60_000,
   }).withTypeProvider<TypeBoxTypeProvider>();
 
   await app.register(configPlugin, { config });
