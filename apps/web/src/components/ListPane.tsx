@@ -594,6 +594,12 @@ export function ListPane({
                   // positioning, and the panel is portaled so the list's scroll
                   // container cannot clip it. Suppressed while picking, because a
                   // preview opening under the pointer is noise.
+                  //
+                  // What it shows is what the row beside it cannot: a taste of
+                  // the piece. The kind, the read state and the word count are
+                  // already on the row, so repeating them here is clutter rather
+                  // than information. The summary is the value; three lines is
+                  // enough to decide, and the rest is a click away.
                   <HoverCard
                     key={item.id}
                     openDelay={350}
@@ -601,24 +607,14 @@ export function ListPane({
                     open={selectMode ? false : undefined}
                   >
                     <HoverCardTrigger asChild>{row}</HoverCardTrigger>
-                    <HoverCardContent side="right" className="flex flex-col gap-2">
+                    <HoverCardContent side="right" className="flex flex-col gap-2.5">
                       <p className="type-heading line-clamp-2">{item.title || item.url}</p>
-                      <p className="type-caption text-faint-foreground">
-                        {[
-                          item.kind,
-                          item.readState !== "unread" ? item.readState : null,
-                          item.wordCount ? `${item.wordCount.toLocaleString()} words` : null,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </p>
-                      <p className="type-caption line-clamp-[9] text-muted-foreground">
-                        {item.summary ||
-                          "No summary yet. It is written when the document is read through the pipeline."}
+                      <p className="type-caption line-clamp-3 text-muted-foreground">
+                        {item.summary || "No summary yet."}
                       </p>
                       {item.topics?.length ? (
-                        <p className="type-caption text-faint-foreground">
-                          {item.topics.slice(0, 5).join(" · ")}
+                        <p className="type-meta text-faint-foreground">
+                          {item.topics.slice(0, 3).join(" · ")}
                         </p>
                       ) : null}
                     </HoverCardContent>
