@@ -30,7 +30,7 @@ export interface LocalAnnotation {
   body: string;
   startLine: number | null;
   endLine: number | null;
-  /** A tombstone stays in the store until it has synced, then it is dropped. */
+  /** A deleted mark stays in the store until it has synced, then it is dropped. */
   deleted: boolean;
   /** Epoch millis. Local clock for local writes; server time once pulled. */
   updatedAt: number;

@@ -119,7 +119,7 @@ function newId(): string {
   return `${hex.slice(0, 4).join("")}-${hex.slice(4, 6).join("")}-${hex.slice(6, 8).join("")}-${hex.slice(8, 10).join("")}-${hex.slice(10, 16).join("")}`;
 }
 
-/** Remove a mark. A tombstone, so another device learns it is gone. */
+/** Remove a mark. It is marked deleted, so another device learns it is gone. */
 export async function removeMark(
   db: CurioDb,
   sync: { kick: () => void; durable?: boolean },

@@ -22,6 +22,15 @@ import {
  */
 
 const PULL_PAGE_LIMIT = 50;
+/** A mutation the server keeps rejecting is dropped and logged, not retried forever. */
+const MAX_ATTEMPTS = 5;
+
+/** The last step that failed, for a caller that wants to show the reader. */
+export interface SyncFailure {
+  step: string;
+  message: string;
+  at: number;
+}
 
 export class SyncEngine {
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -30,6 +39,10 @@ export class SyncEngine {
   /** When the last background pass started, so focus + visibility cannot stack. */
   private lastBackgroundAt = 0;
   private readonly listeners = new Set<() => void>();
+  /** The last step that failed, or null when the last pass was clean. */
+  private failure: SyncFailure | null = null;
+  /** Documents the server removed in this pass, whose marks are now orphaned. */
+  private readonly removedDocuments = new Set<number>();
 
   /**
    * Focus and `visibilitychange` fire together when a tab is returned to, and a
@@ -68,6 +81,22 @@ export class SyncEngine {
     return () => this.listeners.delete(listener);
   }
 
+  /** The last failed step, or null. Read after a `subscribe` notification. */
+  get lastFailure(): SyncFailure | null {
+    return this.failure;
+  }
+
+  /**
+   * Throw the cursors away and pull from the beginning. The recovery move for a
+   * device that somehow missed a change: the next pass rebuilds the local store
+   * from the server. The outbox is untouched, so unsent writes survive.
+   */
+  async resync(): Promise<void> {
+    await this.setMeta(META_CURSOR, null);
+    await this.setMeta(META_ITEMS_CURSOR, null);
+    await this.run();
+  }
+
   private backgroundRun(): void {
     const now = Date.now();
     if (now - this.lastBackgroundAt < SyncEngine.BACKGROUND_GAP_MS) return;
@@ -91,28 +120,40 @@ export class SyncEngine {
     }
     this.running = true;
     // Each step is independent: a failed push must not stop the pull, and a
-    // failed pull must not stop the other entity. Offline, all three fail fast
-    // and the outbox keeps the writes for the next trigger.
-    try {
-      await this.push();
-    } catch {
-      /* offline, or the server is down */
-    }
-    try {
-      await this.pullAnnotations();
-    } catch {
-      /* keep the marks already on disk */
-    }
-    try {
-      await this.pullDocuments();
-    } catch {
-      /* keep the list already on disk */
-    }
+    // failed pull must not stop the other entity. Offline, all of them fail
+    // fast and the outbox keeps the writes for the next trigger. But a failure
+    // is recorded and logged, never swallowed: a sync that dies quietly is how
+    // one device keeps stale data and the reader has no way to know.
+    await this.step("push", () => this.push());
+    await this.step("pull-annotations", () => this.pullAnnotations());
+    await this.step("pull-documents", () => this.pullDocuments());
+    // A mark whose document left the library has nothing to render against.
+    await this.step("prune", () => this.pruneOrphanMarks());
     this.running = false;
     if (this.again) {
       this.again = false;
       void this.run();
     }
+  }
+
+  /** Run one step, recording and logging a failure instead of hiding it. */
+  private async step(name: string, fn: () => Promise<void>): Promise<void> {
+    try {
+      await fn();
+      if (this.failure?.step === name) {
+        this.failure = null;
+        this.emit();
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.failure = { step: name, message, at: Date.now() };
+      console.error(`[sync] ${name} failed:`, error);
+      this.emit();
+    }
+  }
+
+  private emit(): void {
+    for (const listener of this.listeners) listener();
   }
 
   /** Drain the outbox in order. Idempotent on each mutation's id. */
@@ -174,7 +215,7 @@ export class SyncEngine {
     const result = await syncPush(mutations);
     await this.db.outbox.bulkDelete(result.applied);
 
-    // A delete that landed can drop its tombstone: there is nothing left to
+    // A delete that landed can drop its local row: there is nothing left to
     // render and the server is the one that will report the removal onward.
     for (const seq of result.applied) {
       const row = seqOf.get(seq);
@@ -186,8 +227,49 @@ export class SyncEngine {
     for (const failure of result.failed) {
       const row = seqOf.get(failure.seq);
       if (!row?.seq) continue;
-      await this.db.outbox.update(row.seq, { attempts: row.attempts + 1 });
+      const attempts = row.attempts + 1;
+      // A semantic rejection (a conflict, a payload the server will never
+      // accept) is permanent. Retrying it forever would leave the outbox
+      // permanently dirty and the reader none the wiser, so it is dropped with
+      // a loud log. Transient failures never reach here: the request throws and
+      // the whole step is retried on the next pass.
+      if (attempts >= MAX_ATTEMPTS) {
+        console.error("[sync] dropping a mutation the server keeps rejecting:", {
+          entity: row.entity,
+          op: row.op,
+          id: row.id,
+          code: failure.code,
+          message: failure.message,
+        });
+        await this.db.outbox.delete(row.seq);
+        continue;
+      }
+      await this.db.outbox.update(row.seq, { attempts });
     }
+  }
+
+  /**
+   * Drop marks for documents the server removed in this pass.
+   *
+   * A document can leave the library (it becomes the agent's own row) while the
+   * mark made on it stays behind. The mark has nothing to render against, and
+   * leaving it is how a row the reader deleted keeps a ghost in the store.
+   *
+   * It prunes only the documents this pass actually removed — never "every mark
+   * whose document is not local". A mark can arrive a pass before its document
+   * does, and pruning on absence would delete it for good, since the server
+   * never re-sends an unchanged row.
+   */
+  async pruneOrphanMarks(): Promise<void> {
+    if (!this.removedDocuments.size) return;
+    const ids = [...this.removedDocuments];
+    this.removedDocuments.clear();
+    const pending = new Set((await this.db.outbox.toArray()).map((row) => row.id));
+    const orphans = (await this.db.annotations.where("documentId").anyOf(ids).toArray()).filter(
+      (row) => !pending.has(row.clientId),
+    );
+    if (!orphans.length) return;
+    await this.db.annotations.bulkDelete(orphans.map((row) => row.clientId));
   }
 
   /** Walk the annotation cursor forward until the server has nothing newer. */
@@ -250,6 +332,7 @@ export class SyncEngine {
       for (const change of changes) {
         if (pending.has(String(change.id))) continue;
         if (change.hidden) {
+          this.removedDocuments.add(change.id);
           await this.db.items.delete(change.id);
           continue;
         }

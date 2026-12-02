@@ -158,7 +158,7 @@ const sync: FastifyPluginAsyncTypebox = async (fastify) => {
         description:
           "The cursor is opaque. Send null for a full pull; send the last cursor " +
           "you were given to catch up. Rows come back ordered by write time, and a " +
-          "deleted mark comes back as a tombstone — never a missing row.",
+          "deleted mark comes back marked deleted — never as a missing row.",
         security: [{ bearerAuth: [] }],
         querystring: Type.Object({
           entity: Type.Union([Type.Literal("annotation"), Type.Literal("document")]),

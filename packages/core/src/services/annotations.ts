@@ -13,7 +13,7 @@ import { afterCursor, cursorTimestamp, formatCursor, parseCursor } from "./curso
  * `deleteAnnotation` by `client_id`). The agent and the harness write straight
  * through `saveAnnotation`, which mints the `client_id` server-side.
  *
- * A mark is never hard-deleted: `deleteAnnotation` writes a tombstone, so a
+ * A mark is never hard-deleted: `deleteAnnotation` only sets `deletedAt`, so a
  * client that was asleep still learns the mark is gone on its next pull.
  */
 
@@ -177,7 +177,7 @@ export async function recolorAnnotation(scope: Scope, clientId: string, hue: num
     .where(and(eq(annotations.clientId, clientId), eq(annotations.libraryId, scope.libraryId)));
 }
 
-/** Erase a mark — a tombstone, never a row delete. */
+/** Erase a mark — it is marked deleted, never removed from the table. */
 export async function deleteAnnotation(scope: Scope, clientId: string) {
   await db
     .update(annotations)

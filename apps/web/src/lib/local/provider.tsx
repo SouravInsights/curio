@@ -10,7 +10,7 @@ import {
   setBodyLoader,
   type ContentDb,
 } from "./content";
-import { SyncEngine } from "./sync";
+import { SyncEngine, type SyncFailure } from "./sync";
 import { GUEST_ID, loadGuestBody } from "./guest";
 import { clearSnapshots } from "@/lib/snapshot";
 
@@ -36,9 +36,13 @@ import { clearSnapshots } from "@/lib/snapshot";
 export interface SyncLike {
   kick(): void;
   run(): Promise<void>;
+  /** Throw the cursors away and rebuild from the server. */
+  resync(): Promise<void>;
   start(): void;
   stop(): void;
   subscribe(listener: () => void): () => void;
+  /** The last failed step, or null. Undefined for a guest, which never syncs. */
+  lastFailure?: SyncFailure | null;
   /** False when there is nowhere to push. The write paths skip the outbox then. */
   durable?: boolean;
 }
@@ -46,6 +50,7 @@ export interface SyncLike {
 const guestSync: SyncLike = {
   kick() {},
   async run() {},
+  async resync() {},
   start() {},
   stop() {},
   subscribe: () => () => {},

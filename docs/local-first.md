@@ -173,7 +173,7 @@ GET /api/v1/sync/pull?since=<cursor>
 ```
 
 Cursor is `(updatedAt, id)`, monotonic per row. Every table needs `updatedAt`;
-deletes need a tombstone (`deletedAt`) so the client learns about them — the one
+deletes need a marker (`deletedAt`) so the client learns about them — the one
 for documents is `hiddenAt`: a soft-hide rides the change feed as `hidden`, and
 every client drops the row. A hard SQL delete is invisible to sync and leaves
 the row on every screen that already pulled it, so nothing is ever hard-deleted,
@@ -248,7 +248,7 @@ Each step ships alone.
 | # | Step | State |
 | :-- | :--- | :--- |
 | 1 | **Spec** — this file; link it from `ARCHITECTURE.md`. | in review |
-| 2 | **Schema** — `client_id uuid unique` + `updated_at` on annotations; `deletedAt` tombstones on annotations. | **done** |
+| 2 | **Schema** — `client_id uuid unique` + `updated_at` on annotations; `deletedAt` marks deletes on annotations. | **done** |
 | 3 | **API** — `POST /api/v1/sync/push` (batch, idempotent), `GET /api/v1/sync/pull`; in `packages/api-client`. | **done** |
 | 4a | **Web store, marks** — the `curio-<uid>` DB, the outbox, the sync loop; the reader's marks read from IDB and write through the outbox. | **done** |
 | 4b | **Web store, items** — the library list, counts, read state and star read from IDB. | **done** |
@@ -258,7 +258,7 @@ Each step ships alone.
 
 Where the build stands: the library list, read state, star, and marks are local
 truth — written to IndexedDB, durable offline, pushed idempotently on reconnect,
-and pulled with tombstones from another device. An opened document's body is
+and pulled with deletes from another device. An opened document's body is
 cached, so it reads offline and reopens without a request. Identity is seeded
 from the last successful answer, so an offline cold start renders the app
 instead of the sign-in screen. TanStack Query keeps only what has no local copy

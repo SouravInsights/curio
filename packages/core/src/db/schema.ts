@@ -306,7 +306,7 @@ export const passages = pgTable(
  * Every surface outside this table addresses a mark by `client_id`.
  *
  * `updated_at` + `deleted_at` are the sync feed. A mark is never hard-deleted;
- * it gets a tombstone so a client that was away learns it is gone.
+ * it is marked deleted so a client that was away learns it is gone.
  */
 export const annotations = pgTable(
   "annotations",
