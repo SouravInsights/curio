@@ -1,0 +1,72 @@
+name: Deploy API
+
+# Push to main that touches the API or the core it runs on → build the image and
+# roll a new Cloud Run revision. The web deploys on its own through Vercel's Git
+# integration, so this workflow is the API only.
+#
+# Auth is Workload Identity Federation: GitHub's OIDC token is exchanged for the
+# `curio-deployer` service account. No key is stored in the repository.
+#
+# The build cache is GitHub Actions' own (`type=gha`). The first run populates
+# it; after that a source-only change reuses the dependency install, which is
+# the slow part.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/api/**"
+      - "packages/**"
+      - "deploy/cloudrun/**"
+      - "cloudbuild.yaml"
+      - "bun.lock"
+      - "package.json"
+      - "turbo.json"
+      - ".github/workflows/deploy-api.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-api
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  REGION: us-central1
+  IMAGE: us-central1-docker.pkg.dev/curioapi/curio/curio-api
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/145591127785/locations/global/workloadIdentityPools/github/providers/github
+          service_account: curio-deployer@curioapi.iam.gserviceaccount.com
+          project_id: curioapi
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Authenticate Docker to Artifact Registry
+        run: gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          push: true
+          tags: ${{ env.IMAGE }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Deploy
+        run: bash deploy/cloudrun/deploy-only.sh "${IMAGE}:${{ github.sha }}"
+        env:
+          GCP_PROJECT: curioapi
