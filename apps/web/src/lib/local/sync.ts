@@ -3,7 +3,7 @@ import { syncPush, syncPullAnnotations, syncPullDocuments } from "@/lib/api";
 import {
   META_CURSOR,
   META_ITEMS_CURSOR,
-  META_RECONCILED,
+  META_RECONCILED_AT,
   type CurioDb,
   type LocalAnnotation,
   type LocalItem,
@@ -39,6 +39,7 @@ export class SyncEngine {
   private again = false;
   /** When the last background pass started, so focus + visibility cannot stack. */
   private lastBackgroundAt = 0;
+  private reconcileTimer: ReturnType<typeof setInterval> | null = null;
   private readonly listeners = new Set<() => void>();
   /** The last step that failed, or null when the last pass was clean. */
   private failure: SyncFailure | null = null;
@@ -54,6 +55,17 @@ export class SyncEngine {
    */
   private static readonly BACKGROUND_GAP_MS = 15_000;
 
+  /**
+   * How long a full reconcile may go stale before the next pass runs one.
+   *
+   * The cursor feed is the fast path, and it is complete as long as every change
+   * moves `updated_at` and nothing is ever hard-deleted. This is the backstop
+   * for when that is not true — a row removed from the database by hand, a
+   * restore, a bug. A day is the most a device can be wrong before it heals
+   * itself with no one asked to do anything.
+   */
+  private static readonly RECONCILE_AFTER_MS = 24 * 60 * 60 * 1000;
+
   constructor(private readonly db: CurioDb) {}
 
   /** A write happened — flush soon. Cheap to call on every keystroke. */
@@ -65,6 +77,9 @@ export class SyncEngine {
     if (this.timer) return;
     void this.heal();
     this.timer = setInterval(() => this.backgroundRun(), 30_000);
+    // A long-lived window (an installed app left open) never remounts, so the
+    // reconcile needs its own clock.
+    this.reconcileTimer = setInterval(() => void this.heal(), 60 * 60 * 1000);
     window.addEventListener("online", this.onOnline);
     window.addEventListener("focus", this.onOnline);
     document.addEventListener("visibilitychange", this.onVisible);
@@ -72,7 +87,9 @@ export class SyncEngine {
 
   stop(): void {
     if (this.timer) clearInterval(this.timer);
+    if (this.reconcileTimer) clearInterval(this.reconcileTimer);
     this.timer = null;
+    this.reconcileTimer = null;
     window.removeEventListener("online", this.onOnline);
     window.removeEventListener("focus", this.onOnline);
     document.removeEventListener("visibilitychange", this.onVisible);
@@ -90,32 +107,30 @@ export class SyncEngine {
   }
 
   /**
-   * Once per device: pull everything and delete what the server does not have.
-   *
-   * The cursor feed can only report a row that changed; a row deleted from the
-   * database outright leaves no trace to report, so a device that already held
-   * it keeps it forever. This is the one pass that repairs that, and it runs
-   * once so the cost is paid once.
+   * Run a full reconcile when the last one is old enough, otherwise the normal
+   * pass. Runs on start and hourly, so a device heals without being asked.
    */
   private async heal(): Promise<void> {
-    if ((await this.meta(META_RECONCILED)) === "1") {
+    const last = Number((await this.meta(META_RECONCILED_AT)) ?? 0);
+    if (last && Date.now() - last < SyncEngine.RECONCILE_AFTER_MS) {
       this.backgroundRun();
       return;
     }
-    await this.setMeta(META_RECONCILED, "1");
     await this.resync();
   }
 
   /**
    * Throw the cursors away and pull from the beginning, deleting local rows the
-   * server no longer has. The recovery move for a device that fell behind. The
-   * outbox is untouched, so unsent writes survive.
+   * server no longer has. The recovery move for a device that fell behind, and
+   * the repair for a row the cursor could not report. The outbox is untouched,
+   * so unsent writes survive.
    */
   async resync(): Promise<void> {
     this.reconcile = true;
     await this.setMeta(META_CURSOR, null);
     await this.setMeta(META_ITEMS_CURSOR, null);
     await this.run();
+    await this.setMeta(META_RECONCILED_AT, String(Date.now()));
   }
 
   private backgroundRun(): void {
