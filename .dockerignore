@@ -26,6 +26,9 @@ deploy
 **/*.md
 # ...except the reading skills: the in-app agent loads them at runtime.
 !skills/**
+# The web app is a separate deploy. It is the largest part of the context and
+# `turbo prune @curio/api` does not need it.
+apps/web
 **/*.tsbuildinfo
 **/.evlog
 .DS_Store
