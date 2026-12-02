@@ -64,14 +64,17 @@ bash deploy/cloudrun/scheduler.sh
 
 ## The deploy loop
 
-**The normal path is a push to `main`.** A Cloud Build trigger builds
-`cloudbuild.yaml`, which builds the image, pushes it, and rolls a new Cloud Run
-revision. The web deploys at the same time through Vercel's Git integration.
+**The normal path is a push to `main`.** Two things happen in parallel:
 
-One-time setup: connect the repository in **Cloud Build → Triggers → Connect
-repository**, then create a trigger on `^main$` whose configuration file is
-`cloudbuild.yaml` at the repo root. The trigger runs as the project's build
-service account, which already has `run.admin` and `artifactregistry.writer`.
+- **API** — `.github/workflows/deploy-api.yml` authenticates to Google with
+  Workload Identity Federation (no key is stored in the repo), builds the image
+  with a cached Docker build, pushes it to Artifact Registry, and rolls a new
+  Cloud Run revision. About 80 seconds.
+- **Web** — Vercel's Git integration builds and deploys `apps/web`. Nothing to
+  configure; the project is connected to `SouravInsights/curio`.
+
+A push that only touches the web still deploys the API workflow's `paths` guard
+skips it, and vice versa.
 
 The image is tagged with the commit SHA, so every revision maps to a commit.
 Rollback is a revision switch:
@@ -83,18 +86,25 @@ gcloud run services update-traffic curio-api --region us-central1 --to-revisions
 
 ### Deploying by hand
 
-`deploy/cloudrun/deploy.sh` is the escape hatch when the trigger is not an
-option. It builds the same image (Cloud Build by default, Docker on a CI runner)
-and calls `deploy/cloudrun/deploy-only.sh`, which the trigger also calls — so
-the service's shape lives in one place.
+`deploy/cloudrun/deploy.sh` is the escape hatch when CI is not an option. It
+builds the same image (Cloud Build by default, Docker on a CI runner) and calls
+`deploy/cloudrun/deploy-only.sh`, which owns the service's shape — CPU, memory,
+scaling, the env file, the secret bindings. The GitHub workflow calls the same
+`deploy-only.sh`, so the two paths cannot drift.
 
 ```bash
 bun run db:migrate                 # only when the schema changed
 bash deploy/cloudrun/deploy.sh
 ```
 
-The build is cached. The pipeline pulls the previous `latest` image as a layer
-cache, so a change that only touches source reuses the dependency install.
+### Why not a Cloud Build trigger
+
+A Cloud Build 2nd-gen trigger was tried and refused every service account with
+`insufficient permissions from service account … to project`, including
+accounts holding `roles/cloudbuild.builds.builder` and the service-agent
+token-creator grant. The GitHub Actions path does the same job without that
+coupling. The `cloudbuild.yaml` at the repo root stays because the local
+`deploy.sh` uses it.
 
 ## Why the jobs are endpoints
 
