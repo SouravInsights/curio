@@ -160,9 +160,13 @@ export class SyncEngine {
     // fast and the outbox keeps the writes for the next trigger. But a failure
     // is recorded and logged, never swallowed: a sync that dies quietly is how
     // one device keeps stale data and the reader has no way to know.
+    // A resync reconciles both entities: a full pull that also deletes local
+    // rows the server did not return.
+    const reconcile = this.reconcile;
+    this.reconcile = false;
     await this.step("push", () => this.push());
-    await this.step("pull-annotations", () => this.pullAnnotations());
-    await this.step("pull-documents", () => this.pullDocuments());
+    await this.step("pull-annotations", () => this.pullAnnotations(reconcile));
+    await this.step("pull-documents", () => this.pullDocuments(reconcile));
     // A mark whose document left the library has nothing to render against.
     await this.step("prune", () => this.pruneOrphanMarks());
     this.running = false;
@@ -309,21 +313,21 @@ export class SyncEngine {
   }
 
   /** Walk the annotation cursor forward until the server has nothing newer. */
-  async pullAnnotations(): Promise<void> {
+  async pullAnnotations(reconcile = false): Promise<void> {
+    const seen = reconcile ? new Set<string>() : null;
     let cursor = await this.meta(META_CURSOR);
     for (let page = 0; page < PULL_PAGE_LIMIT; page++) {
       const result = await syncPullAnnotations(cursor);
-      await this.apply(result.annotations);
+      await this.apply(result.annotations, seen);
       cursor = result.cursor;
       await this.setMeta(META_CURSOR, cursor);
       if (!result.hasMore) break;
     }
+    if (seen) await this.deleteMissingMarks(seen);
   }
 
   /** Walk the document cursor. The library list is what lands. */
-  async pullDocuments(): Promise<void> {
-    const reconcile = this.reconcile;
-    this.reconcile = false;
+  async pullDocuments(reconcile = false): Promise<void> {
     const seen = reconcile ? new Set<number>() : null;
     let cursor = await this.meta(META_ITEMS_CURSOR);
     for (let page = 0; page < PULL_PAGE_LIMIT; page++) {
@@ -343,16 +347,17 @@ export class SyncEngine {
    * reached the server yet, and letting the server's older copy win would make
    * a fresh highlight flicker off the screen.
    */
-  async apply(changes: AnnotationChange[]): Promise<void> {
+  async apply(changes: AnnotationChange[], seen?: Set<string> | null): Promise<void> {
     if (!changes.length) return;
     const pending = new Set((await this.db.outbox.toArray()).map((row) => row.id));
     await this.db.transaction("rw", this.db.annotations, async () => {
       for (const change of changes) {
-        if (pending.has(change.clientId)) continue;
         if (change.deleted) {
           await this.db.annotations.delete(change.clientId);
           continue;
         }
+        seen?.add(change.clientId);
+        if (pending.has(change.clientId)) continue;
         await this.db.annotations.put(toLocal(change));
       }
     });
@@ -393,6 +398,21 @@ export class SyncEngine {
     if (!orphans.length) return;
     await this.db.items.bulkDelete(orphans);
     for (const id of orphans) this.removedDocuments.add(id);
+  }
+
+  /**
+   * Delete local marks a full pull did not return, except ones not yet sent.
+   *
+   * A mark made offline lives only in the outbox until it pushes, so it is not
+   * in the pull and must not be deleted for it. Everything else is a mark the
+   * server no longer has.
+   */
+  private async deleteMissingMarks(seen: Set<string>): Promise<void> {
+    const pending = new Set((await this.db.outbox.toArray()).map((row) => row.id));
+    const local = (await this.db.annotations.toCollection().primaryKeys()) as string[];
+    const orphans = local.filter((id) => !seen.has(id) && !pending.has(id));
+    if (!orphans.length) return;
+    await this.db.annotations.bulkDelete(orphans);
   }
 
   private async meta(key: string): Promise<string | null> {
