@@ -175,11 +175,25 @@ GET /api/v1/sync/pull?since=<cursor>
 Cursor is `(updatedAt, id)`, monotonic per row. Every table needs `updatedAt`;
 deletes need a marker (`deletedAt`) so the client learns about them — the one
 for documents is `hiddenAt`: a soft-hide rides the change feed as `hidden`, and
-every client drops the row. A hard SQL delete is invisible to sync and leaves
-the row on every screen that already pulled it, so nothing is ever hard-deleted,
-only hidden — the one
-schema cost of this design. A `library_events` table written by a trigger is the
-robust upgrade when app-code writes get forgotten; not needed yet.
+every client drops the row.
+
+**The contract, three rules.** Together they are why a device cannot keep a row
+the server no longer has:
+
+1. **Never hard-delete a synced row.** A hard SQL delete is invisible to the
+   feed and leaves the row on every device that already pulled it. A row is
+   marked (`hiddenAt`, `deletedAt`) instead, and the feed reports the removal.
+2. **Every update moves `updated_at`.** The feed is the only way a device learns
+   about a change, so a write that leaves the column alone is invisible to every
+   device that pulled past it. The app sets it; a trigger
+   (`0022_sync_touch_updated_at`) sets it on every update to `documents` and
+   `annotations` too, so the rule holds even for a write that forgets, a manual
+   edit, or a future endpoint.
+3. **A device reconciles on a schedule.** The first two rules keep the feed
+   complete; this is the backstop for when they are broken anyway — a restore, a
+   row removed by hand, a bug. Once a day the client pulls everything and deletes
+   any local row the server did not return, so staleness repairs itself with no
+   one asked to do anything.
 
 Boot order is "render from disk, verify in the background", not the conventional
 "authenticate, then fetch, then render":
