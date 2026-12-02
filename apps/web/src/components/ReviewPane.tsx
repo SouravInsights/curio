@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { CheckCircle, Eye } from "@phosphor-icons/react";
 import { Button } from "@curio/ui/components/button";
+import { toast } from "@curio/ui/components/toast";
 import { useGradeReview, useReviews } from "@/lib/queries";
 import type { ReviewCard, ReviewGrade } from "@/lib/api";
 import { Skeleton, SkeletonGroup } from "./Loading";
@@ -46,7 +47,21 @@ export function ReviewPane({
     if (!card) return;
     setReviewed((prev) => new Set(prev).add(card.clientId));
     setRevealed(false);
-    void gradeReview.mutate({ clientId: card.clientId, grade });
+    gradeReview.mutate(
+      { clientId: card.clientId, grade },
+      {
+        // The card leaves the queue the moment it is graded, so a failure has
+        // nowhere to show itself. Put it back and say so.
+        onError: () => {
+          setReviewed((prev) => {
+            const next = new Set(prev);
+            next.delete(card.clientId);
+            return next;
+          });
+          toast.error("Could not save that grade. Try again.");
+        },
+      },
+    );
   }
 
   return (

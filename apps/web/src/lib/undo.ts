@@ -105,7 +105,7 @@ export function useUndoHistory(db: CurioDb | null): UndoRow[] {
  */
 export function announceUndo(db: CurioDb, sync: SyncLike, entry: NewUndo, message: string): void {
   void recordUndo(db, entry).then((row) => {
-    toast(message, {
+    toast.success(message, {
       action: { label: "Undo", onClick: () => void undoRow(db, sync, row) },
     });
   });

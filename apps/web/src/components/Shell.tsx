@@ -924,15 +924,15 @@ export function Shell() {
   function handleUndoRow(row: UndoRow) {
     if (!db || !sync) return;
     void undoRow(db, sync, row);
-    toast(`Undid: ${row.label}`);
+    toast.success(`Undid: ${row.label}`);
   }
 
   /** ⌘Z and the palette's Undo: the newest write, whatever it was. */
   function handleUndoLatest() {
     if (!db || !sync) return;
     void undoLatest(db, sync).then((row) => {
-      if (row) toast(`Undid: ${row.label}`);
-      else toast("Nothing to undo.");
+      if (row) toast.success(`Undid: ${row.label}`);
+      else toast.info("Nothing to undo.");
     });
   }
 

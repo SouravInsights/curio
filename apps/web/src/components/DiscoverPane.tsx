@@ -14,6 +14,7 @@ import {
   Users,
 } from "@phosphor-icons/react";
 import { Button } from "@curio/ui/components/button";
+import { toast } from "@curio/ui/components/toast";
 import { cn } from "@curio/ui/lib/utils";
 import {
   useDiscoverLists,
@@ -436,7 +437,14 @@ function FollowButton({
       variant={following ? "outline" : "default"}
       aria-pressed={following}
       disabled={!guest && follow.isPending}
-      onClick={() => (guest ? onSignIn?.() : follow.mutate({ handle, follow: !following }))}
+      onClick={() =>
+        guest
+          ? onSignIn?.()
+          : follow.mutate(
+              { handle, follow: !following },
+              { onError: () => toast.error("Could not update who you follow. Try again.") },
+            )
+      }
       className={cn("flex-none", following && "text-muted-foreground")}
     >
       {following ? "Following" : "Follow"}

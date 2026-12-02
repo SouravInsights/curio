@@ -13,6 +13,7 @@ import {
 } from "@curio/ui/components/select";
 import { Switch } from "@curio/ui/components/switch";
 import { Curio } from "@curio/ui/components/curio/mascot";
+import { toast } from "@curio/ui/components/toast";
 import { SegmentedControl } from "@curio/ui/components/ui/segmented-control";
 import { cn } from "@curio/ui/lib/utils";
 import { isDark, setDark } from "@/lib/theme";
@@ -137,6 +138,9 @@ export function SettingsRoom({
       link.download = "curio-library.json";
       link.click();
       URL.revokeObjectURL(url);
+      toast.success("Library downloaded.");
+    } catch {
+      toast.error("Could not export your library. Try again.");
     } finally {
       setExporting(false);
     }
@@ -154,6 +158,7 @@ export function SettingsRoom({
       window.location.assign("/");
     } catch {
       setDeleting(false);
+      toast.error("Could not delete the account. Try again.");
     }
   }
 
@@ -161,7 +166,10 @@ export function SettingsRoom({
     setCopied(false);
     createKey.mutate("", {
       onSuccess: (created) => setFresh(created.key),
-      onError: () => setFresh(null),
+      onError: () => {
+        setFresh(null);
+        toast.error("Could not create a key. Try again.");
+      },
     });
   }
 
@@ -459,7 +467,12 @@ export function SettingsRoom({
                         variant="ghost"
                         size="sm"
                         disabled={deleteKey.isPending}
-                        onClick={() => deleteKey.mutate(key.id)}
+                        onClick={() =>
+                          deleteKey.mutate(key.id, {
+                            onSuccess: () => toast.success("Key deleted."),
+                            onError: () => toast.error("Could not delete the key."),
+                          })
+                        }
                         className="flex-none text-muted-foreground hover:text-destructive"
                       >
                         Delete
@@ -495,7 +508,20 @@ export function SettingsRoom({
                   <Switch
                     aria-label="Share my highlights"
                     checked={user.shareHighlights !== false}
-                    onCheckedChange={(shareHighlights) => updateMe.mutate({ shareHighlights })}
+                    onCheckedChange={(shareHighlights) =>
+                      updateMe.mutate(
+                        { shareHighlights },
+                        {
+                          onSuccess: () =>
+                            toast.success(
+                              shareHighlights
+                                ? "Your highlights are shared."
+                                : "Your highlights are private.",
+                            ),
+                          onError: () => toast.error("Could not save that. Try again."),
+                        },
+                      )
+                    }
                   />
                 </Row>
               </Section>

@@ -6,6 +6,7 @@ import { AvatarPicker } from "@blobbies/react";
 import type { AvatarOptions } from "@blobbies/react";
 import { Button } from "@curio/ui/components/button";
 import { Input } from "@curio/ui/components/input";
+import { toast } from "@curio/ui/components/toast";
 import {
   Dialog,
   DialogContent,
@@ -98,7 +99,11 @@ export function ProfileSettings({ user }: { user: Me }) {
               onChange={(event) => setName(event.target.value)}
               onBlur={() => {
                 const next = name.trim();
-                if (next && next !== user.name) update.mutate({ name: next });
+                if (next && next !== user.name)
+      update.mutate(
+        { name: next },
+        { onError: () => toast.error("Could not save your name. Try again.") },
+      );
               }}
               className="h-7 w-[180px] text-[12.5px]"
             />
@@ -144,7 +149,11 @@ export function ProfileSettings({ user }: { user: Me }) {
               onChange={(event) => setBio(event.target.value)}
               onBlur={() => {
                 const next = bio.trim();
-                if (next !== (user.bio ?? "")) update.mutate({ bio: next || null });
+                if (next !== (user.bio ?? ""))
+      update.mutate(
+        { bio: next || null },
+        { onError: () => toast.error("Could not save your bio. Try again.") },
+      );
               }}
               className="h-7 w-[220px] text-[12.5px]"
             />
@@ -209,7 +218,13 @@ export function ProfileSettings({ user }: { user: Me }) {
                       size="icon-sm"
                       aria-label="Unpublish the list"
                       disabled={unpublish.isPending}
-                      onClick={() => unpublish.mutate(list.id)}
+                      onClick={() =>
+                        unpublish.mutate(list.id, {
+                          onSuccess: () =>
+                            toast.success("List unpublished. The pieces stay in your library."),
+                          onError: () => toast.error("Could not unpublish the list."),
+                        })
+                      }
                       className="text-muted-foreground hover:text-destructive"
                     >
                       <Trash className="h-4 w-4" />
@@ -251,7 +266,13 @@ export function ProfileSettings({ user }: { user: Me }) {
             description=""
             saveLabel="Keep it"
             onSave={(look) => {
-              update.mutate({ look: look as AvatarLook });
+              update.mutate(
+                { look: look as AvatarLook },
+                {
+                  onSuccess: () => toast.success("New look saved."),
+                  onError: () => toast.error("Could not save your look. Try again."),
+                },
+              );
               setPickerOpen(false);
             }}
             onCancel={() => setPickerOpen(false)}

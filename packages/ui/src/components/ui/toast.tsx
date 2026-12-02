@@ -15,6 +15,13 @@ import { Toaster as Sonner, toast } from "sonner";
  *
  * One `Toaster` mounts at the app root. Callers pass a sentence:
  * `toast.success("…")`, `toast.error("…")`, or a nudge with one action.
+ *
+ * **When to toast.** Use a toast when the result is not visible where the action
+ * was taken — an export, a delete, a share toggle, a name saved from a field — or
+ * when it fails. When the result is in place, the change is the feedback and a
+ * toast is noise: a toggle flipping, a count updating, a card leaving a queue, a
+ * list row appearing. Never let a failure go quiet; that is the case a toast is
+ * for.
  */
 function Toaster() {
   return (
