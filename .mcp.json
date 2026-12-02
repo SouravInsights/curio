@@ -1,7 +1,7 @@
 {
   "curio": {
     "type": "http",
-    "url": "https://curio.souravinsights.com/mcp",
+    "url": "https://curioapi.souravinsights.com/mcp",
     "headers": {
       "Authorization": "Bearer ${CURIO_TOKEN}"
     }
