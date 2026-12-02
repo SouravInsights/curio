@@ -3,6 +3,7 @@ import { syncPush, syncPullAnnotations, syncPullDocuments } from "@/lib/api";
 import {
   META_CURSOR,
   META_ITEMS_CURSOR,
+  META_RECONCILED,
   type CurioDb,
   type LocalAnnotation,
   type LocalItem,
@@ -43,6 +44,8 @@ export class SyncEngine {
   private failure: SyncFailure | null = null;
   /** Documents the server removed in this pass, whose marks are now orphaned. */
   private readonly removedDocuments = new Set<number>();
+  /** True while the next document pull should also delete rows it does not return. */
+  private reconcile = false;
 
   /**
    * Focus and `visibilitychange` fire together when a tab is returned to, and a
@@ -60,7 +63,7 @@ export class SyncEngine {
 
   start(): void {
     if (this.timer) return;
-    this.backgroundRun();
+    void this.heal();
     this.timer = setInterval(() => this.backgroundRun(), 30_000);
     window.addEventListener("online", this.onOnline);
     window.addEventListener("focus", this.onOnline);
@@ -87,11 +90,29 @@ export class SyncEngine {
   }
 
   /**
-   * Throw the cursors away and pull from the beginning. The recovery move for a
-   * device that somehow missed a change: the next pass rebuilds the local store
-   * from the server. The outbox is untouched, so unsent writes survive.
+   * Once per device: pull everything and delete what the server does not have.
+   *
+   * The cursor feed can only report a row that changed; a row deleted from the
+   * database outright leaves no trace to report, so a device that already held
+   * it keeps it forever. This is the one pass that repairs that, and it runs
+   * once so the cost is paid once.
+   */
+  private async heal(): Promise<void> {
+    if ((await this.meta(META_RECONCILED)) === "1") {
+      this.backgroundRun();
+      return;
+    }
+    await this.setMeta(META_RECONCILED, "1");
+    await this.resync();
+  }
+
+  /**
+   * Throw the cursors away and pull from the beginning, deleting local rows the
+   * server no longer has. The recovery move for a device that fell behind. The
+   * outbox is untouched, so unsent writes survive.
    */
   async resync(): Promise<void> {
+    this.reconcile = true;
     await this.setMeta(META_CURSOR, null);
     await this.setMeta(META_ITEMS_CURSOR, null);
     await this.run();
@@ -286,14 +307,18 @@ export class SyncEngine {
 
   /** Walk the document cursor. The library list is what lands. */
   async pullDocuments(): Promise<void> {
+    const reconcile = this.reconcile;
+    this.reconcile = false;
+    const seen = reconcile ? new Set<number>() : null;
     let cursor = await this.meta(META_ITEMS_CURSOR);
     for (let page = 0; page < PULL_PAGE_LIMIT; page++) {
       const result = await syncPullDocuments(cursor);
-      await this.applyItems(result.documents);
+      await this.applyItems(result.documents, seen);
       cursor = result.cursor;
       await this.setMeta(META_ITEMS_CURSOR, cursor);
       if (!result.hasMore) break;
     }
+    if (seen) await this.deleteMissing(seen);
   }
 
   /**
@@ -323,23 +348,36 @@ export class SyncEngine {
    * Apply a page of document changes. A pending local patch wins until it has
    * synced, exactly as for marks.
    */
-  async applyItems(changes: DocumentChange[]): Promise<void> {
+  async applyItems(
+    changes: DocumentChange[],
+    seen?: Set<number> | null,
+  ): Promise<void> {
     if (!changes.length) return;
     const pending = new Set(
       (await this.db.outbox.where("entity").equals("document").toArray()).map((row) => row.id),
     );
     await this.db.transaction("rw", this.db.items, async () => {
       for (const change of changes) {
-        if (pending.has(String(change.id))) continue;
         if (change.hidden) {
           this.removedDocuments.add(change.id);
           await this.db.items.delete(change.id);
           continue;
         }
+        seen?.add(change.id);
+        if (pending.has(String(change.id))) continue;
         await this.db.items.put(toItem(change));
       }
     });
     for (const listener of this.listeners) listener();
+  }
+
+  /** Delete the local rows a full pull did not return. */
+  private async deleteMissing(seen: Set<number>): Promise<void> {
+    const local = (await this.db.items.toCollection().primaryKeys()) as number[];
+    const orphans = local.filter((id) => !seen.has(id));
+    if (!orphans.length) return;
+    await this.db.items.bulkDelete(orphans);
+    for (const id of orphans) this.removedDocuments.add(id);
   }
 
   private async meta(key: string): Promise<string | null> {
