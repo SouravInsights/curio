@@ -91,6 +91,10 @@ export function ServiceWorker() {
       }
     };
     document.addEventListener("visibilitychange", checkForUpdate);
+    window.addEventListener("focus", checkForUpdate);
+    // A window left open never resumes, so check on a clock too. Five minutes is
+    // short enough that a deploy is offered while the reader is still there.
+    const updateTimer = setInterval(() => void checkForUpdate(), 5 * 60 * 1000);
 
     if (document.readyState === "complete") void register();
     else window.addEventListener("load", () => void register(), { once: true });
@@ -98,6 +102,8 @@ export function ServiceWorker() {
     return () => {
       navigator.serviceWorker.removeEventListener("controllerchange", onControllerChange);
       document.removeEventListener("visibilitychange", checkForUpdate);
+      window.removeEventListener("focus", checkForUpdate);
+      clearInterval(updateTimer);
     };
   }, []);
 
