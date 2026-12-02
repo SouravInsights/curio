@@ -21,7 +21,7 @@ flowchart TB
         KB["kb — pipeline + retrieval"]
     end
     DB[("Postgres<br/>documents · passages · annotations<br/>pgvector + tsvector")]
-    LLM{{"llm port<br/>OpenRouter, direct or via the Sprites gateway"}}
+    LLM{{"llm port<br/>OpenRouter"}}
     APP --> ACTIONS
     AGENT --> ACTIONS
     HARNESS --> ACTIONS
@@ -178,7 +178,7 @@ reader sees each call as it happens: a running spinner, then the result.
 
 ### The agent speaks first
 
-Every other tool waits to be called. `plan_reading` does not: a Sprite service
+Every other tool waits to be called. `plan_reading` does not: a scheduled job
 runs it once a day, and it writes **one piece to read and one highlight to
 remember** onto the library row, each with the reason and the line to open at.
 It is the **Today** destination: a sidebar pane like Review, so it is one tap
@@ -300,11 +300,11 @@ packages/
     db/                schema (every table + the reasoning), auth tables, one client
     auth/              better-auth instance
     config.ts          env, read once
-deploy/sprites/        the only Fly-aware code
+deploy/cloudrun/      secrets, image, revision, scheduler
 ```
 
 Nothing in `packages/core` imports a host or a vendor. `apps/api` and
-`deploy/sprites/` are where the environment shows up.
+`deploy/cloudrun/` are where the environment shows up.
 
 ## The API (`apps/api`)
 

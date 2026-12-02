@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "The Fastify server: agent, retrieval, MCP. Runs on a Fly Sprite.",
+  "description": "The Fastify server: agent, retrieval, MCP.",
   "scripts": {
     "dev": "bun --watch src/server.ts",
     "start": "tsx src/server.ts",

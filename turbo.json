@@ -1,5 +1,14 @@
 {
   "$schema": "https://turbo.build/schema.json",
+  "//": "Env read during a build. Turbo strips anything not declared here, so a value set on the platform but missing from this list never reaches the build. API_URL and NEXT_PUBLIC_APP_URL are baked into the bundle; the auth values are read while collecting page data.",
+  "globalEnv": [
+    "API_URL",
+    "DATABASE_URL",
+    "BETTER_AUTH_SECRET",
+    "BETTER_AUTH_URL",
+    "BETTER_AUTH_TRUSTED_ORIGINS",
+    "NEXT_PUBLIC_APP_URL"
+  ],
   "tasks": {
     "build": {
       "outputs": [".next/**", "!.next/cache/**"]

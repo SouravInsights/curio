@@ -133,23 +133,23 @@ async function plan(force: boolean, deliver: boolean): Promise<void> {
     console.log(
       sent === "email"
         ? "\n— emailed"
-        : "\n— not sent (needs a Resend key or connector, and an address)",
+        : "\n— not sent (needs a Resend key and an address)",
     );
   }
 }
 
 /**
- * The agent's second loop: check the inbox, file what is new. A Sprite service
- * runs this; it never exits. Dedupe is the database's — a poll that re-sees the
- * same mail files nothing twice.
+ * The agent's second loop, for a host with a process to spare: check the inbox,
+ * file what is new. In production a scheduled job calls `syncInbox` instead; the
+ * loop is the local convenience. Dedupe is the database's — a poll that re-sees
+ * the same mail files nothing twice.
  */
 const INBOX_INTERVAL_MS = 3 * 60 * 1000;
 
 async function inbox(watch: boolean): Promise<void> {
   if (!inboxConfigured()) {
     console.log(
-      "No inbox configured. Set CURIO_INBOX plus the AgentMail connector " +
-        "(SPRITES_AGENTMAIL_URL) or AGENTMAIL_API_KEY.",
+      "No inbox configured. Set CURIO_INBOX plus AGENTMAIL_API_KEY.",
     );
     return;
   }
@@ -174,9 +174,10 @@ async function inbox(watch: boolean): Promise<void> {
 }
 
 /**
- * The scheduled run: one plan a day per reader, at the hour they chose. A Sprite
- * service runs this; it never exits. The freshness check inside `runScheduledPlans`
- * is what keeps it to one a day, however often the loop ticks.
+ * The scheduled run, for a host with a process to spare: one plan a day per
+ * reader, at the hour they chose. In production a scheduled job calls
+ * `runScheduledPlans` once an hour; the freshness check inside is what keeps it
+ * to one a day, however often the loop ticks.
  */
 async function planWatch(deliver: boolean): Promise<void> {
   for (;;) {

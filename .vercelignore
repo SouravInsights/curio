@@ -1,0 +1,24 @@
+# The Vercel CLI uploads the repo root by default. Without this, it uploads
+# node_modules, .next and .turbo — tens of gigabytes — and the deploy dies.
+# Only what the web build reads is kept.
+node_modules
+**/node_modules
+
+.turbo
+**/.turbo
+
+.next
+**/.next
+
+.git
+.github
+
+# Not read by the web build.
+brand
+docs
+apps/api
+
+# Secrets and local state. The Vercel project carries its own env.
+.env
+.env.*
+!.env.example

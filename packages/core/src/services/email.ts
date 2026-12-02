@@ -3,20 +3,18 @@ import { env } from "@curio/core/config";
 /**
  * Mail — the agent's voice, in and out.
  *
- * Two transports, chosen by env, not code. Both keep their credential off the
- * box when they come through a Sprites connector:
+ * Two transports, chosen by env, not code:
  *
  *   agentmail : the agent's own inbox (`CURIO_INBOX`). Preferred for anything
  *               the reader might answer — a reply lands in the mailbox the
- *               inbox service already reads. The whole conversation lives
- *               under one identity.
+ *               inbox job already reads. The whole conversation lives under one
+ *               identity.
  *   resend    : the fallback, and the future home for account mail (verify,
  *               reset) — that must never come from the agent's address.
  *
- * Each transport is a gateway base (`SPRITES_AGENTMAIL_URL`,
- * `SPRITES_EMAIL_URL`) or a direct key (`AGENTMAIL_API_KEY`,
- * `RESEND_API_KEY`). `agentmailFetch` is shared with the inbox service, which
- * reads the same mailbox this file sends from.
+ * Each transport reads its own key (`AGENTMAIL_API_KEY`, `RESEND_API_KEY`).
+ * `agentmailFetch` is shared with the inbox service, which reads the same
+ * mailbox this file sends from.
  */
 
 export interface Email {
@@ -32,9 +30,6 @@ interface Home {
 }
 
 function agentmailHome(): Home | null {
-  if (env.SPRITES_AGENTMAIL_URL) {
-    return { base: env.SPRITES_AGENTMAIL_URL.replace(/\/+$/, ""), key: "sprites-gateway" };
-  }
   if (env.AGENTMAIL_API_KEY) {
     return { base: "https://api.agentmail.to", key: env.AGENTMAIL_API_KEY };
   }
@@ -68,7 +63,7 @@ export async function agentmailFetch<T>(
 
 /** Whether any mail can leave at all — a way to reach one of the transports. */
 export function emailConfigured(): boolean {
-  return agentmailConfigured() || Boolean(env.SPRITES_EMAIL_URL || env.RESEND_API_KEY);
+  return agentmailConfigured() || Boolean(env.RESEND_API_KEY);
 }
 
 /** Send one email. The agent's address when it has one; Resend otherwise. */
@@ -83,11 +78,10 @@ export async function sendEmail(email: Email): Promise<boolean> {
     return true;
   }
 
-  const viaConnector = Boolean(env.SPRITES_EMAIL_URL);
-  const key = viaConnector ? "sprites-gateway" : env.RESEND_API_KEY;
+  const key = env.RESEND_API_KEY;
   if (!key) return false;
 
-  const base = (viaConnector ? env.SPRITES_EMAIL_URL : "https://api.resend.com").replace(/\/+$/, "");
+  const base = "https://api.resend.com";
   const response = await fetch(`${base}/emails`, {
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
@@ -103,11 +97,9 @@ export async function sendEmail(email: Email): Promise<boolean> {
 }
 
 /**
- * Answer a message that arrived at the agent's address. The connector proxy
- * promises exactly three routes — auth/me, list, send — and a reply endpoint
- * is not one of them, so the reply is a send with threading headers. The
- * reader's client stitches it onto the briefing's thread; on the wire it is
- * the one write path the proxy promises.
+ * Answer a message that arrived at the agent's address. AgentMail has no reply
+ * endpoint, so the reply is a send with threading headers. The reader's client
+ * stitches it onto the briefing's thread.
  */
 export async function replyEmail(
   message: { id: string; subject: string; to: string },

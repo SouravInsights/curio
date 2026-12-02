@@ -89,8 +89,6 @@ The three chip items below landed (commits `b77d35f`, `679fc10`, `5fbdef7`,
 ### Local env: a model key
 
 The generation needs a model. `.env.local` carries `OPENROUTER_API_KEY`.
-`SPRITES_GATEWAY_URL` does **not** work locally; the gateway only accepts calls
-that originate inside a Sprite.
 
 **To see the real set locally:** put an `OPENROUTER_API_KEY` in `.env.local`.
 Model config is read in `packages/core/src/kb/model.ts`, one file.
@@ -104,9 +102,9 @@ Model config is read in `packages/core/src/kb/model.ts`, one file.
   every grade. No streaks, no "due today" count in the nav.
 - **The reading plan** — **built.** `services/plan.ts` writes one piece to read
   and one highlight to remember onto `libraries.plan`, on a schedule
-  (`curio plan --watch`, a Sprite service). It routes attention and never
-  summarizes unread text. The Today destination, one tap from the rail;
-  delivered by email.
+  (`runScheduledPlans`, called hourly by Cloud Scheduler). It routes attention
+  and never summarizes unread text. The Today destination, one tap from the
+  rail; delivered by email.
 - **Live ingestion** — RSS loop, newsletter-by-email, share sheet. Each is a
   parser + an `addDocument` call; see `docs/imports.md`.
 - **Artifacts** — `now-reading-page`, `highlight-graph`. Need reading progress
@@ -127,17 +125,17 @@ Model config is read in `packages/core/src/kb/model.ts`, one file.
 
 ## Deployment
 
-Live: web on Fly (`curio`, `curio.souravinsights.com`), API + agent on a Sprite
-(`curio-agent`, `https://curio-agent-boyyn.sprites.app`), Neon for Postgres.
+Live: web on Vercel (`curio.souravinsights.com`), API + agent on Cloud Run,
+Neon for Postgres. Cloud Scheduler calls `/internal/plan` hourly and
+`/internal/inbox` every five minutes.
 
 ```bash
-# API on the Sprite
-sprite exec -s curio-agent --no-stdin -- bash -lc \
-  "cd /srv/curio && git pull --ff-only && bun install && bun run db:migrate && sprite-env services restart curio-api"
+# API: build, push, new revision
+bash deploy/cloudrun/deploy.sh
 
-# Web on Fly
-fly deploy -c fly.web.toml
+# Web: Vercel builds from the repo; see deploy/cloudrun/README.md
+vercel --prod
 ```
 
-See `docs/deployment.md` for the connector (the Sprites gateway to OpenRouter)
-and the service setup.
+See `docs/deployment.md` for the environment and `deploy/cloudrun/README.md`
+for secrets, the scheduler, and the Vercel project settings.

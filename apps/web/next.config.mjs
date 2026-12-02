@@ -30,8 +30,8 @@ const nextConfig = {
     return [
       { source: "/api/v1/:path*", destination: `${apiUrl}/api/v1/:path*` },
       // The MCP endpoint, so a client is pointed at the app's own origin rather
-      // than at the Sprite's generated hostname. Nothing else serves `/mcp`, so
-      // unlike `/api/:path*` this cannot swallow the auth handler.
+      // than at the API's own hostname. Nothing else serves `/mcp`, so unlike
+      // `/api/:path*` this cannot swallow the auth handler.
       { source: "/mcp", destination: `${apiUrl}/mcp` },
     ];
   },

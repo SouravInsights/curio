@@ -211,7 +211,7 @@ export function createCurioServer(scope: Scope): McpServer {
       if (!outcome) {
         return {
           content: text(
-            "Web scouting is not configured (needs the Firecrawl connector or a FIRECRAWL_API_KEY). " +
+            "Web scouting is not configured (needs FIRECRAWL_API_KEY). " +
               "Say so rather than guessing, and offer from the library instead.",
           ),
         };

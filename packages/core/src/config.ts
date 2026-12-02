@@ -35,8 +35,6 @@ function num(value: string | undefined, fallback: number): number {
 export const env = {
   DATABASE_URL: str(process.env.DATABASE_URL),
   OPENROUTER_API_KEY: str(process.env.OPENROUTER_API_KEY),
-  /** On a Sprite: the OpenRouter connector gateway base. Replaces the key. */
-  SPRITES_GATEWAY_URL: str(process.env.SPRITES_GATEWAY_URL),
   EMBEDDING_DIM: num(process.env.EMBEDDING_DIM, 1536),
   /**
    * How hard the chat model reasons before answering. The agent mostly retrieves
@@ -71,31 +69,30 @@ export const env = {
    * Where the daily plan is emailed from. `CURIO_FROM_EMAIL` sets the sender.
    *
    * The recipient is the reader's own address — their account email, or the
-   * override they set in Settings. The way out is the Resend connector
-   * (`SPRITES_EMAIL_URL`, no key on the box) or a direct `RESEND_API_KEY`.
-   * Unset, the plan is still written and shown in the Today destination.
+   * override they set in Settings. The way out is `RESEND_API_KEY`. Unset, the
+   * plan is still written and shown in the Today destination.
    */
   CURIO_FROM_EMAIL: str(process.env.CURIO_FROM_EMAIL),
-  SPRITES_EMAIL_URL: str(process.env.SPRITES_EMAIL_URL),
   RESEND_API_KEY: str(process.env.RESEND_API_KEY),
   /**
    * The agent's own inbox — the way newsletters and the reader's mail come in,
    * and the way the briefing goes back out (a reply lands here). AgentMail:
-   * `CURIO_INBOX` is the inbox address; the transport is the AgentMail
-   * connector (`SPRITES_AGENTMAIL_URL`, no key on the box) or a direct
-   * `AGENTMAIL_API_KEY`.
+   * `CURIO_INBOX` is the inbox address; the transport is `AGENTMAIL_API_KEY`.
    */
   CURIO_INBOX: str(process.env.CURIO_INBOX),
-  SPRITES_AGENTMAIL_URL: str(process.env.SPRITES_AGENTMAIL_URL),
   AGENTMAIL_API_KEY: str(process.env.AGENTMAIL_API_KEY),
   /** Svix signing secret for the AgentMail webhook endpoint (whsec_…). */
   AGENTMAIL_WEBHOOK_SECRET: str(process.env.AGENTMAIL_WEBHOOK_SECRET),
   /**
-   * The scout's way out to the open web. Firecrawl search: the connector
-   * (`SPRITES_FIRECRAWL_URL`, no key on the box) or a direct `FIRECRAWL_API_KEY`.
+   * The scout's way out to the open web. Firecrawl search: `FIRECRAWL_API_KEY`.
    */
-  SPRITES_FIRECRAWL_URL: str(process.env.SPRITES_FIRECRAWL_URL),
   FIRECRAWL_API_KEY: str(process.env.FIRECRAWL_API_KEY),
+  /**
+   * The shared secret Cloud Scheduler sends to the `/internal/*` jobs. The API
+   * is public so the web can reach it; these endpoints are the one part that is
+   * not, and this is what keeps them closed.
+   */
+  INTERNAL_CRON_SECRET: str(process.env.INTERNAL_CRON_SECRET),
   NODE_ENV: str(process.env.NODE_ENV) || "development",
 } as const;
 

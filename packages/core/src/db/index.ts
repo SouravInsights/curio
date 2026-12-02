@@ -19,10 +19,9 @@ export function sql() {
     client = postgres(url, {
       max: 10,
       onnotice: () => {},
-      // A host that suspends — a Sprite — resumes with sockets the network
-      // dropped while it was frozen. Recycling connections bounds how long a
-      // dead one survives, and a short connect timeout turns a dial that hangs
-      // into a failure the caller can retry.
+      // A serverless host (Cloud Run, Vercel) recycles instances, and Neon's
+      // compute can suspend. Short idle and connect timeouts turn a dial that
+      // hangs into a failure the caller can retry.
       idle_timeout: 20,
       max_lifetime: 60 * 5,
       connect_timeout: 10,

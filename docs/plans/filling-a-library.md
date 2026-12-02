@@ -268,7 +268,7 @@ still starts with nothing.
 **Let the agent suggest.** Once there is a library, the agent can propose pieces
 from the web that belong beside what you have read: the counter-argument, the
 earlier piece, the one that goes further. Exa, Firecrawl and Kagi are all
-available on the Sprite. Every suggestion ends in *save*.
+available. Every suggestion ends in *save*.
 
 ## Do not rush: importing from other apps
 

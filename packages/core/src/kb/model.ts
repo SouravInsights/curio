@@ -14,9 +14,9 @@ import { env } from "@curio/core/config";
  *    by calling tools mid-answer. If the id changes, check `tools` is in the
  *    model's `supported_parameters` on OpenRouter.
  *
- * The client has two homes, chosen by env, not by code: a Sprite routes through
- * the OpenRouter connector's gateway (no key in the box), everything else uses a
- * direct key. One branch, two deploys.
+ * The client reads one key. There is no second home: the process runs where the
+ * credential is injected, so the environment is the only thing that changes
+ * between local and deployed.
  */
 
 export const EMBEDDING_MODEL_ID = "openai/text-embedding-3-small";
@@ -56,13 +56,8 @@ export const chatProviderOptions = {
 } as const;
 
 function client() {
-  if (env.SPRITES_GATEWAY_URL) {
-    // The gateway attaches the stored OpenRouter credential; the key here is a
-    // placeholder the provider requires but never sends.
-    return createOpenRouter({ apiKey: "sprites-gateway", baseURL: env.SPRITES_GATEWAY_URL });
-  }
   if (!env.OPENROUTER_API_KEY) {
-    throw new Error("OPENROUTER_API_KEY (or SPRITES_GATEWAY_URL) is not set");
+    throw new Error("OPENROUTER_API_KEY is not set");
   }
   return createOpenRouter({ apiKey: env.OPENROUTER_API_KEY });
 }

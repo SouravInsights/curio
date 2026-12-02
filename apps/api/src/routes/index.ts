@@ -9,6 +9,7 @@ import type { FastifyPluginAsyncTypebox } from "@fastify/type-provider-typebox";
  */
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   await fastify.register(import("./health/index"));
+  await fastify.register(import("./internal/index"), { prefix: "/internal" });
   await fastify.register(import("./mcp/index"));
   await fastify.register(import("./v1/index"), { prefix: "/api/v1" });
 };

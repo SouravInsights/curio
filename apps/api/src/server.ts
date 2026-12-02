@@ -4,9 +4,9 @@ import closeWithGrace from "close-with-grace";
 import { buildApp } from "./app";
 
 /**
- * The API process. It runs on a Fly Sprite so the agent can use a connector —
- * gateway calls only succeed from inside one. Everything else (Neon, the model
- * endpoint) is reached over the network, so the process itself is portable.
+ * The API process. It is a plain Node/Bun HTTP server: it listens on `PORT`,
+ * reads its environment, and shuts down gracefully. Cloud Run (or any container
+ * host) owns the lifecycle; the process knows nothing about it.
  */
 const app = await buildApp();
 

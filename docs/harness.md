@@ -90,7 +90,7 @@ pi, Codex and Cursor take the same `command`/`args` shape.
 
 ## MCP — remote (HTTP)
 
-For a client that runs elsewhere (an agent on a Sprite, a cloud IDE), the server
+For a client that runs elsewhere (a remote agent, a cloud IDE), the server
 mounts the same tools over HTTP at `POST /mcp`. Auth is a better-auth bearer
 token — an MCP client never holds a session cookie.
 
@@ -120,9 +120,10 @@ curio import ~/bookmarks.html   # bookmarks / readwise csv / kindle / markdown
 curio report                    # state of the library
 ```
 
-`curio plan --watch --deliver` is what the Sprite service runs, so the CLI is not
-a convenience beside the product: it is one of the three surfaces, and the one
-that runs unattended.
+`curio plan --watch --deliver` is the local form of what Cloud Scheduler runs in
+production (the `/internal/plan` endpoint), so the CLI is not a convenience
+beside the product: it is one of the three surfaces, and the one that can run
+unattended.
 
 `curio ask` is the honest test of the whole thing: one question through the real
 model, the real tools and the real prompt.

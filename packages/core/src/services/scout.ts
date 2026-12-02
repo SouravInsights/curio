@@ -28,13 +28,8 @@ import type { Scope } from "./scope";
  * web search with no taste behind it is how a scout run becomes a shelf of
  * whatever the web is loudest about; the taste is the filter.
  *
- * Two homes for the web search, chosen by env, not code — the same rule as
- * email.ts:
- *
- *   connector : SPRITES_FIRECRAWL_URL is the Firecrawl gateway base. No key.
- *   direct    : FIRECRAWL_API_KEY, posted to Firecrawl itself.
- *
- * Hacker News needs neither: its API is public.
+ * The open web search needs `FIRECRAWL_API_KEY`, posted to Firecrawl itself.
+ * Hacker News needs no key: its API is public.
  */
 
 export interface WebResult {
@@ -104,19 +99,15 @@ export function isReadingHost(url: string): boolean {
 
 /** Whether the web search is reachable — a way out to Firecrawl. */
 export function scoutConfigured(): boolean {
-  return Boolean(env.SPRITES_FIRECRAWL_URL || env.FIRECRAWL_API_KEY);
+  return Boolean(env.FIRECRAWL_API_KEY);
 }
 
 /** Search the open web through Firecrawl. Empty when there is no way out. */
 export async function searchWeb(query: string, limit: number): Promise<WebResult[]> {
-  const viaConnector = Boolean(env.SPRITES_FIRECRAWL_URL);
-  const key = viaConnector ? "sprites-gateway" : env.FIRECRAWL_API_KEY;
+  const key = env.FIRECRAWL_API_KEY;
   if (!key) return [];
 
-  const base = (viaConnector ? env.SPRITES_FIRECRAWL_URL : "https://api.firecrawl.dev").replace(
-    /\/+$/,
-    "",
-  );
+  const base = "https://api.firecrawl.dev";
   const res = await fetch(`${base}/v2/search`, {
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${key}` },

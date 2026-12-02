@@ -69,12 +69,11 @@ export interface InboxSyncResult {
 const SYNC_WINDOW = 25;
 
 /**
- * Identity and fetch, the connector-safe way. A message_id is the RFC
- * Message-ID, which can carry angle brackets and `=` — and the Sprites gateway
- * refuses those characters in a URL path. So the body comes from the thread:
- * `/threads/{thread_id}` — always a plain UUID — returns every message whole,
- * and the external_id is the message_id with brackets stripped, so a poll and
- * a direct fetch can never disagree on identity.
+ * Identity and fetch. A message_id is the RFC Message-ID, which can carry angle
+ * brackets and `=`, so it is never put in a URL path. The body comes from the
+ * thread instead: `/threads/{thread_id}` — always a plain UUID — returns every
+ * message whole, and the external_id is the message_id with brackets stripped,
+ * so a poll and a direct fetch can never disagree on identity.
  */
 const normalizeMessageId = (messageId: string): string => messageId.replace(/[<>]/g, "");
 

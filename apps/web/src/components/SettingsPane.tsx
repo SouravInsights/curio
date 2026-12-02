@@ -218,7 +218,7 @@ export function SettingsRoom({
           state.delivery === "email"
             ? { ok: true, text: `Sent to ${to}.` }
             : state.plan
-              ? { ok: false, text: "Written, but not sent. Email needs a Resend key or connector." }
+              ? { ok: false, text: "Written, but not sent. Email needs a Resend key." }
               : { ok: false, text: "Nothing to plan: no unread pieces and no highlights due." },
         );
       },

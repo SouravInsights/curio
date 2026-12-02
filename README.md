@@ -6,7 +6,7 @@
   <p>
     <a href="https://curio.souravinsights.com">Live app</a> ·
     <a href="https://curio.souravinsights.com/docs">Docs</a> ·
-    <a href="docs/deployment.md">Deploy on a Fly Sprite</a>
+    <a href="docs/deployment.md">Deploy on Cloud Run</a>
   </p>
 </div>
 
@@ -51,7 +51,7 @@ Curio is not the only agent with access. The same library speaks MCP and has a C
 
 ## Where it lives
 
-On a Fly Sprite, the agent's own computer. It works while you sleep. Its keys never enter the machine, and every deploy saves a checkpoint of the whole thing first. Nothing to leak, nothing to lose.
+On Cloud Run, scaled to zero between reads, with the web on Vercel and Neon holding the library. Every revision names the commit it came from, so a bad deploy is one revision switch away from the one that worked.
 
 ## Reading skills
 
@@ -81,13 +81,13 @@ bun run cli -- import <path>  # import a reading list, EPUB, or bookmarks
 bun run mcp                   # point Claude Code, Cursor or pi at the library
 ```
 
-Deploy it the way this repo runs it, on a Fly Sprite: [`docs/deployment.md`](docs/deployment.md).
+Deploy it the way this repo runs it, on Cloud Run and Vercel: [`docs/deployment.md`](docs/deployment.md).
 
 ## Documents
 
 - [`ARCHITECTURE.md`](ARCHITECTURE.md): the system. Pipeline, retrieval, data model, tools.
 - [`docs/imports.md`](docs/imports.md): every source you can bring, and the agent's own inbox.
 - [`docs/harness.md`](docs/harness.md): the tool set, MCP, CLI, and the agent loop.
-- [`docs/deployment.md`](docs/deployment.md): Sprites, connectors, the checkpointed deploy.
+- [`docs/deployment.md`](docs/deployment.md): Cloud Run, Vercel, secrets, and the scheduled jobs.
 - [`docs/design.md`](docs/design.md): the design system.
 - [`docs/local-first.md`](docs/local-first.md): the browser as the database, and the sync that keeps it true.

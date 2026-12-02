@@ -17,8 +17,8 @@ From the Curio repo:
 bun run cli <command>
 ```
 
-The CLI reads `.env` for `DATABASE_URL`, the model key (or `SPRITES_GATEWAY_URL`)
-and `CURIO_LIBRARY_ID`. Without `CURIO_LIBRARY_ID` it uses the first library.
+The CLI reads `.env` for `DATABASE_URL`, `OPENROUTER_API_KEY` and
+`CURIO_LIBRARY_ID`. Without `CURIO_LIBRARY_ID` it uses the first library.
 
 ## Commands
 

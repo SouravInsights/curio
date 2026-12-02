@@ -52,8 +52,7 @@ pipeline and retrieval already accept the result. Nothing downstream changes.
 
 The newsletter row deserves a paragraph, because it is not a file the reader
 hands over. The agent owns an email address (an AgentMail inbox), and
-`curio inbox` — a poll, or a `--watch` loop the Sprite runs as a service —
-files every new message itself. The deployment source of identity is
+`curio inbox` — a poll, or a `--watch` loop a machine can run — files every new message itself. The deployment source of identity is
 AgentMail's `message_id`, not the RFC `Message-ID` header: the list endpoint
 returns the former for free, and fetching the latter costs one request per
 message. Both are stable and unique per message; the cheap one wins, and the
