@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Closing } from "@/components/landing/Closing";
 import { Hero } from "@/components/landing/Hero";
+import { Showcase } from "@/components/landing/Showcase";
 import { Story } from "@/components/landing/Story";
 
 export const metadata: Metadata = {
@@ -20,6 +21,7 @@ export default function LandingPage() {
     <main>
       <Hero />
       <Story />
+      <Showcase />
       <Closing />
     </main>
   );
