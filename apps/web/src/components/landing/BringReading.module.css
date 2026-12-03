@@ -1,5 +1,6 @@
-/* Switching is a reading concern, not a data-migration diagram. A plain list
-   of the exports Curio accepts, with export as the quiet reassurance. */
+/* Switching is a reading concern, not a data-migration diagram. Familiar
+   marks name where the reading comes from; the export stays as the quiet
+   reassurance. */
 
 .bring {
   border-top: 1px solid hsl(var(--border));
@@ -9,11 +10,20 @@
 
 .inner {
   display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-  gap: clamp(64px, 9vw, 136px);
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  grid-template-areas:
+    "heading sources"
+    "lead sources"
+    "outro sources";
+  grid-template-rows: auto auto 1fr;
+  column-gap: clamp(64px, 9vw, 136px);
   width: min(1240px, 100%);
   margin-inline: auto;
   padding: clamp(88px, 10vw, 144px) 24px;
+}
+
+.heading {
+  grid-area: heading;
 }
 
 .heading h2 {
@@ -26,53 +36,113 @@
   text-wrap: balance;
 }
 
-.story {
-  min-width: 0;
-  padding-top: 8px;
-}
-
 .lead {
-  max-width: 590px;
-  margin: 0;
-  font-size: clamp(1.375rem, 2vw, 1.75rem);
-  line-height: 1.45;
-  letter-spacing: -0.022em;
+  grid-area: lead;
+  max-width: 510px;
+  margin: 36px 0 0;
+  color: hsl(var(--muted-foreground));
+  font-size: clamp(1.25rem, 1.7vw, 1.5rem);
+  line-height: 1.55;
+  letter-spacing: -0.015em;
   text-wrap: pretty;
 }
 
 .sources {
-  margin: clamp(44px, 5vw, 64px) 0 0;
+  display: grid;
+  grid-area: sources;
+  grid-template-rows: repeat(5, minmax(80px, 1fr));
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .sources li {
-  display: flex;
-  min-height: 52px;
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  gap: 20px;
   align-items: center;
-  justify-content: space-between;
-  gap: 24px;
+  min-height: 80px;
   border-top: 1px solid hsl(var(--border));
-  font-size: var(--text-md);
 }
 
 .sources li:last-child {
   border-bottom: 1px solid hsl(var(--border));
 }
 
-.sources li span:last-child {
+.sourceMarks {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+
+.sourceLogo,
+.sourceLinkIcon {
+  display: block;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}
+
+/* Brand marks stay in their own colours. Markdown follows the theme; Amazon's
+   single-ink mark is flipped so it remains visible on a dark surface. */
+.sourceLogo {
+  opacity: 0.9;
+}
+
+.sourceLogoDark {
+  display: none;
+}
+
+.sourceLogoMono {
+  filter: brightness(0);
+}
+
+:global(.dark) .sourceLogoLight {
+  display: none;
+}
+
+:global(.dark) .sourceLogoDark {
+  display: block;
+}
+
+:global(.dark) .sourceLogoMono {
+  filter: brightness(0) invert(1);
+}
+
+.sourceLinkIcon {
+  color: hsl(var(--foreground));
+  opacity: 0.72;
+}
+
+.sourceCopy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.sourceName {
+  font-size: var(--text-md);
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+}
+
+.sourceDetail {
   color: hsl(var(--muted-foreground));
-  font-family: var(--font-geist-mono), ui-monospace, monospace;
-  font-size: var(--text-xs);
-  text-align: right;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  text-wrap: pretty;
 }
 
 .outro {
   display: grid;
+  grid-area: outro;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 32px;
   align-items: end;
-  margin-top: 36px;
+  align-self: end;
+  margin-top: 56px;
 }
 
 .outro p {
@@ -108,21 +178,38 @@
 @media (max-width: 800px) {
   .inner {
     grid-template-columns: minmax(0, 1fr);
-    gap: 48px;
+    grid-template-areas:
+      "heading"
+      "lead"
+      "sources"
+      "outro";
+    grid-template-rows: auto;
+    gap: 0;
   }
 
   .heading h2 {
     max-width: 680px;
   }
 
-  .story {
-    padding-top: 0;
+  .lead {
+    max-width: 680px;
+    margin-top: 28px;
+  }
+
+  .sources {
+    grid-template-rows: none;
+    margin-top: 48px;
+  }
+
+  .outro {
+    align-self: start;
+    margin-top: 36px;
   }
 }
 
 @media (max-width: 600px) {
   .inner {
-    gap: 40px;
+    gap: 0;
     padding: 72px 20px;
   }
 
@@ -131,8 +218,8 @@
   }
 
   .lead {
-    font-size: 1.3125rem;
-    line-height: 1.48;
+    font-size: 1.25rem;
+    line-height: 1.55;
   }
 
   .sources {
@@ -140,13 +227,27 @@
   }
 
   .sources li {
-    min-height: 54px;
-    gap: 16px;
+    grid-template-columns: 78px minmax(0, 1fr);
+    gap: 14px;
+    min-height: 76px;
+  }
+
+  .sourceMarks {
+    gap: 6px;
+  }
+
+  .sourceLogo,
+  .sourceLinkIcon {
+    width: 22px;
+    height: 22px;
+  }
+
+  .sourceName {
     font-size: 15px;
   }
 
-  .sources li span:last-child {
-    font-size: 10px;
+  .sourceDetail {
+    font-size: 13px;
   }
 
   .outro {

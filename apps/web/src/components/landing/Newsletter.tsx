@@ -12,15 +12,14 @@ export function Newsletter() {
 
         <div className={styles.story}>
           <p>
-            Use your Curio address when you subscribe. Each issue arrives in
-            your library instead of your inbox, ready to read, highlight, and
-            search.
+            Use your Curio address when you subscribe. Each issue arrives in your library instead of
+            your inbox, ready to read, highlight, and search.
           </p>
           <p>
-            You can forward something worth reading the same way. It lands
-            beside everything else you saved.
+            You can forward something worth reading the same way. It lands beside everything else
+            you saved.
           </p>
-          <Link href="/">Find your address in Curio</Link>
+          <Link href="/?settings=briefing">Get your Curio address</Link>
         </div>
       </div>
     </section>
