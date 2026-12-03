@@ -53,9 +53,15 @@ const components: Components = {
   ),
 };
 
+export interface MarkdownImageSize {
+  width: number;
+  height: number;
+}
+
 export function Markdown({
   children,
   anchors = true,
+  imageSizes,
 }: {
   children: string;
   /**
@@ -64,9 +70,33 @@ export function Markdown({
    * not, or a citation would target the answer instead of the article.
    */
   anchors?: boolean;
+  /** Intrinsic dimensions for remote article images, keyed by their `src`. */
+  imageSizes?: Record<string, MarkdownImageSize>;
 }) {
+  const withImageSizes: Components | undefined = imageSizes
+    ? {
+        ...(anchors ? components : undefined),
+        img: ({ node, ...props }) => {
+          const size = typeof props.src === "string" ? imageSizes[props.src] : undefined;
+          return (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              {...(anchors ? anchor(node) : {})}
+              {...props}
+              width={size?.width ?? props.width}
+              height={size?.height ?? props.height}
+              loading="lazy"
+              decoding="async"
+            />
+          );
+        },
+      }
+    : anchors
+      ? components
+      : undefined;
+
   return (
-    <ReactMarkdown remarkPlugins={[remarkGfm]} components={anchors ? components : undefined}>
+    <ReactMarkdown remarkPlugins={[remarkGfm]} components={anchors ? withImageSizes : undefined}>
       {children}
     </ReactMarkdown>
   );

@@ -1073,6 +1073,27 @@ export function Shell() {
   /** On a phone the index is full-screen until a room is open, like every destination. */
   const [settingsRoomOpen, setSettingsRoomOpen] = useState(false);
 
+  /**
+   * The landing page links to the actual newsletter address, not the app's
+   * front door. Wait for the account to settle so a guest's first render does
+   * not redirect the deep link back to Discover. The settings room carries the
+   * address; a guest gets the sign-in gate for that same destination.
+   */
+  useEffect(() => {
+    if (!account.isSuccess) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("settings") !== "briefing") return;
+    url.searchParams.delete("settings");
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${url.pathname}${url.search}${url.hash}`,
+    );
+    setView("settings");
+    setSettingsPane("briefing");
+    setSettingsRoomOpen(true);
+  }, [account.isSuccess, setView]);
+
   const isSettings = view === "settings";
   const isCurio = view === "curio";
   const isToday = view === "today";

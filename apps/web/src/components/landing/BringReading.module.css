@@ -1,0 +1,262 @@
+/* Switching is a reading concern, not a data-migration diagram. Familiar
+   marks name where the reading comes from; the export stays as the quiet
+   reassurance. */
+
+.bring {
+  border-top: 1px solid hsl(var(--border));
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+}
+
+.inner {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  grid-template-areas:
+    "heading sources"
+    "lead sources"
+    "outro sources";
+  grid-template-rows: auto auto 1fr;
+  column-gap: clamp(64px, 9vw, 136px);
+  width: min(1240px, 100%);
+  margin-inline: auto;
+  padding: clamp(88px, 10vw, 144px) 24px;
+}
+
+.heading {
+  grid-area: heading;
+}
+
+.heading h2 {
+  max-width: 570px;
+  margin: 0;
+  font-size: clamp(2.75rem, 5vw, 4.5rem);
+  font-weight: 500;
+  line-height: 1.03;
+  letter-spacing: -0.05em;
+  text-wrap: balance;
+}
+
+.lead {
+  grid-area: lead;
+  max-width: 510px;
+  margin: 36px 0 0;
+  color: hsl(var(--muted-foreground));
+  font-size: clamp(1.25rem, 1.7vw, 1.5rem);
+  line-height: 1.55;
+  letter-spacing: -0.015em;
+  text-wrap: pretty;
+}
+
+.sources {
+  display: grid;
+  grid-area: sources;
+  grid-template-rows: repeat(5, minmax(80px, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sources li {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  gap: 20px;
+  align-items: center;
+  min-height: 80px;
+  border-top: 1px solid hsl(var(--border));
+}
+
+.sources li:last-child {
+  border-bottom: 1px solid hsl(var(--border));
+}
+
+.sourceMarks {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+
+.sourceLogo,
+.sourceLinkIcon {
+  display: block;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}
+
+/* Brand marks stay in their own colours. Markdown follows the theme; Amazon's
+   single-ink mark is flipped so it remains visible on a dark surface. */
+.sourceLogo {
+  opacity: 0.9;
+}
+
+.sourceLogoDark {
+  display: none;
+}
+
+.sourceLogoMono {
+  filter: brightness(0);
+}
+
+:global(.dark) .sourceLogoLight {
+  display: none;
+}
+
+:global(.dark) .sourceLogoDark {
+  display: block;
+}
+
+:global(.dark) .sourceLogoMono {
+  filter: brightness(0) invert(1);
+}
+
+.sourceLinkIcon {
+  color: hsl(var(--foreground));
+  opacity: 0.72;
+}
+
+.sourceCopy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.sourceName {
+  font-size: var(--text-md);
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+}
+
+.sourceDetail {
+  color: hsl(var(--muted-foreground));
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.outro {
+  display: grid;
+  grid-area: outro;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 32px;
+  align-items: end;
+  align-self: end;
+  margin-top: 56px;
+}
+
+.outro p {
+  max-width: 440px;
+  margin: 0;
+  color: hsl(var(--muted-foreground));
+  font-size: var(--text-md);
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+
+.outro a {
+  padding-bottom: 3px;
+  border-bottom: 1px solid hsl(var(--foreground));
+  color: hsl(var(--foreground));
+  font-size: var(--text-md);
+  line-height: 1.5;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: opacity var(--duration-hover) ease;
+}
+
+.outro a:hover {
+  opacity: 0.65;
+}
+
+.outro a:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 5px;
+  border-radius: var(--radius-xs);
+}
+
+@media (max-width: 800px) {
+  .inner {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "heading"
+      "lead"
+      "sources"
+      "outro";
+    grid-template-rows: auto;
+    gap: 0;
+  }
+
+  .heading h2 {
+    max-width: 680px;
+  }
+
+  .lead {
+    max-width: 680px;
+    margin-top: 28px;
+  }
+
+  .sources {
+    grid-template-rows: none;
+    margin-top: 48px;
+  }
+
+  .outro {
+    align-self: start;
+    margin-top: 36px;
+  }
+}
+
+@media (max-width: 600px) {
+  .inner {
+    gap: 0;
+    padding: 72px 20px;
+  }
+
+  .heading h2 {
+    font-size: clamp(2.5rem, 11.5vw, 3.5rem);
+  }
+
+  .lead {
+    font-size: 1.25rem;
+    line-height: 1.55;
+  }
+
+  .sources {
+    margin-top: 44px;
+  }
+
+  .sources li {
+    grid-template-columns: 78px minmax(0, 1fr);
+    gap: 14px;
+    min-height: 76px;
+  }
+
+  .sourceMarks {
+    gap: 6px;
+  }
+
+  .sourceLogo,
+  .sourceLinkIcon {
+    width: 22px;
+    height: 22px;
+  }
+
+  .sourceName {
+    font-size: 15px;
+  }
+
+  .sourceDetail {
+    font-size: 13px;
+  }
+
+  .outro {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+  }
+
+  .outro a {
+    justify-self: start;
+  }
+}
