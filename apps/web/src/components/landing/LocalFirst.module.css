@@ -1,5 +1,5 @@
-/* The account is not the front door. A quiet editorial section between the
-   product tour and the final invitation, with no second sign-up wall. */
+/* The account is not the front door. Product facts first, then the one
+   action: start reading. The library shot shows what is already usable. */
 
 .local {
   border-top: 1px solid hsl(var(--border));
@@ -9,84 +9,48 @@
 
 .inner {
   display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-  gap: clamp(64px, 9vw, 136px);
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: clamp(64px, 8vw, 120px);
+  align-items: center;
   width: min(1240px, 100%);
   margin-inline: auto;
   padding: clamp(88px, 10vw, 144px) 24px;
 }
 
 .heading {
-  align-self: start;
+  min-width: 0;
 }
 
 .heading h2 {
+  max-width: 540px;
   margin: 0;
-  font-size: clamp(2.75rem, 5vw, 4.5rem);
+  font-size: clamp(2.75rem, 4.7vw, 4.25rem);
   font-weight: 500;
   line-height: 1.03;
   letter-spacing: -0.05em;
   text-wrap: balance;
 }
 
-.heading h2 span {
-  display: block;
-  color: hsl(var(--muted-foreground));
-}
-
-.story {
-  min-width: 0;
-  padding-top: 8px;
-}
-
 .lead {
-  max-width: 590px;
-  margin: 0;
-  font-size: clamp(1.375rem, 2vw, 1.75rem);
-  font-weight: 400;
-  line-height: 1.45;
-  letter-spacing: -0.022em;
-  text-wrap: pretty;
-}
-
-.chapters {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 40px;
-  margin-top: clamp(52px, 6vw, 80px);
-}
-
-.chapter {
-  padding-top: 22px;
-  border-top: 1px solid hsl(var(--border));
-}
-
-.chapter h3 {
-  margin: 0;
-  font-size: var(--text-lg);
-  font-weight: 500;
-  line-height: 1.35;
-  letter-spacing: -0.015em;
-}
-
-.chapter p {
-  margin: 12px 0 0;
+  max-width: 510px;
+  margin: 36px 0 0;
   color: hsl(var(--muted-foreground));
-  font-size: var(--text-md);
-  line-height: 1.65;
+  font-size: clamp(1.25rem, 1.7vw, 1.5rem);
+  line-height: 1.55;
+  letter-spacing: -0.015em;
   text-wrap: pretty;
 }
 
 .begin {
   display: flex;
   flex-wrap: wrap;
-  gap: 20px 28px;
+  gap: 20px 24px;
   align-items: center;
-  margin-top: clamp(44px, 5vw, 64px);
+  margin-top: 36px;
 }
 
 .begin p {
-  max-width: 270px;
+  max-width: 240px;
   margin: 0;
   color: hsl(var(--muted-foreground));
   font-size: var(--text-sm);
@@ -94,24 +58,74 @@
   text-wrap: pretty;
 }
 
-@media (max-width: 800px) {
+.story {
+  min-width: 0;
+}
+
+.screen {
+  overflow: hidden;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-panel);
+  background: hsl(var(--card));
+  box-shadow: var(--shadow-panel);
+}
+
+.screen img {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.chapters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px;
+  margin-top: 32px;
+}
+
+.chapter {
+  padding-top: 20px;
+  border-top: 1px solid hsl(var(--border));
+}
+
+.chapter h3 {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+}
+
+.chapter p {
+  margin: 10px 0 0;
+  color: hsl(var(--muted-foreground));
+  font-size: var(--text-sm);
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+
+@media (max-width: 900px) {
   .inner {
     grid-template-columns: minmax(0, 1fr);
     gap: 52px;
+    align-items: start;
   }
 
-  .story {
-    padding-top: 0;
-  }
-
+  .heading h2,
   .lead {
-    max-width: 620px;
+    max-width: 680px;
+  }
+
+  .begin {
+    margin-top: 32px;
   }
 }
 
 @media (max-width: 600px) {
   .inner {
-    gap: 40px;
+    gap: 44px;
     padding: 72px 20px;
   }
 
@@ -120,31 +134,23 @@
   }
 
   .lead {
-    font-size: 1.3125rem;
-    line-height: 1.48;
-  }
-
-  .chapters {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 32px;
-    margin-top: 48px;
-  }
-
-  .chapter {
-    padding-top: 20px;
-  }
-
-  .chapter p {
-    font-size: 15px;
-    line-height: 1.6;
+    margin-top: 28px;
+    font-size: 1.25rem;
+    line-height: 1.55;
   }
 
   .begin {
     align-items: flex-start;
-    margin-top: 44px;
+    margin-top: 28px;
   }
 
   .begin p {
     max-width: 280px;
+  }
+
+  .chapters {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+    margin-top: 28px;
   }
 }

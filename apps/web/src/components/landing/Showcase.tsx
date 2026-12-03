@@ -50,7 +50,7 @@ const SCENES: Scene[] = [
     id: "discover",
     label: "Discover",
     title: "Find a list. Follow its reader.",
-    body: "Browse published reading lists, save one to your library, and follow the people who made them.",
+    body: "No ranked feed. Find a reading list, save it, and follow the person whose taste led you there.",
     image: "/curio-shots/discover-reading-lists.webp",
     alt: "Published reading lists in Curio Discover",
   },
@@ -121,9 +121,13 @@ export function Showcase() {
     setAuto(false);
   };
 
-  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+  const onKeyDown = (
+    event: KeyboardEvent<HTMLButtonElement>,
+    index: number,
+  ) => {
     let next: number | undefined;
-    if (event.key === "ArrowRight" || event.key === "ArrowDown") next = (index + 1) % SCENES.length;
+    if (event.key === "ArrowRight" || event.key === "ArrowDown")
+      next = (index + 1) % SCENES.length;
     if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
       next = (index - 1 + SCENES.length) % SCENES.length;
     }
@@ -143,7 +147,9 @@ export function Showcase() {
       data-playing={playing ? "true" : "false"}
       aria-labelledby="showcase-title"
       onFocusCapture={(event) => {
-        setFocusWithin((event.target as HTMLElement).getAttribute("role") === "tab");
+        setFocusWithin(
+          (event.target as HTMLElement).getAttribute("role") === "tab",
+        );
       }}
       onBlurCapture={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
@@ -156,12 +162,18 @@ export function Showcase() {
           <h2 className={styles.title} id="showcase-title">
             A look inside.
           </h2>
-          <p className={styles.support}>Six parts of Curio, shown as they are.</p>
+          <p className={styles.support}>
+            Six parts of Curio, shown as they are.
+          </p>
         </header>
 
         <div className={styles.tour}>
           <div className={styles.tourNav}>
-            <div className={styles.tabs} role="tablist" aria-label="Choose a product screen">
+            <div
+              className={styles.tabs}
+              role="tablist"
+              aria-label="Choose a product screen"
+            >
               {SCENES.map((scene, index) => (
                 <button
                   className={styles.tab}
@@ -268,7 +280,8 @@ function Agents() {
             Connect your other tools.
           </h2>
           <p className={styles.agentBody}>
-            The same library, open to the tools you already use. Search it, quote it, and add to it.
+            The same library, open to the tools you already use. Search it,
+            quote it, and add to it.
           </p>
           <div className={styles.agentLinks}>
             <a href="/docs">
@@ -282,10 +295,17 @@ function Agents() {
           </div>
         </div>
 
-        <ul className={styles.clients} aria-label="Works with Claude, ChatGPT, Cursor and Gemini">
+        <ul
+          className={styles.clients}
+          aria-label="Works with Claude, ChatGPT, Cursor and Gemini"
+        >
           {CLIENTS.map((client) => (
             <li key={client.name}>
-              <a className={styles.client} href="/docs" aria-label={`Connect ${client.name}`}>
+              <a
+                className={styles.client}
+                href="/docs"
+                aria-label={`Connect ${client.name}`}
+              >
                 <span className={styles.clientLead}>
                   <span className={styles.clientMark} aria-hidden="true">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -309,7 +329,11 @@ function Agents() {
                   </span>
                   <span className={styles.clientName}>{client.name}</span>
                 </span>
-                <ArrowUpRight className={styles.clientArrow} size={16} aria-hidden="true" />
+                <ArrowUpRight
+                  className={styles.clientArrow}
+                  size={16}
+                  aria-hidden="true"
+                />
               </a>
             </li>
           ))}

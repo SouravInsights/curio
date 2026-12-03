@@ -1,6 +1,7 @@
 "use client";
 
 import { DownloadSimple, Export, X } from "@phosphor-icons/react";
+import { usePathname } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Button } from "@curio/ui/components/ui/button";
 import { Curio } from "@curio/ui/components/curio/mascot";
@@ -69,6 +70,7 @@ function readDismissed() {
 const subscribeToMount = () => () => {};
 
 export function InstallPrompt() {
+  const pathname = usePathname();
   const [event, setEvent] = useState<InstallEvent | null>(null);
   // False during SSR and the first client render, so the markup matches; true
   // once mounted, which is when `navigator` and `localStorage` can be read.
@@ -107,8 +109,11 @@ export function InstallPrompt() {
     setEvent(null);
   }
 
+  // The landing page already makes the install case in its own words. A
+  // floating banner there covers the working reader, so the prompt starts when
+  // someone actually enters the app. Captured native events survive the trip.
   const mode: Mode | null =
-    !mounted || dismissed || isStandalone()
+    !mounted || dismissed || isStandalone() || pathname === "/home"
       ? null
       : event
         ? "native"
@@ -153,7 +158,12 @@ export function InstallPrompt() {
           </Button>
         ) : null}
 
-        <Button variant="ghost" size="icon-sm" onClick={dismiss} aria-label="Dismiss install prompt">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          onClick={dismiss}
+          aria-label="Dismiss install prompt"
+        >
           <X className="size-3.5" />
         </Button>
       </div>

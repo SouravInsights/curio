@@ -1,0 +1,161 @@
+/* Switching is a reading concern, not a data-migration diagram. A plain list
+   of the exports Curio accepts, with export as the quiet reassurance. */
+
+.bring {
+  border-top: 1px solid hsl(var(--border));
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+}
+
+.inner {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: clamp(64px, 9vw, 136px);
+  width: min(1240px, 100%);
+  margin-inline: auto;
+  padding: clamp(88px, 10vw, 144px) 24px;
+}
+
+.heading h2 {
+  max-width: 570px;
+  margin: 0;
+  font-size: clamp(2.75rem, 5vw, 4.5rem);
+  font-weight: 500;
+  line-height: 1.03;
+  letter-spacing: -0.05em;
+  text-wrap: balance;
+}
+
+.story {
+  min-width: 0;
+  padding-top: 8px;
+}
+
+.lead {
+  max-width: 590px;
+  margin: 0;
+  font-size: clamp(1.375rem, 2vw, 1.75rem);
+  line-height: 1.45;
+  letter-spacing: -0.022em;
+  text-wrap: pretty;
+}
+
+.sources {
+  margin: clamp(44px, 5vw, 64px) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sources li {
+  display: flex;
+  min-height: 52px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  border-top: 1px solid hsl(var(--border));
+  font-size: var(--text-md);
+}
+
+.sources li:last-child {
+  border-bottom: 1px solid hsl(var(--border));
+}
+
+.sources li span:last-child {
+  color: hsl(var(--muted-foreground));
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: var(--text-xs);
+  text-align: right;
+}
+
+.outro {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 32px;
+  align-items: end;
+  margin-top: 36px;
+}
+
+.outro p {
+  max-width: 440px;
+  margin: 0;
+  color: hsl(var(--muted-foreground));
+  font-size: var(--text-md);
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+
+.outro a {
+  padding-bottom: 3px;
+  border-bottom: 1px solid hsl(var(--foreground));
+  color: hsl(var(--foreground));
+  font-size: var(--text-md);
+  line-height: 1.5;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: opacity var(--duration-hover) ease;
+}
+
+.outro a:hover {
+  opacity: 0.65;
+}
+
+.outro a:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 5px;
+  border-radius: var(--radius-xs);
+}
+
+@media (max-width: 800px) {
+  .inner {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 48px;
+  }
+
+  .heading h2 {
+    max-width: 680px;
+  }
+
+  .story {
+    padding-top: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .inner {
+    gap: 40px;
+    padding: 72px 20px;
+  }
+
+  .heading h2 {
+    font-size: clamp(2.5rem, 11.5vw, 3.5rem);
+  }
+
+  .lead {
+    font-size: 1.3125rem;
+    line-height: 1.48;
+  }
+
+  .sources {
+    margin-top: 44px;
+  }
+
+  .sources li {
+    min-height: 54px;
+    gap: 16px;
+    font-size: 15px;
+  }
+
+  .sources li span:last-child {
+    font-size: 10px;
+  }
+
+  .outro {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+  }
+
+  .outro a {
+    justify-self: start;
+  }
+}
