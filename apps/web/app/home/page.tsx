@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Closing } from "@/components/landing/Closing";
 import { Hero } from "@/components/landing/Hero";
+import { LocalFirst } from "@/components/landing/LocalFirst";
 import { Showcase } from "@/components/landing/Showcase";
 import { Story } from "@/components/landing/Story";
 
@@ -22,6 +23,7 @@ export default function LandingPage() {
       <Hero />
       <Story />
       <Showcase />
+      <LocalFirst />
       <Closing />
     </main>
   );

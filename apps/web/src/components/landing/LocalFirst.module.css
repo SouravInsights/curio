@@ -1,0 +1,150 @@
+/* The account is not the front door. A quiet editorial section between the
+   product tour and the final invitation, with no second sign-up wall. */
+
+.local {
+  border-top: 1px solid hsl(var(--border));
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+}
+
+.inner {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: clamp(64px, 9vw, 136px);
+  width: min(1240px, 100%);
+  margin-inline: auto;
+  padding: clamp(88px, 10vw, 144px) 24px;
+}
+
+.heading {
+  align-self: start;
+}
+
+.heading h2 {
+  margin: 0;
+  font-size: clamp(2.75rem, 5vw, 4.5rem);
+  font-weight: 500;
+  line-height: 1.03;
+  letter-spacing: -0.05em;
+  text-wrap: balance;
+}
+
+.heading h2 span {
+  display: block;
+  color: hsl(var(--muted-foreground));
+}
+
+.story {
+  min-width: 0;
+  padding-top: 8px;
+}
+
+.lead {
+  max-width: 590px;
+  margin: 0;
+  font-size: clamp(1.375rem, 2vw, 1.75rem);
+  font-weight: 400;
+  line-height: 1.45;
+  letter-spacing: -0.022em;
+  text-wrap: pretty;
+}
+
+.chapters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 40px;
+  margin-top: clamp(52px, 6vw, 80px);
+}
+
+.chapter {
+  padding-top: 22px;
+  border-top: 1px solid hsl(var(--border));
+}
+
+.chapter h3 {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+}
+
+.chapter p {
+  margin: 12px 0 0;
+  color: hsl(var(--muted-foreground));
+  font-size: var(--text-md);
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+
+.begin {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px 28px;
+  align-items: center;
+  margin-top: clamp(44px, 5vw, 64px);
+}
+
+.begin p {
+  max-width: 270px;
+  margin: 0;
+  color: hsl(var(--muted-foreground));
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+@media (max-width: 800px) {
+  .inner {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 52px;
+  }
+
+  .story {
+    padding-top: 0;
+  }
+
+  .lead {
+    max-width: 620px;
+  }
+}
+
+@media (max-width: 600px) {
+  .inner {
+    gap: 40px;
+    padding: 72px 20px;
+  }
+
+  .heading h2 {
+    font-size: clamp(2.5rem, 11.5vw, 3.5rem);
+  }
+
+  .lead {
+    font-size: 1.3125rem;
+    line-height: 1.48;
+  }
+
+  .chapters {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+    margin-top: 48px;
+  }
+
+  .chapter {
+    padding-top: 20px;
+  }
+
+  .chapter p {
+    font-size: 15px;
+    line-height: 1.6;
+  }
+
+  .begin {
+    align-items: flex-start;
+    margin-top: 44px;
+  }
+
+  .begin p {
+    max-width: 280px;
+  }
+}
