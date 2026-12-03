@@ -65,7 +65,11 @@ interface LocalContextValue {
   content: ContentDb | null;
 }
 
-const LocalContext = createContext<LocalContextValue>({ db: null, sync: null, content: null });
+export const LocalContext = createContext<LocalContextValue>({
+  db: null,
+  sync: null,
+  content: null,
+});
 
 export function LocalProvider({ children }: { children: React.ReactNode }) {
   const account = useMe();

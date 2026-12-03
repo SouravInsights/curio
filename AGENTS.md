@@ -1,5 +1,6 @@
 # Curio — AGENT.md
 
+- Do not use the `read` tool on image or binary files (`.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.ico`, `.svg`).
 - Write for a human: fewest words that carry the meaning. No superlatives. Cold truth. No em dashes.
 - Commit messages explain themselves. Say what changed and what it now does, in plain words someone who was not here can follow. Name the user-visible outcome, not a mechanism or a metaphor. Write `signing up shows progress while it moves your guest reading, and names what it could not move`, not `the guest move reports progress and what it could not carry`.
 - Use mermaid for systems. Examples over prose.

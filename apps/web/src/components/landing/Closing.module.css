@@ -1,0 +1,175 @@
+/* The last screen is an invitation, not another pitch. It uses the same
+   anatomy as the hero so the page feels like it has come home. */
+
+.closing {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  min-height: 100svh;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  border-top: 1px solid hsl(var(--border));
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 72px 24px;
+  text-align: center;
+}
+
+.mascot {
+  width: 88px;
+  height: 88px;
+  margin-bottom: 32px;
+}
+
+.mascot > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.title {
+  margin: 0;
+  font-size: clamp(1.625rem, 8vw, 4.75rem);
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+
+.line {
+  display: block;
+}
+
+.line :global(.w) {
+  display: inline-block;
+}
+
+.closing[data-ready="true"] .line :global(.w) {
+  opacity: 0;
+  filter: blur(0.12em);
+  transform: translate3d(0, 0.14em, 0);
+  transition:
+    opacity 600ms var(--ease-enter),
+    filter 600ms var(--ease-enter),
+    transform 600ms var(--ease-enter);
+}
+
+.closing[data-ready="true"][data-shown="true"] .line :global(.w) {
+  opacity: 1;
+  filter: blur(0);
+  transform: translate3d(0, 0, 0);
+  transition-delay: calc(120ms + var(--i) * 55ms);
+}
+
+.closing[data-ready="true"][data-shown="true"] .line + .line :global(.w) {
+  transition-delay: calc(420ms + var(--i) * 55ms);
+}
+
+.cta {
+  margin-top: 36px;
+}
+
+.closing[data-ready="true"] .mascot {
+  opacity: 0;
+  transform: translate3d(0, 10px, 0) scale(0.88);
+  transition:
+    opacity 600ms var(--ease-enter),
+    transform 600ms var(--ease-enter);
+}
+
+.closing[data-ready="true"][data-shown="true"] .mascot {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+.closing[data-ready="true"] .cta {
+  opacity: 0;
+  transform: translate3d(0, 8px, 0);
+  transition:
+    opacity 600ms var(--ease-enter) 650ms,
+    transform 600ms var(--ease-enter) 650ms;
+}
+
+.closing[data-ready="true"][data-shown="true"] .cta {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 68px;
+  padding: 12px 24px calc(12px + env(safe-area-inset-bottom));
+}
+
+.footerBrand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 600px) {
+  .main {
+    padding-inline: 20px;
+  }
+
+  .footer {
+    padding-inline: 20px;
+  }
+}
+
+@media (max-height: 600px) {
+  .main {
+    padding-block: 40px;
+  }
+
+  .mascot {
+    width: 64px;
+    height: 64px;
+    margin-bottom: 24px;
+  }
+
+  .cta {
+    margin-top: 24px;
+  }
+}
+
+@media (max-height: 450px) {
+  .main {
+    padding-block: 24px;
+  }
+
+  .mascot {
+    width: 48px;
+    height: 48px;
+    margin-bottom: 16px;
+  }
+
+  .title {
+    font-size: clamp(1.5rem, 7vh, 2.25rem);
+  }
+
+  .cta {
+    margin-top: 18px;
+  }
+
+  .footer {
+    min-height: 56px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .closing[data-ready="true"] .line :global(.w),
+  .closing[data-ready="true"] .mascot,
+  .closing[data-ready="true"] .cta {
+    opacity: 1;
+    filter: none;
+    transform: none;
+    transition: none;
+  }
+}

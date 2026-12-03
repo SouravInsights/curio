@@ -1,0 +1,167 @@
+/* A reading life, said one line at a time. The paragraph is always laid out;
+   only the light moves, so nothing jumps as the reader scrolls. */
+
+.story {
+  position: relative;
+  min-height: 100svh;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  border-top: 1px solid hsl(var(--border));
+}
+
+.story[data-enhanced="true"] {
+  height: 260svh;
+}
+
+.sticky {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 100svh;
+  padding: 64px 24px;
+  overflow: clip;
+}
+
+.story[data-enhanced="true"] .sticky {
+  position: sticky;
+  top: 0;
+}
+
+.lines {
+  display: grid;
+  gap: clamp(28px, 4.5vh, 48px);
+  width: min(1000px, 100%);
+  margin-inline: auto;
+}
+
+.line {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: clamp(16px, 3vw, 32px);
+  align-items: center;
+}
+
+.marker {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+}
+
+.marker > svg {
+  display: block;
+  animation: marker-in 500ms var(--ease-enter) both;
+}
+
+.dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: hsl(var(--muted-foreground));
+  opacity: 0.35;
+}
+
+.text {
+  margin: 0;
+  font-size: clamp(1.75rem, 4.5vw, 3.75rem);
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.text :global(.w) {
+  display: inline-block;
+  transition:
+    opacity 420ms var(--ease-out),
+    filter 420ms var(--ease-out),
+    transform 420ms var(--ease-out);
+}
+
+.story[data-enhanced="true"] .text :global(.w) {
+  opacity: 0.18;
+  filter: blur(0.06em);
+  transform: translate3d(0, 0.12em, 0);
+}
+
+.story[data-enhanced="true"] .line[data-active="true"] .text :global(.w) {
+  opacity: 1;
+  filter: blur(0);
+  transform: translate3d(0, 0, 0);
+  transition-delay: calc(var(--i) * 45ms);
+}
+
+@keyframes marker-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.75);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@media (max-width: 600px) {
+  .sticky {
+    padding-inline: 20px;
+  }
+
+  .line {
+    grid-template-columns: 26px minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .marker {
+    width: 26px;
+    height: 26px;
+  }
+
+  .text {
+    font-size: clamp(1.625rem, 7.5vw, 2.25rem);
+  }
+}
+
+@media (max-height: 500px) {
+  .sticky {
+    padding-block: 32px;
+  }
+
+  .lines {
+    gap: 20px;
+  }
+
+  .text {
+    font-size: clamp(1.375rem, 5vh, 2rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .story[data-enhanced="true"] {
+    height: auto;
+  }
+
+  .story[data-enhanced="true"] .sticky {
+    position: relative;
+    min-height: 100svh;
+  }
+
+  .story[data-enhanced="true"] .text :global(.w) {
+    opacity: 1;
+    filter: none;
+    transform: none;
+    transition: none;
+  }
+
+  .marker {
+    display: none;
+  }
+
+  .line {
+    grid-template-columns: 1fr;
+  }
+
+  .marker > svg {
+    animation: none;
+  }
+}
