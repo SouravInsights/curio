@@ -396,6 +396,62 @@
   outline-offset: 2px;
 }
 
+.agentCtas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 32px;
+}
+
+.agentCta {
+  display: inline-flex;
+  align-items: center;
+  height: var(--h-control);
+  padding-inline: 18px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-control);
+  background: hsl(var(--foreground) / 0.05);
+  color: hsl(var(--foreground));
+  font-size: var(--text-md);
+  font-weight: 500;
+  text-decoration: none;
+  transition:
+    background var(--duration-hover) ease,
+    border-color var(--duration-hover) ease;
+}
+
+.agentCta:hover {
+  border-color: hsl(var(--foreground) / 0.25);
+  background: hsl(var(--foreground) / 0.09);
+}
+
+.agentCta:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 3px;
+}
+
+.agentHint {
+  max-width: 520px;
+  margin: 18px 0 0;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.agentHint code {
+  padding: 1px 6px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-xs);
+  background: hsl(var(--foreground) / 0.05);
+  font-size: 0.9em;
+}
+
+.agentHint a {
+  color: hsl(var(--foreground));
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .agentLinks {
   display: flex;
   flex-wrap: wrap;

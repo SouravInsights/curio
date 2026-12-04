@@ -1,0 +1,38 @@
+# Curio
+
+Curio is a local-first reading app. You save articles, newsletters, books and
+PDFs. Curio keeps your highlights, notes and reading state, and an agent answers
+only from what you saved. Reading works offline; sync is opt-in.
+
+## Links
+
+- App: https://heycurio.app
+- Docs: https://heycurio.app/docs
+- Clients: https://heycurio.app/docs/clients
+- HTTP API: https://heycurio.app/docs/api
+- Privacy: https://heycurio.app/privacy
+- Terms: https://heycurio.app/terms
+
+## MCP server
+
+- Endpoint: https://mcp.heycurio.app/mcp
+- Auth: OAuth 2.1 for web connectors (Claude, ChatGPT, one click from their
+  directory); a bearer API key for local agents.
+- Discovery: https://mcp.heycurio.app/.well-known/oauth-protected-resource
+
+### Tools
+
+- `search_library` — search saved pieces by meaning and by text.
+- `read_passage` — read one passage with its line span.
+- `list_library`, `get_document` — list and open documents.
+- `search_annotations` — search highlights and notes.
+- `save_document` — add a link and run the read pipeline.
+- `save_note`, `save_annotation` — write notes and highlights.
+- `connect` — connect two documents.
+- `set_read_state` — mark read, archived or starred.
+- `plan_reading` — today's plan: one to read, one to remember.
+- `review_queue`, `grade_review` — spaced repetition.
+- `get_persona`, `save_persona` — the reader's profile.
+- `scout_web` — propose new reading.
+- `list_topics` — the topic list.
+- `instructions` — how to use the tools.

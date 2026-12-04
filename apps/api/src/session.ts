@@ -56,3 +56,13 @@ export async function resolveAuth(request: FastifyRequest): Promise<AuthContext 
   const identity = await userIdentity(userId);
   return identity ? contextFor(identity.id, identity.email, identity.name) : null;
 }
+
+/**
+ * The scope for a better-auth user id, used when an OAuth access token's `sub`
+ * is the identity (web connectors). Kept next to `resolveAuth` so the two
+ * identity paths share one cache and one library lookup.
+ */
+export async function scopeForUserId(userId: string): Promise<AuthContext | null> {
+  const identity = await userIdentity(userId);
+  return identity ? contextFor(identity.id, identity.email, identity.name) : null;
+}

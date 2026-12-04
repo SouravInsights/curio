@@ -3,9 +3,30 @@ title: Set it up in your client
 description: The exact steps for Claude, ChatGPT, Cursor, Claude Code, Codex and pi.
 ---
 
-Every client below takes the same two things: the endpoint
-`https://heycurio.app/mcp`, and a key from **Settings → Agents**. Only where the
-configuration lives differs.
+Every client below takes the same endpoint, `https://mcp.heycurio.app/mcp`. The
+web connectors also have a per-client URL, `https://mcp.heycurio.app/claude` and
+`https://mcp.heycurio.app/chatgpt`, which is what the directories point at.
+
+Most clients connect with OAuth: point them at the endpoint, and they open a
+browser to sign you in and consent. No key to copy. A client that cannot open a
+browser uses a key from **Settings → Agents** instead.
+
+<ConnectButtons />
+
+One command writes the config for the local clients:
+
+```bash
+curio mcp install cursor    # or claude, vscode, cline, claude-code, codex
+```
+
+OAuth is the default. Pass `--token curio_…`, or set `CURIO_TOKEN`, to use an API
+key instead. A client that only speaks stdio gets a bridge:
+
+```bash
+curio mcp install stdio     # prints an mcp-remote config
+```
+
+Everything below is the manual version.
 
 <Tabs items={["Claude", "ChatGPT", "Cursor", "Claude Code", "Codex", "pi"]}>
 <Tab value="Claude">
@@ -18,7 +39,7 @@ and the key. Curio appears in the composer's tools menu once it connects.
 {
   "mcpServers": {
     "curio": {
-      "url": "https://heycurio.app/mcp",
+      "url": "https://mcp.heycurio.app/mcp",
       "headers": { "Authorization": "Bearer curio_…" }
     }
   }
@@ -48,7 +69,7 @@ Put this in `.cursor/mcp.json` at the root of your project, or add the same valu
 {
   "mcpServers": {
     "curio": {
-      "url": "https://heycurio.app/mcp",
+      "url": "https://mcp.heycurio.app/mcp",
       "headers": { "Authorization": "Bearer curio_…" }
     }
   }
@@ -62,7 +83,7 @@ Cursor asks you to approve a new server the first time it starts.
 Add the server:
 
 ```bash
-claude mcp add --transport http curio https://heycurio.app/mcp \
+claude mcp add --transport http curio https://mcp.heycurio.app/mcp \
   --header "Authorization: Bearer curio_…"
 ```
 
@@ -83,7 +104,7 @@ everywhere else:
 {
   "mcpServers": {
     "curio": {
-      "url": "https://heycurio.app/mcp",
+      "url": "https://mcp.heycurio.app/mcp",
       "headers": { "Authorization": "Bearer curio_…" }
     }
   }

@@ -11,6 +11,7 @@ import { db, closeDb } from "@curio/core/db/index";
 import { documents } from "@curio/core/db/schema";
 import { eq, sql } from "drizzle-orm";
 import { serveStdio } from "@curio/core/harness/mcp";
+import { installMcp } from "@curio/core/harness/install";
 import { buildPlan, deliverPlan, recipientFor, renderPlan, runScheduledPlans } from "@curio/core/services/plan";
 import { inboxConfigured, syncInbox } from "@curio/core/services/inbox";
 import { scoutFor } from "@curio/core/services/scout";
@@ -198,6 +199,14 @@ async function main(): Promise<void> {
 
   switch (command) {
     case "mcp": {
+      if (positional[0] === "install") {
+        await installMcp(positional[1] ?? "list", {
+          url: typeof flags.url === "string" ? flags.url : undefined,
+          token: typeof flags.token === "string" ? flags.token : undefined,
+          print: Boolean(flags.print),
+        });
+        return;
+      }
       await serveStdio(await resolveScope());
       return;
     }
@@ -313,6 +322,7 @@ async function main(): Promise<void> {
         [
           "curio <command>",
           "  mcp                 speak MCP over stdio",
+          "  mcp install <client>  add Curio to Claude, Cursor, VS Code or Cline",
           "  plan [--force]      write today's plan [--deliver] [--watch]",
           "  inbox [--watch]     file mail from the agent's address into the library",
           "  scout <query>       propose new reading; --save adds them [--limit N]",

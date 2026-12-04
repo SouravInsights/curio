@@ -70,6 +70,17 @@ export function Closing() {
           <Curio size={20} still />
           <CurioWordmark size="sm" />
         </div>
+        <nav className="type-caption flex items-center gap-5 text-muted-foreground">
+          <Link href="/docs/clients" className="hover:text-foreground">
+            Agents
+          </Link>
+          <Link href="/privacy" className="hover:text-foreground">
+            Privacy
+          </Link>
+          <Link href="/terms" className="hover:text-foreground">
+            Terms
+          </Link>
+        </nav>
         <Button asChild variant="ghost" size="sm">
           <Link href="/">Open Curio</Link>
         </Button>

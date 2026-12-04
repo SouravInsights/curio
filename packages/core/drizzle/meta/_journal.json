@@ -162,6 +162,20 @@
       "when": 1796238807833,
       "tag": "0022_sync_touch_updated_at",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796418967013,
+      "tag": "0023_glossy_justin_hammer",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796419106799,
+      "tag": "0024_burly_killer_shrike",
+      "breakpoints": true
     }
   ]
 }

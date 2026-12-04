@@ -23,6 +23,7 @@ export function SignIn({
   onCancel,
   initialMode = "up",
   reason,
+  variant = "dialog",
 }: {
   onDone: (user: Me) => void;
   /** A guest can decline: the app is still usable without an account. */
@@ -30,6 +31,12 @@ export function SignIn({
   initialMode?: "in" | "up";
   /** Why the dialog opened, the thing the guest just reached for. */
   reason?: string;
+  /**
+   * `dialog` renders the title for a Radix dialog; `page` renders it as plain
+   * headings. The OAuth login route uses `page`, so the modal stays the app's
+   * only in-app sign-in surface.
+   */
+  variant?: "dialog" | "page";
 }) {
   const [mode, setMode] = useState<Mode>(initialMode);
   const [email, setEmail] = useState("");
@@ -72,10 +79,19 @@ export function SignIn({
 
   return (
     <>
-      <DialogTitle className="type-title">{title}</DialogTitle>
-      <DialogDescription className="type-caption text-muted-foreground">
-        {description}
-      </DialogDescription>
+      {variant === "page" ? (
+        <>
+          <h1 className="type-title">{title}</h1>
+          <p className="type-caption text-muted-foreground">{description}</p>
+        </>
+      ) : (
+        <>
+          <DialogTitle className="type-title">{title}</DialogTitle>
+          <DialogDescription className="type-caption text-muted-foreground">
+            {description}
+          </DialogDescription>
+        </>
+      )}
 
       <form onSubmit={submit} className="flex flex-col gap-3">
         {mode === "up" ? (

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ArrowUpRight, Pause, Play } from "@phosphor-icons/react";
+import { CHATGPT_CONNECT, CLAUDE_CONNECT } from "@/lib/connectors";
 import styles from "./Showcase.module.css";
 
 type Scene = {
@@ -257,18 +258,20 @@ export function Showcase() {
 }
 
 const CLIENTS = [
-  { name: "Claude", light: "/logos/claude.svg" },
+  { name: "Claude", light: "/logos/claude.svg", href: CLAUDE_CONNECT },
   {
     name: "ChatGPT",
     light: "/logos/chatgpt-light.svg",
     dark: "/logos/chatgpt-dark.svg",
+    href: CHATGPT_CONNECT,
   },
   {
     name: "Cursor",
     light: "/logos/cursor-light.svg",
     dark: "/logos/cursor-dark.svg",
+    href: "/docs/clients",
   },
-  { name: "Gemini", light: "/logos/gemini.svg" },
+  { name: "Gemini", light: "/logos/gemini.svg", href: "/docs/clients" },
 ];
 
 function Agents() {
@@ -283,8 +286,21 @@ function Agents() {
             The same library, open to the tools you already use. Search it,
             quote it, and add to it.
           </p>
+          <div className={styles.agentCtas}>
+            <a className={styles.agentCta} href={CLAUDE_CONNECT}>
+              Connect to Claude
+            </a>
+            <a className={styles.agentCta} href={CHATGPT_CONNECT}>
+              Connect to ChatGPT
+            </a>
+          </div>
+          <p className={styles.agentHint}>
+            One click, no API key. For Cursor, VS Code and Cline, run{" "}
+            <code>curio mcp install &lt;client&gt;</code> or read the{" "}
+            <a href="/docs/clients">setup guide</a>.
+          </p>
           <div className={styles.agentLinks}>
-            <a href="/docs">
+            <a href="/docs/clients">
               Connect an agent
               <ArrowUpRight size={15} aria-hidden="true" />
             </a>
@@ -303,7 +319,7 @@ function Agents() {
             <li key={client.name}>
               <a
                 className={styles.client}
-                href="/docs"
+                href={client.href}
                 aria-label={`Connect ${client.name}`}
               >
                 <span className={styles.clientLead}>

@@ -27,13 +27,22 @@ const nextConfig = {
   // `/api/:path*` would therefore swallow the auth handler and forward sign-in
   // to the API, which does not serve it.
   async rewrites() {
-    return [
-      { source: "/api/v1/:path*", destination: `${apiUrl}/api/v1/:path*` },
-      // The MCP endpoint, so a client is pointed at the app's own origin rather
-      // than at the API's own hostname. Nothing else serves `/mcp`, so unlike
-      // `/api/:path*` this cannot swallow the auth handler.
-      { source: "/mcp", destination: `${apiUrl}/mcp` },
-    ];
+    return {
+      // Runs before the filesystem, so `/.well-known/*` reaches the auth
+      // handler instead of falling through. RFC 8414 discovery for the OAuth
+      // provider, whose issuer is the bare origin.
+      beforeFiles: [
+        { source: "/.well-known/:path*", destination: "/api/auth/.well-known/:path*" },
+      ],
+      afterFiles: [
+        { source: "/api/v1/:path*", destination: `${apiUrl}/api/v1/:path*` },
+        // The MCP endpoint, so a client is pointed at the app's own origin rather
+        // than at the API's own hostname. Nothing else serves `/mcp`, so unlike
+        // `/api/:path*` this cannot swallow the auth handler.
+        { source: "/mcp", destination: `${apiUrl}/mcp` },
+      ],
+      fallback: [],
+    };
   },
 
   // The service worker must never be served from cache, or a deploy would not be

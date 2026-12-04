@@ -6,6 +6,7 @@ import { Tab, Tabs } from "fumadocs-ui/components/tabs";
 import { TypeTable } from "fumadocs-ui/components/type-table";
 import type { MDXComponents } from "mdx/types";
 import { ClientLogos } from "./ClientLogos";
+import { ConnectButtons } from "./ConnectButtons";
 
 /**
  * What MDX can use. The framework's own set (cards, callouts, code blocks,
@@ -26,6 +27,7 @@ export function getMDXComponents(components?: MDXComponents) {
     Tabs,
     TypeTable,
     ClientLogos,
+    ConnectButtons,
     ...components,
   } satisfies MDXComponents;
 }
