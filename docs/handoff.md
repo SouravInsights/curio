@@ -125,7 +125,7 @@ Model config is read in `packages/core/src/kb/model.ts`, one file.
 
 ## Deployment
 
-Live: web on Vercel (`curio.souravinsights.com`), API + agent on Cloud Run,
+Live: web on Vercel (`heycurio.app`), API + agent on Cloud Run,
 Neon for Postgres. Cloud Scheduler calls `/internal/plan` hourly and
 `/internal/inbox` every five minutes.
 

@@ -4,8 +4,8 @@
   <p><strong>A reading companion: an app for everything you read, with an agent that never forgets a line of it.</strong></p>
   <p>You save forty things and read four. The one line you loved is in there somewhere, and you will never find it again. Curio is the answer to both.</p>
   <p>
-    <a href="https://curio.souravinsights.com">Live app</a> ·
-    <a href="https://curio.souravinsights.com/docs">Docs</a> ·
+    <a href="https://heycurio.app">Live app</a> ·
+    <a href="https://heycurio.app/docs">Docs</a> ·
     <a href="docs/deployment.md">Deploy on Cloud Run</a>
   </p>
 </div>

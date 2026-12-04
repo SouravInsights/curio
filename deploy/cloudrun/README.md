@@ -152,31 +152,43 @@ Environment variables for the web (Production and Preview):
 | `DATABASE_URL` | Neon pooled URL — better-auth runs in the web process. |
 | `DATABASE_URL_UNPOOLED` | Neon direct URL. |
 | `BETTER_AUTH_SECRET` | The same secret as the API. |
-| `BETTER_AUTH_URL` | `https://curio.souravinsights.com` |
-| `BETTER_AUTH_TRUSTED_ORIGINS` | `https://curio.souravinsights.com` |
-| `API_URL` | The Cloud Run service URL. Read at build time by `next.config.mjs`. |
-| `NEXT_PUBLIC_APP_URL` | `https://curio.souravinsights.com` |
+| `BETTER_AUTH_URL` | `https://heycurio.app` |
+| `BETTER_AUTH_TRUSTED_ORIGINS` | `https://heycurio.app` |
+| `API_URL` | `https://api.heycurio.app` (or the Cloud Run service URL). Read at build time by `next.config.mjs`. |
+| `NEXT_PUBLIC_APP_URL` | `https://heycurio.app` |
 
 `API_URL` is compiled into the Next rewrites manifest, so changing it means a
 redeploy. The rewrite keeps the browser same-origin, which is what keeps the
 session cookie working without CORS.
 
-Point `curio.souravinsights.com` at Vercel. At your DNS host, replace the
-record for `curio` with a CNAME to the value Vercel shows for the domain
-(`vercel domains inspect curio.souravinsights.com`, or the project's Domains
-settings). The old A record pointed at Fly.
+`heycurio.app` is the web's canonical origin, on the Vercel project. `www` and
+the old `curio.souravinsights.com` both 308-redirect to it. At the DNS host,
+point the apex at Vercel's A record and `www` at its CNAME (`vercel domains
+inspect heycurio.app`, or the project's Domains settings).
 
-An API-only hostname is optional. The web origin already serves MCP at
-`https://curio.souravinsights.com/mcp` and the REST API at `/api/v1`, both
-through the rewrite, and that is what the docs and `.mcp.json` use. If you want
-`curioapi.souravinsights.com` as well, verify the domain first — Cloud Run
-domain mappings refuse an unverified one:
+## The API hostname
+
+The API has its own hostname, `api.heycurio.app`, mapped by Cloud Run. Cloud Run
+domain mappings refuse an unverified domain, so verify it first — the Search
+Console flow, which writes a TXT record:
 
 ```bash
-gcloud domains verify souravinsights.com   # Search Console flow, once
- gcloud beta run domain-mappings create \
-  --service curio-api --domain curioapi.souravinsights.com --region us-central1
+gcloud domains verify heycurio.app
 ```
 
-Then add the CNAME/A records the mapping prints and put the domain in
-`API_PUBLIC_URL`.
+Then create the mapping and add the one record it prints at the DNS host:
+
+```bash
+gcloud beta run domain-mappings create \
+  --service curio-api --domain api.heycurio.app --region us-central1
+```
+
+```
+api  CNAME  ghs.googlehosted.com.
+```
+
+Certificate provisioning only starts once that record resolves; the hostname
+answers a few minutes later. The web origin still serves MCP at
+`https://heycurio.app/mcp` and the REST API at `/api/v1` through the rewrite, so
+`curio.souravinsights.com/mcp` links keep working. `.mcp.json` and
+`API_PUBLIC_URL` use the API hostname directly.

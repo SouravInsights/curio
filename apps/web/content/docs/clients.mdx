@@ -4,7 +4,7 @@ description: The exact steps for Claude, ChatGPT, Cursor, Claude Code, Codex and
 ---
 
 Every client below takes the same two things: the endpoint
-`https://curio.souravinsights.com/mcp`, and a key from **Settings → Agents**. Only where the
+`https://heycurio.app/mcp`, and a key from **Settings → Agents**. Only where the
 configuration lives differs.
 
 <Tabs items={["Claude", "ChatGPT", "Cursor", "Claude Code", "Codex", "pi"]}>
@@ -18,7 +18,7 @@ and the key. Curio appears in the composer's tools menu once it connects.
 {
   "mcpServers": {
     "curio": {
-      "url": "https://curio.souravinsights.com/mcp",
+      "url": "https://heycurio.app/mcp",
       "headers": { "Authorization": "Bearer curio_…" }
     }
   }
@@ -48,7 +48,7 @@ Put this in `.cursor/mcp.json` at the root of your project, or add the same valu
 {
   "mcpServers": {
     "curio": {
-      "url": "https://curio.souravinsights.com/mcp",
+      "url": "https://heycurio.app/mcp",
       "headers": { "Authorization": "Bearer curio_…" }
     }
   }
@@ -62,7 +62,7 @@ Cursor asks you to approve a new server the first time it starts.
 Add the server:
 
 ```bash
-claude mcp add --transport http curio https://curio.souravinsights.com/mcp \
+claude mcp add --transport http curio https://heycurio.app/mcp \
   --header "Authorization: Bearer curio_…"
 ```
 
@@ -83,7 +83,7 @@ everywhere else:
 {
   "mcpServers": {
     "curio": {
-      "url": "https://curio.souravinsights.com/mcp",
+      "url": "https://heycurio.app/mcp",
       "headers": { "Authorization": "Bearer curio_…" }
     }
   }
