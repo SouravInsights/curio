@@ -60,7 +60,7 @@ export default function PrivacyPage() {
         <section>
           <h2 className="type-heading">Contact</h2>
           <p className="mt-2 text-muted-foreground">
-            Questions: <a className="underline underline-offset-4" href="mailto:hello@heycurio.app">hello@heycurio.app</a>.
+            Questions: <a className="underline underline-offset-4" href="mailto:team@heycurio.app">team@heycurio.app</a>.
           </p>
         </section>
       </div>
