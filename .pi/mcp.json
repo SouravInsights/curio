@@ -1,0 +1,9 @@
+{
+  "$schema": "https://pi.dev/schemas/mcp.schema.json",
+  "mcpServers": {
+    "curio": {
+      "url": "https://mcp.heycurio.app/mcp",
+      "description": "Search, read and cite your Curio reading library"
+    }
+  }
+}

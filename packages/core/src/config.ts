@@ -66,6 +66,12 @@ export const env = {
    */
   CURIO_LIBRARY_ID: str(process.env.CURIO_LIBRARY_ID),
   /**
+   * The token OpenAI's plugin directory asks for at
+   * `/.well-known/openai-apps-challenge`, to prove the MCP hostname is ours.
+   * Unset, the route answers 404.
+   */
+  OPENAI_APPS_CHALLENGE: str(process.env.OPENAI_APPS_CHALLENGE),
+  /**
    * Where the daily plan is emailed from. `CURIO_FROM_EMAIL` sets the sender.
    *
    * The recipient is the reader's own address — their account email, or the

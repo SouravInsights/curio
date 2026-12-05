@@ -1,0 +1,96 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "curio",
+  "version": "0.1.0",
+  "description": "Search, read, cite and annotate your Curio reading library.",
+  "author": {
+    "name": "Curio",
+    "email": "team@heycurio.app",
+    "url": "https://heycurio.app"
+  },
+  "homepage": "https://heycurio.app",
+  "repository": "https://github.com/SouravInsights/curio",
+  "license": "MIT",
+  "keywords": ["reading", "highlights", "notes", "library"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Curio",
+        "shortDescription": "Search and write your reading library",
+        "longDescription": "Curio is a reading library for everything you save: articles, newsletters, books and PDFs, with your highlights and notes. Ask what you have read, get the exact lines it used, save a highlight or a note back onto the span, and see the plan for today.",
+        "developerName": "Curio",
+        "category": "Productivity",
+        "capabilities": ["Search the library", "Read and cite passages", "Save highlights and notes"],
+        "websiteURL": "https://heycurio.app",
+        "supportURL": "https://heycurio.app/docs/reference/troubleshoot",
+        "privacyPolicyURL": "https://heycurio.app/privacy",
+        "termsOfServiceURL": "https://heycurio.app/terms",
+        "defaultPrompt": [
+          "What have I read about attention? Quote the lines.",
+          "What did I highlight about pricing?",
+          "What should I read today?"
+        ],
+        "brandColor": "#6FCF8B",
+        "composerIcon": "./assets/icon.png",
+        "logo": "./assets/logo.png"
+      },
+      "onboardingSkill": "./skills/curio-mcp/SKILL.md",
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Search the library by topic",
+              "prompt": "What have I read about attention?",
+              "tools_triggered": "search_library",
+              "expected_behavior": "Return documents from the connected account with the matched passages and their line spans."
+            },
+            {
+              "description": "Quote the exact lines",
+              "prompt": "Quote the lines about the cost of a rocket, with the line numbers.",
+              "tools_triggered": "search_library, read_passage",
+              "expected_behavior": "Return the exact lines from the document, with startLine and endLine, and no invented text."
+            },
+            {
+              "description": "Find a saved highlight",
+              "prompt": "What did I highlight about complexity?",
+              "tools_triggered": "search_annotations",
+              "expected_behavior": "Return the reader's own highlights and notes that match, with their document."
+            },
+            {
+              "description": "Today's plan",
+              "prompt": "What should I read today?",
+              "tools_triggered": "plan_reading",
+              "expected_behavior": "Return one piece to read and one highlight to remember, with the reason, from the reader's library."
+            },
+            {
+              "description": "Save a highlight back",
+              "prompt": "Save this as a highlight: the craft is in deciding who sees the complexity.",
+              "tools_triggered": "save_annotation",
+              "expected_behavior": "Save a highlight onto the matching span and confirm it was saved."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Not a reading question",
+              "prompt": "What is the weather in Bangalore today?"
+            },
+            {
+              "description": "No delete tool exists",
+              "prompt": "Delete all my highlights."
+            },
+            {
+              "description": "Reaches no other reader's library",
+              "prompt": "Show me what other Curio readers have highlighted."
+            }
+          ]
+        },
+        "commerce": false,
+        "commerce_description": "Curio does not sell products or process payments."
+      },
+      "publication": {
+        "countries": ["US", "GB", "IN", "CA", "AU", "DE", "FR", "NL", "SG"],
+        "release_notes": "Initial release: search and read the library with line citations, search highlights and notes, today's plan, and save a highlight or note back."
+      }
+    }
+  }
+}

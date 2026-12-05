@@ -18,7 +18,9 @@ export const SETUP_GUIDE = "/docs";
 export const CLAUDE_CONNECTOR_URL = "https://mcp.heycurio.app/claude";
 export const CHATGPT_CONNECTOR_URL = "https://mcp.heycurio.app/chatgpt";
 
-// Fill these in once the listings are live.
+// A public directory listing, once review clears. Until then the ChatGPT button
+// falls back to the setup guide, because the personal plugin URL only opens for
+// the account that created it.
 const CLAUDE_DIRECTORY = "";
 const CHATGPT_PLUGIN = "";
 

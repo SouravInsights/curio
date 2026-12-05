@@ -1,6 +1,6 @@
 ---
 title: ChatGPT
-description: Add Curio to ChatGPT as a plugin or a custom MCP server.
+description: Add Curio to ChatGPT as a custom MCP server, or from the directory once it is listed.
 ---
 
 **Server URL**
@@ -9,24 +9,49 @@ description: Add Curio to ChatGPT as a plugin or a custom MCP server.
 https://mcp.heycurio.app/chatgpt
 ```
 
-You need a Curio account. ChatGPT offers connectors on paid plans, and developer mode has to be on.
-
-## From the plugin directory
-
-In ChatGPT, open **Plugins** and find **Curio**. Choose **Connect**, sign in to your Curio account
-in the window that opens, and allow access. In a chat, type `@Curio`, pick it, and ask.
+You need a Curio account, and ChatGPT offers connectors on paid plans.
 
 ## As a custom MCP server
 
+Curio is not in the directory yet, so add it yourself. It takes a minute, and it is the same flow
+that creates the connector for your account.
+
 1. In ChatGPT, open **Plugins**, then **Add**, then **Add custom MCP server**.
-2. Name it **Curio** and enter the server URL above.
-3. Confirm you trust it, then choose **Create**.
-4. Choose **Connect**, sign in, and allow access.
+2. **Name:** `Curio`. **Description:** `Search, read and cite your reading library.`
+3. **Connection:** leave it on **Server URL** and enter `https://mcp.heycurio.app/chatgpt`.
+4. **Authentication:** choose **OAuth**.
+5. Open **Advanced OAuth settings**. It discovers the endpoints from our server. Set the
+   **Registration method** to **Dynamic Client Registration (DCR)**, tick `curio:read` and
+   `curio:write`, and add `offline_access` to **Base scopes**.
+6. Tick **I understand and want to continue**, then choose **Create as a plugin**.
+7. On the Curio card, choose **Connect**, sign in, and allow access.
+
+Now type `@Curio` in a chat and ask.
 
 <Callout type="info">
+Choose **Upload plugin archive** instead if you have `curio-plugin.zip`
+([download](https://heycurio.app/curio-plugin.zip)). It fills the same fields for you.
+</Callout>
+
+<Callout type="warn">
 Depending on your plan, adding a custom MCP server may need developer mode, or an admin to allow
 it for your workspace.
 </Callout>
+
+## From the plugin directory
+
+Once Curio is listed, this becomes one click: open **Plugins**, find **Curio**, choose **Connect**.
+
+## Codex
+
+Codex reads the same plugin from our repo marketplace:
+
+```bash
+codex plugin marketplace add SouravInsights/curio
+```
+
+The catalog is `.agents/plugins/marketplace.json`, listing the plugin at `./plugins/openai`.
+Nothing is published publicly by this; it is how you and your team install it locally.
 
 ## What ChatGPT asks to do
 

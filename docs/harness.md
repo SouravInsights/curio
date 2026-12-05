@@ -55,11 +55,16 @@ curio ask "clear my pile" --skill triage
 ### Install them into another agent
 
 The directory is plain markdown, so it drops into any harness that speaks skills
-(pi, Claude Code, Codex, Cursor). The repo carries the plugin manifest:
+(pi, Claude Code, Codex, Cursor). The repo carries the plugin manifest and an
+MCP config for each client:
 
 - `.claude-plugin/` — the marketplace and plugin definitions, skills at `skills/`.
-- `.mcp.json` — the Curio MCP server, so the client that installs the skills can
-  also call the tools.
+- `plugins/claude/` and `plugins/openai/` — the two plugin packages.
+- `.pi/mcp.json` — the MCP server for pi, which reads `.pi/mcp.json`.
+
+Claude Code gets the server from the plugin, so there is no project `.mcp.json`.
+Every config points at `https://mcp.heycurio.app/mcp` and signs in with OAuth, so
+there is no key to paste. See `docs/distribution.md` for the whole map.
 
 ```bash
 npx skills add SouravInsights/curio        # any agent, via the skills CLI

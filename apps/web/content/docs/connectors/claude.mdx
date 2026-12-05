@@ -30,6 +30,24 @@ On Claude's Team and Enterprise plans, an owner may need to add Curio for the or
 members can connect it.
 </Callout>
 
+## Claude Code
+
+Claude Code installs Curio as a plugin from our marketplace. The plugin bundles the same MCP
+server and the twelve reading skills, so the playbooks are there before a tool is called:
+
+```bash
+claude plugin marketplace add SouravInsights/curio
+claude plugin install curio@curio-plugins
+```
+
+To try it without installing, load the folder for one session:
+
+```bash
+claude --plugin-dir ./plugins/claude
+```
+
+This path needs no review and no paid plan. It is the fastest way in.
+
 ## What Claude asks to do
 
 When you allow access, Claude asks to read the pieces, highlights and notes you have saved, and to

@@ -1,14 +1,13 @@
 {
-  "name": "curio-skills",
+  "name": "curio-plugins",
   "owner": {
-    "name": "Sourav"
+    "name": "Curio",
+    "email": "team@heycurio.app"
   },
   "plugins": [
     {
       "name": "curio",
-      "source": "./",
-      "description": "Reading skills for Curio",
-      "version": "0.1.0"
+      "source": "./plugins/claude"
     }
   ]
 }

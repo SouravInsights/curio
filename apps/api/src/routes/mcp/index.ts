@@ -133,6 +133,14 @@ const mcp: FastifyPluginAsyncTypebox = async (fastify) => {
       async () => metadata(resource),
     );
   }
+
+  // OpenAI's plugin directory proves hostname ownership by fetching this exact
+  // token as plain text. It answers 404 until a submission is in flight and the
+  // token is set.
+  fastify.get("/.well-known/openai-apps-challenge", { schema: { hide: true } }, async (_request, reply) => {
+    if (!env.OPENAI_APPS_CHALLENGE) return reply.code(404).send();
+    return reply.type("text/plain").send(env.OPENAI_APPS_CHALLENGE);
+  });
 };
 
 export default mcp;

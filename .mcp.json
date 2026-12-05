@@ -1,9 +1,0 @@
-{
-  "curio": {
-    "type": "http",
-    "url": "https://api.heycurio.app/mcp",
-    "headers": {
-      "Authorization": "Bearer ${CURIO_TOKEN}"
-    }
-  }
-}

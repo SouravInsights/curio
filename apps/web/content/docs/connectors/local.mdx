@@ -26,6 +26,23 @@ curio mcp install stdio     # prints an mcp-remote config
 Every client below can also be set up by hand. Each points at the server URL, and each does OAuth
 on its own if you give it no key.
 
+## Plugin marketplaces
+
+Claude Code and Codex can install Curio as a plugin instead. The plugin carries the same MCP
+server and the twelve reading skills, so the playbooks are there before a tool is called:
+
+```bash
+claude plugin marketplace add SouravInsights/curio
+claude plugin install curio@curio-plugins
+```
+
+```bash
+codex plugin marketplace add SouravInsights/curio
+```
+
+The catalog is `.claude-plugin/marketplace.json` for Claude Code and
+`.agents/plugins/marketplace.json` for Codex. Both are free and need no review.
+
 <Tabs items={["Cursor", "Claude Code", "Codex", "Cline", "VS Code"]}>
 <Tab value="Cursor">
 Put this in `.cursor/mcp.json` at the root of your project, or add the same values in
