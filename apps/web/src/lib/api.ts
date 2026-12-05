@@ -174,24 +174,59 @@ export const followReader = (handle: string): Promise<{ ok: boolean; following: 
 export const unfollowReader = (handle: string): Promise<{ ok: boolean; following: boolean }> =>
   api.profiles.unfollow(handle);
 
-export async function signIn(email: string, password: string): Promise<void> {
+/**
+ * The OAuth continuation, when there is one.
+ *
+ * A sign-in that carries `oauth_query` makes better-auth's OAuth provider store
+ * the pending authorization and continue it, so the reply is the next URL to
+ * visit rather than a plain session.
+ */
+async function oauthNext(res: Response): Promise<{ url?: string } | undefined> {
+  const data = (await res
+    .clone()
+    .json()
+    .catch(() => null)) as { url?: string } | null;
+  return data && typeof data.url === "string" ? { url: data.url } : undefined;
+}
+
+export async function signIn(
+  email: string,
+  password: string,
+  oauthQuery?: string,
+): Promise<{ url?: string } | undefined> {
   const res = await fetch("/api/auth/sign-in/email", {
     method: "POST",
     credentials: "include",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({
+      email,
+      password,
+      ...(oauthQuery ? { oauth_query: oauthQuery } : {}),
+    }),
   });
   if (!res.ok) throw new Error("Wrong email or password.");
+  return oauthNext(res);
 }
 
-export async function signUp(email: string, password: string, name: string): Promise<void> {
+export async function signUp(
+  email: string,
+  password: string,
+  name: string,
+  oauthQuery?: string,
+): Promise<{ url?: string } | undefined> {
   const res = await fetch("/api/auth/sign-up/email", {
     method: "POST",
     credentials: "include",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ email, password, name }),
+    body: JSON.stringify({
+      email,
+      password,
+      name,
+      ...(oauthQuery ? { oauth_query: oauthQuery } : {}),
+    }),
   });
   if (!res.ok) throw new Error("Could not create the account.");
+  return oauthNext(res);
 }
 
 /**

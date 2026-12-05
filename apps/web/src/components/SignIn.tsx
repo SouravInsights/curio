@@ -24,6 +24,7 @@ export function SignIn({
   initialMode = "up",
   reason,
   variant = "dialog",
+  oauthQuery,
 }: {
   onDone: (user: Me) => void;
   /** A guest can decline: the app is still usable without an account. */
@@ -37,6 +38,11 @@ export function SignIn({
    * only in-app sign-in surface.
    */
   variant?: "dialog" | "page";
+  /**
+   * The signed OAuth query, when this sign-in is resuming a connector. Passing
+   * it makes the provider continue the authorization on the sign-in response.
+   */
+  oauthQuery?: string;
 }) {
   const [mode, setMode] = useState<Mode>(initialMode);
   const [email, setEmail] = useState("");
@@ -56,8 +62,15 @@ export function SignIn({
         setSent(true);
         return;
       }
-      if (mode === "in") await signIn(email, password);
-      else await signUp(email, password, name || email.split("@")[0]!);
+      const next =
+        mode === "in"
+          ? await signIn(email, password, oauthQuery)
+          : await signUp(email, password, name || email.split("@")[0]!, oauthQuery);
+      // A connector sign-in hands back where to go next; follow it.
+      if (next?.url) {
+        window.location.href = next.url;
+        return;
+      }
       const user = await me();
       if (user) onDone(user);
       else setError("Signed in, but the session could not be read.");
