@@ -1,0 +1,155 @@
+---
+title: Local agents
+description: Cursor, Claude Code, Codex, Cline, VS Code and pi.
+---
+
+**Server URL**
+
+```
+https://mcp.heycurio.app/mcp
+```
+
+One command writes the config for Cursor, VS Code, Cline, Claude Code, Codex and Claude Desktop:
+
+```bash
+curio mcp install cursor    # or claude, vscode, cline, claude-code, codex
+```
+
+OAuth is the default: no key, and the client opens a browser to sign you in and consent the first
+time. Pass `--token curio_…`, or set `CURIO_TOKEN`, to use an API key instead. A client that only
+speaks stdio gets a bridge:
+
+```bash
+curio mcp install stdio     # prints an mcp-remote config
+```
+
+Every client below can also be set up by hand. Each points at the server URL, and each does OAuth
+on its own if you give it no key.
+
+<Tabs items={["Cursor", "Claude Code", "Codex", "Cline", "VS Code"]}>
+<Tab value="Cursor">
+Put this in `.cursor/mcp.json` at the root of your project, or add the same values in
+**Settings → MCP**.
+
+```json title=".cursor/mcp.json"
+{
+  "mcpServers": {
+    "curio": {
+      "url": "https://mcp.heycurio.app/mcp"
+    }
+  }
+}
+```
+
+Cursor asks you to approve a new server, then opens a browser to sign you in.
+</Tab>
+
+<Tab value="Claude Code">
+Add the server:
+
+```bash
+claude mcp add --transport http curio https://mcp.heycurio.app/mcp
+```
+
+Then check it is there:
+
+```bash
+claude mcp list
+```
+
+Inside a session, `/mcp` shows the connection and the tools Curio registered.
+</Tab>
+
+<Tab value="Codex">
+Codex reads MCP servers from its own configuration file. The block is the same shape as
+everywhere else:
+
+```json
+{
+  "mcpServers": {
+    "curio": {
+      "url": "https://mcp.heycurio.app/mcp"
+    }
+  }
+}
+```
+</Tab>
+
+<Tab value="Cline">
+Add it in Cline's **MCP Servers** panel, or in `cline_mcp_settings.json`:
+
+```json
+{
+  "mcpServers": {
+    "curio": {
+      "type": "streamableHttp",
+      "url": "https://mcp.heycurio.app/mcp"
+    }
+  }
+}
+```
+</Tab>
+
+<Tab value="VS Code">
+Open the MCP panel and add a server, or put this in the user `mcp.json`:
+
+```json
+{
+  "servers": {
+    "curio": {
+      "type": "http",
+      "url": "https://mcp.heycurio.app/mcp"
+    }
+  }
+}
+```
+</Tab>
+</Tabs>
+
+## API keys
+
+A client that cannot open a browser uses a key from **Settings → Agents**. Create one, then send it
+as a bearer token:
+
+```
+Authorization: Bearer curio_…
+```
+
+`curio mcp install <client> --token curio_…` writes a config that uses a key instead of OAuth. For
+a stdio-only client, the `mcp-remote` bridge takes the header:
+
+```bash
+npx -y mcp-remote https://mcp.heycurio.app/mcp --header "Authorization: Bearer curio_…"
+```
+
+## pi
+
+pi has no MCP on purpose. It reaches a library through the CLI, or through the reading skills,
+which are plain markdown and install the same way they do in Claude Code:
+
+```bash
+curio search "how do exit animations work"
+curio ask "what did I read about SQLite WAL mode?" --skill triage
+```
+
+The skills also install into any agent that reads a `skills/` directory, so pi gets the playbooks
+without the protocol.
+
+## Running Curio yourself
+
+If the library is on your own machine, the stdio server needs no key and no network. Any client
+that can launch a process can use it:
+
+```json
+{
+  "mcpServers": {
+    "curio": { "command": "bun", "args": ["run", "mcp"], "cwd": "/path/to/curio" }
+  }
+}
+```
+
+<Callout type="warn">
+A stdio client runs the server with your machine's credentials and your database connection, so
+it reads the library directly. That is the point of it, and also why it is for a machine you
+control.
+</Callout>

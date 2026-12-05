@@ -269,9 +269,9 @@ const CLIENTS = [
     name: "Cursor",
     light: "/logos/cursor-light.svg",
     dark: "/logos/cursor-dark.svg",
-    href: "/docs/clients",
+    href: "/docs/connectors/local",
   },
-  { name: "Gemini", light: "/logos/gemini.svg", href: "/docs/clients" },
+  { name: "Gemini", light: "/logos/gemini.svg", href: "/docs/connectors/local" },
 ];
 
 function Agents() {
@@ -297,14 +297,14 @@ function Agents() {
           <p className={styles.agentHint}>
             One click, no API key. For Cursor, VS Code and Cline, run{" "}
             <code>curio mcp install &lt;client&gt;</code> or read the{" "}
-            <a href="/docs/clients">setup guide</a>.
+            <a href="/docs/connectors/local">setup guide</a>.
           </p>
           <div className={styles.agentLinks}>
-            <a href="/docs/clients">
+            <a href="/docs">
               Connect an agent
               <ArrowUpRight size={15} aria-hidden="true" />
             </a>
-            <a href="/docs/api">
+            <a href="/docs/reference/api">
               Read the API
               <ArrowUpRight size={15} aria-hidden="true" />
             </a>

@@ -1,0 +1,42 @@
+---
+title: Sign-in and permissions
+description: What an agent can reach, and how to take access back.
+---
+
+## Sign-in
+
+Claude and ChatGPT sign in to Curio with OAuth. When you connect, the assistant sends you to
+Curio's own sign-in, where you sign in and allow access. The assistant gets a token for your
+account only, and never sees your password.
+
+Local agents sign in the same way, or use an API key you create in **Settings → Agents**.
+
+## Permissions
+
+The assistant asks for two permissions, and a third that keeps the connection alive:
+
+| Permission | What it allows |
+| :--- | :--- |
+| `curio:read` | Search, read, list and quote what you have saved. |
+| `curio:write` | Add and edit highlights, notes, connections and reading state. |
+| `offline_access` | Stay connected, so you do not sign in again next time. |
+
+`curio:write` is a step up from `curio:read`, not a superset, so you can allow read alone. Tools
+that change your library need write; the [tools reference](/docs/go-deeper/tools) marks which is which.
+
+## What the connector can reach
+
+The connector works only on your library: the pieces, highlights and notes in your account. It
+cannot open your other apps, and it cannot read anything you have not saved.
+
+One tool reaches past Curio: `scout_web` searches the web and proposes new reading. It does not
+touch your library.
+
+## Taking access back
+
+- **Claude:** open **Customize**, then **Connectors**, and disconnect or remove Curio.
+- **ChatGPT:** open **Plugins**, open Curio, and disconnect or uninstall it.
+- **Local agents:** delete the key in **Settings → Agents**. Deleting one stops that agent and
+  leaves you signed in everywhere else.
+
+You can also delete your account, and everything in it, from Settings.

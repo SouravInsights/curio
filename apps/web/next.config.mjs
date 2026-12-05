@@ -45,6 +45,24 @@ const nextConfig = {
     };
   },
 
+  // The docs are grouped into folders. Redirect the flat paths a bookmark or an
+  // older link might hold.
+  async redirects() {
+    return [
+      { source: "/docs/clients", destination: "/docs", permanent: true },
+      { source: "/docs/mcp", destination: "/docs/go-deeper/tools", permanent: true },
+      { source: "/docs/claude", destination: "/docs/connectors/claude", permanent: true },
+      { source: "/docs/chatgpt", destination: "/docs/connectors/chatgpt", permanent: true },
+      { source: "/docs/local", destination: "/docs/connectors/local", permanent: true },
+      { source: "/docs/examples", destination: "/docs/go-deeper/examples", permanent: true },
+      { source: "/docs/tools", destination: "/docs/go-deeper/tools", permanent: true },
+      { source: "/docs/permissions", destination: "/docs/go-deeper/permissions", permanent: true },
+      { source: "/docs/api", destination: "/docs/reference/api", permanent: true },
+      { source: "/docs/cli", destination: "/docs/reference/cli", permanent: true },
+      { source: "/docs/troubleshoot", destination: "/docs/reference/troubleshoot", permanent: true },
+    ];
+  },
+
   // The service worker must never be served from cache, or a deploy would not be
   // picked up until it expired. Everything else under `/_next/static` is
   // content-hashed and can be cached forever.

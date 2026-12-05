@@ -1,0 +1,75 @@
+---
+title: Your first question
+description: From connecting an agent to a cited answer, step by step.
+---
+
+This is the first run, end to end: connect an agent, ask something, and see the answer come back
+with the lines it used.
+
+<Steps>
+<Step>
+### Connect an agent
+
+Pick your client and connect it. Most clients sign in with OAuth, so there is no key to copy.
+
+- [Claude](/docs/connectors/claude)
+- [ChatGPT](/docs/connectors/chatgpt)
+- [A local agent](/docs/connectors/local)
+
+If Curio is not in the directory yet, the custom-connector steps on each page work today.
+</Step>
+
+<Step>
+### Put something in the library
+
+The agent answers from what you have saved, so give it something to read first.
+
+- In the app, paste a link and Curio fetches, extracts, classifies, summarises and embeds it.
+- Or import what you already have: bookmarks, a Readwise CSV, Kindle clippings.
+
+```bash
+curio import ~/Downloads/bookmarks.html
+```
+
+Wait for the run to finish. A piece is not searchable until it has been read and embedded.
+</Step>
+
+<Step>
+### Ask a question
+
+In your client, ask in plain words. No special syntax.
+
+- "What have I read about attention?"
+- "Quote the lines about pricing."
+
+The agent searches by meaning and by literal text, then reads the passages that matched.
+</Step>
+
+<Step>
+### Check the citation
+
+Every passage comes back as `{ documentId, startLine, endLine }`. A client that renders citations
+can open the exact lines, so you can see the sentence the answer rests on rather than trust the
+prose.
+
+The agent may only cite what a tool returned. A line that retrieval did not return cannot appear
+as a source.
+</Step>
+
+<Step>
+### Write back
+
+The same connection writes as well as reads. Ask it to keep the good part.
+
+- "Save this as a highlight."
+- "Add a note: this is the same point as the other piece."
+
+It lands in the library, in the document, on the exact span.
+</Step>
+</Steps>
+
+## Where to go next
+
+- [Example prompts](/docs/go-deeper/examples) for the range of what to ask.
+- [Tools reference](/docs/go-deeper/tools) for every tool and whether it reads or changes.
+- [Sign-in and permissions](/docs/go-deeper/permissions) for what access means.

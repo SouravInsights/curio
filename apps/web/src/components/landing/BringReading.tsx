@@ -128,7 +128,7 @@ export function BringReading() {
             Need a copy later? Download your whole library, including the text, notes, and
             highlights, whenever you want.
           </p>
-          <Link href="/docs/cli">Read the import guide</Link>
+          <Link href="/docs/reference/cli">Read the import guide</Link>
         </div>
       </div>
     </section>

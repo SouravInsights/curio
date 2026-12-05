@@ -13,10 +13,11 @@ node_modules
 .git
 .github
 
-# Not read by the web build.
-brand
-docs
-apps/api
+# Not read by the web build. Anchored, or `docs` would also drop
+# apps/web/app/docs and apps/web/content/docs, and the docs site would 404.
+/brand
+/docs
+/apps/api
 
 # Secrets and local state. The Vercel project carries its own env.
 .env

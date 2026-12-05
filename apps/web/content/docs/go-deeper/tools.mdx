@@ -1,0 +1,85 @@
+---
+title: Tools reference
+description: Every tool an agent gets, and whether it reads or writes.
+---
+
+These are the tools at `https://mcp.heycurio.app/claude`, the address Claude uses, listed here
+from the server's own code. Each one tells the assistant whether it only reads or changes your
+library. Every read returns a citation, not a description: `{ documentId, startLine, endLine }`.
+
+Claude can call 18 tools: 10 only read, and 8 change your library. The ChatGPT address has the
+same tools.
+
+## Library
+
+| Tool | Kind | What it does |
+| :--- | :--- | :--- |
+| `list_library` | Reads | Recent reading, by kind or reading state. |
+| `get_document` | Reads | Metadata, summary and topics for one document. |
+| `list_topics` | Reads | Every topic with its count, so an agent can see what you read about. |
+| `save_document` | Changes | Add a URL and read it: fetch, extract, classify, summarise, embed. |
+| `set_read_state` | Changes | Mark a document unread, reading, read or archived. |
+
+## Search
+
+| Tool | Kind | What it does |
+| :--- | :--- | :--- |
+| `search_library` | Reads | Passages that matched, with line spans. `hybrid` (default), `semantic`, or `exact` for a literal phrase or a rare noun. |
+| `read_passage` | Reads | A document's text by line span. This is the harness's `read_file`. |
+| `search_annotations` | Reads | Your highlights and notes, by document, by text, or the newest. |
+
+## Highlights and notes
+
+| Tool | Kind | What it does |
+| :--- | :--- | :--- |
+| `save_annotation` | Changes | Save a highlight or a note onto a span. |
+| `save_note` | Changes | Write a piece of writing into the library as a document you can open and cite. |
+| `connect` | Changes | Record that two documents agree, contradict, extend or reference each other. |
+
+## Reading plan and recall
+
+| Tool | Kind | What it does |
+| :--- | :--- | :--- |
+| `plan_reading` | Changes | Write today's plan: one piece to read, one highlight to remember, with the reason. |
+| `review_queue` | Reads | The marks due for recall, and the counts. |
+| `grade_review` | Changes | Grade a recall card, which schedules when it returns. |
+
+## Profile
+
+| Tool | Kind | What it does |
+| :--- | :--- | :--- |
+| `get_persona` | Reads | The reader's profile, written from the library. |
+| `save_persona` | Changes | Replace the reader's profile. |
+
+## Reaches past Curio
+
+| Tool | Kind | What it does |
+| :--- | :--- | :--- |
+| `scout_web` | Reads | Search the web and propose new reading. Does not touch your library. |
+| `instructions` | Reads | How to use these tools, for any agent. |
+
+<Callout>
+The agent may only cite what a tool returned. The app renders citations from tool output, never
+by reading the model's prose, so a document or a line that retrieval did not return cannot
+appear as a source.
+</Callout>
+
+## Reading skills
+
+A skill is a playbook for a kind of request. Each one is an MCP prompt as well as a file, so a
+client can offer Triage or Recall as a command and get the same instructions the in-app agent
+loads.
+
+| Skill | What it does |
+| :--- | :--- |
+| `triage` | Walk the unread pile one at a time, saying what each piece is worth and why. |
+| `quiz` | Test understanding and retention, one question at a time. |
+| `recall` | Bring back your own highlights at widening intervals. |
+| `brief` | The argument of one piece, fast, with line citations. |
+| `connect` | Place a piece against the rest of the library, and record the edges. |
+| `book-review` | A long-form review synthesized with the wider library. |
+| `build-persona` | Read the library, write the profile the other skills use. |
+| `reader-recap` | A briefing on recent reading: what you finished, highlighted and said. |
+| `surprise-me` | One true thing about your reading you have not noticed. |
+| `curio-mcp` | How to use these tools, for any agent. |
+| `curio-cli` | The same, from a shell. |

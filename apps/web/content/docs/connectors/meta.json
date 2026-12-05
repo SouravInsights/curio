@@ -1,0 +1,4 @@
+{
+  "title": "Connectors",
+  "pages": ["claude", "chatgpt", "local"]
+}

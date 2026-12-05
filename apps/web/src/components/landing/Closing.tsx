@@ -71,7 +71,7 @@ export function Closing() {
           <CurioWordmark size="sm" />
         </div>
         <nav className="type-caption flex items-center gap-5 text-muted-foreground">
-          <Link href="/docs/clients" className="hover:text-foreground">
+          <Link href="/docs" className="hover:text-foreground">
             Agents
           </Link>
           <Link href="/privacy" className="hover:text-foreground">

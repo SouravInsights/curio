@@ -7,7 +7,9 @@
     "BETTER_AUTH_SECRET",
     "BETTER_AUTH_URL",
     "BETTER_AUTH_TRUSTED_ORIGINS",
-    "NEXT_PUBLIC_APP_URL"
+    "NEXT_PUBLIC_APP_URL",
+    "RESEND_API_KEY",
+    "CURIO_FROM_EMAIL"
   ],
   "tasks": {
     "build": {

@@ -1,77 +1,57 @@
 ---
-title: Connect an agent
-description: Give Claude, ChatGPT, Cursor, Codex or pi access to your Curio library.
+title: Overview
+description: Connect an agent to everything you have read.
 ---
 
-Curio speaks MCP. Point an agent at it and it can search everything you have saved, read a
-passage, quote the exact lines back, and write to the library: highlights, notes, connections,
-reading state.
+Curio speaks MCP, the standard way assistants connect to your other apps. Point one at your
+library and it can search everything you saved, read a passage, quote the exact lines back, and
+write to the library: highlights, notes, connections, reading state.
 
 <ClientLogos />
 
 <ConnectButtons />
 
-Claude and ChatGPT connect in one click. Everything else uses a key, below.
+## Get started in a minute
 
-<Steps>
-<Step>
-### Create an API key
+Add Curio to the assistant you use. Each connector has its own address, so the access token is
+bound to that one client.
 
-In Curio, open **Settings → Agents** and press **Create key**. Copy it then: the key is shown
-once, and only a hash is kept.
+| Client | Server URL |
+| :--- | :--- |
+| Claude | `https://mcp.heycurio.app/claude` |
+| ChatGPT | `https://mcp.heycurio.app/chatgpt` |
+| Local agents | `https://mcp.heycurio.app/mcp` |
 
-Deleting a key later stops that one agent and leaves you signed in everywhere else.
-</Step>
-
-<Step>
-### Add it to your agent
-
-Give the client the endpoint and the key.
-
-```json
-{
-  "mcpServers": {
-    "curio": {
-      "url": "https://mcp.heycurio.app/mcp",
-      "headers": { "Authorization": "Bearer curio_…" }
-    }
-  }
-}
-```
-
-[Set it up in your client](/docs/clients) has the exact steps for each one.
-</Step>
-
-<Step>
-### Ask it something
-
-> What did I read about minimalism? Quote the lines.
-
-The answer comes back with line spans, so a client that renders citations can open the exact
-lines rather than describe them.
-</Step>
-</Steps>
-
-<Callout type="info">
-Running Curio yourself? A local client needs no key and no network. See [CLI](/docs/cli).
-</Callout>
+You need a Curio account. Most clients sign in through OAuth: they send you to Curio, you sign in
+and allow access, and there is no key to copy.
 
 ## What the agent can do
 
-<Cards>
-  <Card title="Search the library" description="Meaning and literal text, fused. Returns passages with line spans." />
-  <Card title="Read a passage" description="Open an exact line span, or read around one." />
-  <Card title="Search your marks" description="Your own highlights and notes, by document or by text." />
-  <Card title="Write back" description="Save a highlight, a note, a whole document. Draw a connection. Set reading state." />
-  <Card title="Plan the day" description="One piece to read and one highlight to remember, with the reason." />
-  <Card title="Follow a playbook" description="Eleven reading skills, from triage to a long-form book review." />
-</Cards>
+- Search your library by meaning and by literal text, and get the passages that matched.
+- Read a passage by line span, or read around one.
+- Search your own highlights and notes.
+- Add a link and read it: fetch, extract, classify, summarise, embed.
+- Write back: save a highlight, a note, a whole document; draw a connection; set reading state.
+- Plan the day, and quiz you from your marks.
+
+## How it works
+
+Two things make the answers trustworthy.
+
+**Retrieval is the only source.** The agent may only cite what a tool returned. The app renders
+citations from tool output, never from the model's prose, so a document or a line that retrieval
+did not return cannot appear as a source.
+
+**Every result carries a citation.** A passage comes back as `{ documentId, startLine, endLine }`.
+A client that renders citations can open the exact lines rather than describe them.
 
 ## Next
 
 <Cards>
-  <Card title="Set it up in your client" href="/docs/clients" description="Claude, ChatGPT, Cursor, Claude Code, Codex, pi." />
-  <Card title="MCP reference" href="/docs/mcp" description="Every tool and skill, and what each one returns." />
-  <Card title="HTTP API" href="/docs/api" description="The same operations over REST, with the same key." />
-  <Card title="When it does not work" href="/docs/troubleshoot" description="The failures that actually happen, and the fix for each." />
+  <Card title="Claude" href="/docs/connectors/claude" description="The directory, a custom connector, and what Claude asks for." />
+  <Card title="ChatGPT" href="/docs/connectors/chatgpt" description="The plugin directory, or a custom MCP server." />
+  <Card title="Local agents" href="/docs/connectors/local" description="Cursor, Claude Code, Codex, Cline, VS Code and pi." />
+  <Card title="Example prompts" href="/docs/go-deeper/examples" description="What to ask once it is connected." />
+  <Card title="Tools reference" href="/docs/go-deeper/tools" description="Every tool, and whether it reads or writes." />
+  <Card title="Sign-in and permissions" href="/docs/go-deeper/permissions" description="What access means, and how to take it back." />
 </Cards>
