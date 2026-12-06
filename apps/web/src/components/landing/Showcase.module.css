@@ -396,6 +396,21 @@
   outline-offset: 2px;
 }
 
+.agentCli {
+  max-width: 520px;
+  margin: 18px 0 0;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.875rem;
+}
+
+.agentCli code {
+  padding: 1px 6px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-xs);
+  background: hsl(var(--foreground) / 0.05);
+  color: hsl(var(--foreground));
+}
+
 .agentLinks {
   display: flex;
   flex-wrap: wrap;

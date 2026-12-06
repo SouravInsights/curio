@@ -297,6 +297,9 @@ function Agents() {
               <ArrowUpRight size={15} aria-hidden="true" />
             </a>
           </div>
+          <p className={styles.agentCli}>
+            Or from the terminal: <code>npx @curioapp/cli</code>
+          </p>
         </div>
 
         <ul

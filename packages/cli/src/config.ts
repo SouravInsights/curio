@@ -22,7 +22,10 @@ export interface Config {
 }
 
 function configDir(): string {
-  const base = process.env.XDG_CONFIG_HOME || join(homedir(), ".config");
+  const base =
+    process.env.XDG_CONFIG_HOME ??
+    (process.platform === "win32" ? process.env.APPDATA : undefined) ??
+    join(homedir(), ".config");
   return join(base, "curio");
 }
 
