@@ -9,22 +9,9 @@ description: Cursor, Claude Code, Codex, Cline, VS Code and pi.
 https://mcp.heycurio.app/mcp
 ```
 
-One command writes the config for Cursor, VS Code, Cline, Claude Code, Codex and Claude Desktop:
-
-```bash
-curio mcp install cursor    # or claude, vscode, cline, claude-code, codex
-```
-
-OAuth is the default: no key, and the client opens a browser to sign you in and consent the first
-time. Pass `--token curio_…`, or set `CURIO_TOKEN`, to use an API key instead. A client that only
-speaks stdio gets a bridge:
-
-```bash
-curio mcp install stdio     # prints an mcp-remote config
-```
-
-Every client below can also be set up by hand. Each points at the server URL, and each does OAuth
-on its own if you give it no key.
+Point your client at it. Auth is OAuth, so the client opens a browser once to sign you in and
+consent, and there is no key to paste. Add it from the client's own MCP settings, or with the
+block for your client below.
 
 ## Plugin marketplaces
 
@@ -126,14 +113,13 @@ Open the MCP panel and add a server, or put this in the user `mcp.json`:
 ## API keys
 
 A client that cannot open a browser uses a key from **Settings → Agents**. Create one, then send it
-as a bearer token:
+as a bearer token instead of OAuth:
 
 ```
 Authorization: Bearer curio_…
 ```
 
-`curio mcp install <client> --token curio_…` writes a config that uses a key instead of OAuth. For
-a stdio-only client, the `mcp-remote` bridge takes the header:
+For a stdio-only client, the `mcp-remote` bridge takes the header:
 
 ```bash
 npx -y mcp-remote https://mcp.heycurio.app/mcp --header "Authorization: Bearer curio_…"
@@ -141,21 +127,32 @@ npx -y mcp-remote https://mcp.heycurio.app/mcp --header "Authorization: Bearer c
 
 ## pi
 
-pi has no MCP on purpose. It reaches a library through the CLI, or through the reading skills,
-which are plain markdown and install the same way they do in Claude Code:
+pi reads MCP servers from `.pi/mcp.json` in a project, or `~/.pi/agent/mcp.json` for every project.
+Add:
 
-```bash
-curio search "how do exit animations work"
-curio ask "what did I read about SQLite WAL mode?" --skill triage
+```json
+{
+  "mcpServers": {
+    "curio": {
+      "url": "https://mcp.heycurio.app/mcp",
+      "description": "Search, read and cite your Curio reading library"
+    }
+  }
+}
 ```
 
-The skills also install into any agent that reads a `skills/` directory, so pi gets the playbooks
-without the protocol.
+pi signs in with OAuth on the first connection. The repo also carries this file at `.pi/mcp.json`,
+and the reading skills, which are plain markdown.
 
 ## Running Curio yourself
 
-If the library is on your own machine, the stdio server needs no key and no network. Any client
-that can launch a process can use it:
+If you run the Curio repo, the stdio server needs no key and no network:
+
+```bash
+bun run mcp
+```
+
+Point a client at it:
 
 ```json
 {

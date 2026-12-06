@@ -61,8 +61,8 @@ claude plugin install curio@curio-plugins
 # Codex (free, no review)
 codex plugin marketplace add SouravInsights/curio
 
-# Local agents, one command writes the config
-curio mcp install cursor    # or claude, vscode, cline, claude-code, codex, stdio
+# Local agents: add the server URL to the client, sign in with OAuth.
+# The repo has `curio mcp install <client>` too, but it is not published yet.
 ```
 
 ## Where each surface stands

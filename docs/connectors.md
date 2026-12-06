@@ -127,18 +127,18 @@ renders it, and posts `{ accept, oauth_query }`. No client secret is involved.
 ## Local agents
 
 OAuth does not fit a terminal or a desktop app: no browser, no callback. These
-keep the bearer key, and get a shorter path to install it.
+add the server URL and sign in with a key instead.
 
 | Client | Install |
 | :--- | :--- |
 | Cursor | deeplink `cursor://anysphere.cursor-deeplink/mcp/install?...` |
 | VS Code | deeplink `vscode:mcp/install?...` |
-| Claude Desktop, Codex, Cline, pi | `curio mcp install <client>` writes the config |
+| Claude Desktop, Codex, Cline, pi | add the server URL, send the key as a bearer token |
 | stdio-only clients | `npx mcp-remote https://mcp.heycurio.app/mcp` with the key |
 
-`curio mcp install` reads the key from the environment or prompts, writes the
-right file for the client, and prints what it changed. One command, no JSON to
-hand-edit.
+Most local clients now also do OAuth, so the URL alone is often enough. The repo
+has a `curio mcp install <client>` command that writes the config for the common
+ones, but it is not published yet, so it only works from a checkout.
 
 ## Data model
 

@@ -284,20 +284,8 @@ function Agents() {
           </h2>
           <p className={styles.agentBody}>
             The same library, open to the tools you already use. Search it,
-            quote it, and add to it.
-          </p>
-          <div className={styles.agentCtas}>
-            <a className={styles.agentCta} href={CLAUDE_CONNECT}>
-              Connect to Claude
-            </a>
-            <a className={styles.agentCta} href={CHATGPT_CONNECT}>
-              Connect to ChatGPT
-            </a>
-          </div>
-          <p className={styles.agentHint}>
-            One click, no API key. For Cursor, VS Code and Cline, run{" "}
-            <code>curio mcp install &lt;client&gt;</code> or read the{" "}
-            <a href="/docs/connectors/local">setup guide</a>.
+            quote it, and add to it. Claude and ChatGPT connect from their own
+            directories; the rest take a URL and sign in once.
           </p>
           <div className={styles.agentLinks}>
             <a href="/docs">

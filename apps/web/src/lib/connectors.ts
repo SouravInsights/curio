@@ -5,10 +5,9 @@
  * Web connectors (Claude, ChatGPT) install in one click from the client's
  * directory. The listing URLs are blank until review clears; until then the
  * button falls back to the setup guide, which has the manual steps. Local
- * agents use `curio mcp install <client>` instead. See `docs/connectors.md`.
+ * agents add the server URL and sign in with OAuth. See `docs/connectors.md`.
  */
 export const MCP_URL = "https://mcp.heycurio.app/mcp";
-export const SETUP_GUIDE = "/docs";
 
 /**
  * The connector URL each directory entry points at, the Cardboard pattern: one
