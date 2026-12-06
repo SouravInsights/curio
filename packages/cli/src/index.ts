@@ -3,10 +3,15 @@ import { Command } from "commander";
 import pkg from "../package.json";
 import { clearConfig, configPath, readConfig, requireToken, writeConfig } from "./config";
 import { api } from "./client";
+import { openBrowser } from "./browser";
+import { completionScript } from "./completions";
 import { deviceLogin } from "./device";
+import { doctor } from "./doctor";
 import { installMcp } from "./mcp";
 import { MarkdownStream, excerpt, renderMarkdown } from "./markdown";
+import { resolveDocument } from "./refs";
 import { c, fail, note, plural, spinner, success } from "./ui";
+import { checkForUpdate } from "./update";
 
 const program = new Command();
 
@@ -38,7 +43,7 @@ program
   .description("Forget the stored token")
   .action(() => {
     clearConfig();
-    success(`signed out`);
+    success("signed out");
     note(`removed ${configPath()}`);
   });
 
@@ -61,20 +66,14 @@ program
   .option("--json", "print raw JSON")
   .action(async (query: string, opts: Record<string, string | boolean | undefined>) => {
     requireToken();
-    const spin = spinner("searching");
-    let hits;
-    try {
-      hits = await api().search.query({
+    const hits = await withSpinner("searching", () =>
+      api().search.query({
         q: query,
         mode: opts.mode as "hybrid" | "semantic" | "exact",
         kind: opts.kind as string | undefined,
         limit: Number(opts.limit),
-      });
-    } catch (error) {
-      spin.stop();
-      throw error;
-    }
-    spin.stop();
+      }),
+    );
 
     if (opts.json) {
       console.log(JSON.stringify(hits, null, 2));
@@ -85,13 +84,12 @@ program
       return;
     }
     for (const hit of hits) {
-      console.log(`${c.bold(hit.title)} ${c.gray(`#${hit.documentId}`)}`);
+      console.log(c.bold(hit.title));
       if (hit.url) console.log(c.cyan(hit.url));
       console.log();
       for (const passage of hit.passages) {
         const span = c.gray(`${passage.startLine}-${passage.endLine}`.padEnd(8));
-        const body = excerpt(passage.content);
-        console.log(`  ${span} ${body}`);
+        console.log(`  ${span} ${excerpt(passage.content)}`);
       }
       console.log();
     }
@@ -119,18 +117,28 @@ program
 
 program
   .command("read")
-  .argument("<id>", "document id, from search or library")
+  .argument("<ref>", "a URL, a phrase, or a document number")
   .description("Print a saved piece as rendered markdown")
-  .action(async (id: string) => {
+  .action(async (ref: string) => {
     requireToken();
-    const [detail, body] = await Promise.all([
-      api().documents.get(Number(id)),
-      api().documents.body(Number(id)),
-    ]);
-    console.log(`${c.bold(detail.title)}`);
-    if (detail.url) console.log(c.cyan(detail.url));
+    const doc = await resolveDocument(ref);
+    const body = await api().documents.body(doc.id);
+    console.log(c.bold(doc.title));
+    if (doc.url) console.log(c.cyan(doc.url));
     console.log();
     console.log(body.markdown ? renderMarkdown(body.markdown) : c.dim("No stored text."));
+  });
+
+program
+  .command("open")
+  .argument("<ref>", "a URL, a phrase, or a document number")
+  .description("Open a saved piece in your browser")
+  .action(async (ref: string) => {
+    requireToken();
+    const doc = await resolveDocument(ref);
+    if (!doc.url) fail(`"${doc.title}" has no URL to open.`);
+    openBrowser(doc.url);
+    success(`opened ${c.bold(doc.title)}`);
   });
 
 program
@@ -140,16 +148,10 @@ program
   .option("--kind <kind>", "article, book, newsletter, ...")
   .action(async (url: string, opts: { kind?: string }) => {
     requireToken();
-    const spin = spinner("reading and embedding");
-    try {
-      const doc = await api().documents.create({ url, kind: opts.kind });
-      spin.stop(
-        `${c.green("✓")} ${doc.created ? "saved" : "already in the library"} ${c.gray(`· document ${doc.id}`)}`,
-      );
-    } catch (error) {
-      spin.stop();
-      throw error;
-    }
+    const doc = await withSpinner("reading and embedding", () =>
+      api().documents.create({ url, kind: opts.kind }),
+    );
+    success(`${doc.created ? "saved" : "already in the library"} ${c.gray(`· ${url}`)}`);
   });
 
 program
@@ -173,6 +175,17 @@ program
       console.log(`${c.gray(item.kind.padEnd(11))} ${item.title}`);
     }
   });
+
+program
+  .command("doctor")
+  .description("Check the config, the token and the API")
+  .action(() => doctor());
+
+program
+  .command("completions")
+  .argument("<shell>", "bash, zsh or fish")
+  .description("Print a completion script")
+  .action((shell: string) => console.log(completionScript(shell, program)));
 
 const mcp = program.command("mcp").description("Connect local agents over MCP");
 
@@ -198,16 +211,33 @@ Examples:
   ${c.dim("$")} curio login
   ${c.dim("$")} curio search "minimalism" --mode exact
   ${c.dim("$")} curio ask "what did I highlight about pricing?"
+  ${c.dim("$")} curio read "first principles"
   ${c.dim("$")} curio save https://fs.blog/first-principles/
   ${c.dim("$")} curio mcp install cursor
 
-Set ${c.bold("CURIO_TOKEN")} to skip login (CI), or ${c.bold("CURIO_API_URL")} to point at another API.
+Set ${c.bold("CURIO_TOKEN")} to skip login (CI), ${c.bold("CURIO_API_URL")} to point at another API,
+or ${c.bold("CURIO_NO_UPDATE_CHECK")} to silence the version notice.
 `,
 );
 
-program.parseAsync(process.argv).catch((error: unknown) => {
+async function main(): Promise<void> {
+  await checkForUpdate();
+  await program.parseAsync(process.argv);
+}
+
+main().catch((error: unknown) => {
   fail(error instanceof Error ? error.message : String(error));
 });
+
+/** Run something with a spinner, clearing it whether it resolves or throws. */
+async function withSpinner<T>(label: string, run: () => Promise<T>): Promise<T> {
+  const spin = spinner(label);
+  try {
+    return await run();
+  } finally {
+    spin.stop();
+  }
+}
 
 /**
  * Read an AI SDK UI-message SSE stream and forward the text deltas.

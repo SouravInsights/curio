@@ -1,0 +1,45 @@
+name: Binaries
+
+# A standalone `curio` per platform, attached to the GitHub release Changesets
+# creates. No Node, no npm, no network at run time: `bun build --compile` embeds
+# a Bun runtime. This is also what a Homebrew formula would point at.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - target: bun-darwin-arm64
+            name: curio-darwin-arm64
+          - target: bun-darwin-x64
+            name: curio-darwin-x64
+          - target: bun-linux-x64
+            name: curio-linux-x64
+          - target: bun-linux-arm64
+            name: curio-linux-arm64
+          - target: bun-windows-x64
+            name: curio-windows-x64.exe
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.0
+
+      - run: bun install --frozen-lockfile
+
+      - name: Compile ${{ matrix.name }}
+        run: bun build --compile --minify packages/cli/src/index.ts --target=${{ matrix.target }} --outfile ${{ matrix.name }}
+
+      - name: Attach to the release
+        run: gh release upload "${{ github.event.release.tag_name }}" "${{ matrix.name }}" --clobber
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

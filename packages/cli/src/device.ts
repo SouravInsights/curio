@@ -1,5 +1,5 @@
-import { spawn } from "node:child_process";
 import { authOrigin } from "./config";
+import { openBrowser } from "./browser";
 import { c, fail, spinner, success } from "./ui";
 
 /**
@@ -23,19 +23,6 @@ interface CodeResponse {
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-/** Open a URL in the browser, best effort. A failure is not fatal. */
-function openBrowser(url: string): void {
-  const command =
-    process.platform === "darwin" ? "open" : process.platform === "win32" ? "start" : "xdg-open";
-  try {
-    spawn(command, [url], { stdio: "ignore", detached: true, shell: process.platform === "win32" })
-      .on("error", () => {})
-      .unref();
-  } catch {
-    // The reader has the URL printed above; opening is a convenience.
-  }
-}
 
 /** Run the flow and return the session token, or exit with a reason. */
 export async function deviceLogin(): Promise<{ token: string }> {

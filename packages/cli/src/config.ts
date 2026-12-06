@@ -17,6 +17,8 @@ export interface Config {
   apiUrl?: string;
   authUrl?: string;
   email?: string;
+  latestVersion?: string;
+  updateCheckedAt?: number;
 }
 
 function configDir(): string {
