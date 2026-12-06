@@ -1,13 +1,8 @@
 name: Binaries
 
 # A standalone `curio` per platform, attached to the GitHub release Changesets
-# creates, plus the Homebrew formula that installs them. No Node, no npm, no
-# network at run time: `bun build --compile` embeds a Bun runtime.
-#
-# The formula is generated here, never hand-edited, so its version and hashes
-# cannot drift from the release. Pushing it to the tap needs a `TAP_TOKEN` secret:
-# a fine-grained PAT with `contents: write` on `SouravInsights/homebrew-tap`.
-# Without the secret the binaries still attach; only the tap push is skipped.
+# creates. No Node, no npm, no network at run time: `bun build --compile` embeds
+# a Bun runtime. Download the one for your machine from the release page.
 on:
   release:
     types: [published]
@@ -51,78 +46,3 @@ jobs:
             "${{ matrix.name }}.tar.gz" "${{ matrix.name }}.sha256" --clobber
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-  formula:
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - name: Generate the formula from the release assets
-        env:
-          TAG: ${{ github.event.release.tag_name }}
-        run: |
-          set -euo pipefail
-          VERSION="${TAG#v}"
-          BASE="https://github.com/SouravInsights/curio/releases/download/${TAG}"
-          sha() { curl -fsSL "${BASE}/$1.sha256"; }
-
-          cat > /tmp/curio.rb <<RUBY
-          class Curio < Formula
-            desc "Curio from the terminal: search, ask and save in your reading library"
-            homepage "https://heycurio.app"
-            version "${VERSION}"
-            license "MIT"
-
-            on_macos do
-              on_arm do
-                url "${BASE}/curio-darwin-arm64.tar.gz"
-                sha256 "$(sha curio-darwin-arm64)"
-              end
-              on_intel do
-                url "${BASE}/curio-darwin-x64.tar.gz"
-                sha256 "$(sha curio-darwin-x64)"
-              end
-            end
-
-            on_linux do
-              on_arm do
-                url "${BASE}/curio-linux-arm64.tar.gz"
-                sha256 "$(sha curio-linux-arm64)"
-              end
-              on_intel do
-                url "${BASE}/curio-linux-x64.tar.gz"
-                sha256 "$(sha curio-linux-x64)"
-              end
-            end
-
-            def install
-              bin.install "curio"
-            end
-
-            test do
-              assert_match "Usage: curio", shell_output("#{bin}/curio --help")
-            end
-          end
-          RUBY
-
-          sed -i 's/^          //' /tmp/curio.rb
-          cat /tmp/curio.rb
-
-      - name: Push to the tap
-        env:
-          TAP_TOKEN: ${{ secrets.TAP_TOKEN }}
-          TAG: ${{ github.event.release.tag_name }}
-        run: |
-          set -euo pipefail
-          if [ -z "${TAP_TOKEN}" ]; then
-            echo "No TAP_TOKEN secret; skipping the tap push."
-            exit 0
-          fi
-          git clone "https://x-access-token:${TAP_TOKEN}@github.com/SouravInsights/homebrew-tap.git" /tmp/tap
-          mkdir -p /tmp/tap/Formula
-          cp /tmp/curio.rb /tmp/tap/Formula/curio.rb
-          cd /tmp/tap
-          git add Formula/curio.rb
-          git -c user.name="github-actions[bot]" \
-              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-              commit -m "curio ${TAG#v}"
-          git push
