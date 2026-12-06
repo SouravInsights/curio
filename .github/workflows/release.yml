@@ -1,0 +1,57 @@
+name: Release
+
+# Changesets owns publishing. On a push to main it either opens a "Version
+# Packages" pull request that bumps versions and writes the changelog, or, when
+# that pull request is merged, publishes to npm.
+#
+# Publishing runs `npm publish --provenance`, not `bun publish`: Bun cannot emit
+# a provenance statement yet, and the attestation is worth the extra step. With
+# npm trusted publishing configured for the package, the OIDC token below is
+# enough; otherwise add an NPM_TOKEN secret.
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  id-token: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+
+      - run: bun install --frozen-lockfile
+
+      - name: Typecheck and build the CLI
+        run: |
+          bun run --filter @curioapp/cli typecheck
+          bun run --filter @curioapp/cli build
+
+      - uses: changesets/action@v1
+        with:
+          version: bun run version
+          publish: bun run release
+          commit: "chore: release packages"
+          title: "chore: release packages"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_CONFIG_PROVENANCE: "true"

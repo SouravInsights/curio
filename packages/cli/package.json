@@ -1,0 +1,48 @@
+{
+  "name": "@curioapp/cli",
+  "version": "0.0.0",
+  "description": "Curio from the terminal: search, ask and save in your reading library, and connect local agents over MCP.",
+  "type": "module",
+  "license": "MIT",
+  "homepage": "https://heycurio.app",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SouravInsights/curio.git",
+    "directory": "packages/cli"
+  },
+  "keywords": [
+    "curio",
+    "reading",
+    "highlights",
+    "notes",
+    "mcp",
+    "cli"
+  ],
+  "bin": {
+    "curio": "./dist/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "bun build src/index.ts --target=node --outfile dist/index.js --minify",
+    "dev": "bun run src/index.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@curio/api-client": "workspace:*",
+    "@types/node": "^22.10.0",
+    "commander": "^13.1.0",
+    "marked": "^18",
+    "marked-terminal": "^8",
+    "typescript": "^5"
+  }
+}
