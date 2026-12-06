@@ -10,10 +10,12 @@ import { join } from "node:path";
  */
 
 const DEFAULT_API = "https://api.heycurio.app";
+const DEFAULT_AUTH = "https://heycurio.app";
 
 export interface Config {
   token?: string;
   apiUrl?: string;
+  authUrl?: string;
   email?: string;
 }
 
@@ -51,6 +53,15 @@ export function token(): string | undefined {
 /** The API origin. `CURIO_API_URL` wins, so a self-hosted or local API works. */
 export function apiUrl(): string {
   return process.env.CURIO_API_URL || readConfig().apiUrl || DEFAULT_API;
+}
+
+/**
+ * The auth origin, where the device flow lives. This is the web app, not the
+ * API: the web serves `/api/auth/*`, so the session it mints is on the origin
+ * the reader signed in on.
+ */
+export function authOrigin(): string {
+  return process.env.CURIO_AUTH_URL || readConfig().authUrl || DEFAULT_AUTH;
 }
 
 export function requireToken(): string {

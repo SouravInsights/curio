@@ -16,7 +16,7 @@
  */
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { bearer, jwt } from "better-auth/plugins";
+import { bearer, deviceAuthorization, jwt } from "better-auth/plugins";
 import { mcp } from "@better-auth/mcp";
 import { cimd } from "@better-auth/cimd";
 import { fetchClientMetadataResource } from "@better-auth/cimd/node";
@@ -139,6 +139,12 @@ export const auth = betterAuth({
     cimd({
       fetchClientMetadataResource,
       metadataProfile: "mcp-2026-07-28",
+    }),
+    // The CLI signs in with the device flow: it shows a short code, the reader
+    // approves in the browser, and the CLI polls for a session token. No key to
+    // copy. See `packages/cli`.
+    deviceAuthorization({
+      verificationUri: `${env.BETTER_AUTH_URL}/device`,
     }),
   ],
   // Deletion is the reader's call, made from settings. The session is the proof;

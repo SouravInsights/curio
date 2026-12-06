@@ -176,6 +176,13 @@
       "when": 1796419106799,
       "tag": "0024_burly_killer_shrike",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796571648116,
+      "tag": "0025_legal_eternals",
+      "breakpoints": true
     }
   ]
 }

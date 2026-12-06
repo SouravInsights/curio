@@ -4,10 +4,18 @@ name: Release
 # Packages" pull request that bumps versions and writes the changelog, or, when
 # that pull request is merged, publishes to npm.
 #
-# Publishing runs `npm publish --provenance`, not `bun publish`: Bun cannot emit
-# a provenance statement yet, and the attestation is worth the extra step. With
-# npm trusted publishing configured for the package, the OIDC token below is
-# enough; otherwise add an NPM_TOKEN secret.
+# Auth is npm trusted publishing (OIDC), so there is no long-lived token. Two
+# things have to be true for it to work:
+#
+#   1. npmjs.com -> the package -> Settings -> Trusted Publisher is set to
+#      GitHub Actions with: owner `SouravInsights`, repository `curio`, workflow
+#      `release.yml`. The `repository` field in packages/cli/package.json must
+#      name the same repo, which it does.
+#   2. This job holds `id-token: write`, and npm is 11.5.1 or newer; the
+#      setup-node copy is older, so it is upgraded below.
+#
+# `bun publish` cannot emit a provenance statement, so publishing runs `npm
+# publish` underneath, with `publishConfig.provenance` set in the package.
 on:
   push:
     branches: [main]
@@ -38,6 +46,9 @@ jobs:
           node-version: 22
           registry-url: https://registry.npmjs.org
 
+      - name: Use an npm that supports trusted publishing
+        run: npm install -g npm@latest
+
       - run: bun install --frozen-lockfile
 
       - name: Typecheck and build the CLI
@@ -53,5 +64,3 @@ jobs:
           title: "chore: release packages"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-          NPM_CONFIG_PROVENANCE: "true"

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 import { Command } from "commander";
-import { createInterface } from "node:readline/promises";
 import pkg from "../package.json";
 import { apiUrl, clearConfig, configPath, readConfig, requireToken, writeConfig } from "./config";
 import { api } from "./client";
+import { deviceLogin } from "./device";
 import { installMcp } from "./mcp";
 import { MarkdownStream, excerpt, renderMarkdown } from "./markdown";
 import { c, fail, note, plural, spinner, success } from "./ui";
@@ -18,24 +18,18 @@ program
 
 program
   .command("login")
-  .description("Save an API key from Settings → Agents")
-  .option("--token <key>", "the API key, for scripts (skips the prompt)")
-  .addHelpText("after", "\nThe key is stored in ~/.config/curio/config.json, mode 0600.")
+  .description("Sign in from the browser")
+  .option("--token <key>", "use an API key from Settings → Agents instead")
+  .addHelpText("after", "\nThe token is stored in ~/.config/curio/config.json, mode 0600.")
   .action(async (opts: { token?: string }) => {
-    let key = opts.token ?? process.env.CURIO_TOKEN ?? "";
-    if (!key) {
-      const rl = createInterface({ input: process.stdin, output: process.stdout });
-      key = (await rl.question("Paste your Curio API key: ")).trim();
-      rl.close();
-    }
-    if (!key) fail("No key given.");
-    process.env.CURIO_TOKEN = key;
+    const value = opts.token ?? process.env.CURIO_TOKEN ?? (await deviceLogin()).token;
+    process.env.CURIO_TOKEN = value;
     try {
       const me = await api().me.get();
-      writeConfig({ ...readConfig(), token: key, email: me.email });
+      writeConfig({ ...readConfig(), token: value, email: me.email });
       success(`signed in as ${c.bold(me.email)}`);
     } catch {
-      fail("That key was rejected. Check it in Settings → Agents.");
+      fail("That credential was rejected.");
     }
   });
 
