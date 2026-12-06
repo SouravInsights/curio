@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { Command } from "commander";
 import pkg from "../package.json";
-import { apiUrl, clearConfig, configPath, readConfig, requireToken, writeConfig } from "./config";
+import { clearConfig, configPath, readConfig, requireToken, writeConfig } from "./config";
 import { api } from "./client";
 import { deviceLogin } from "./device";
 import { installMcp } from "./mcp";

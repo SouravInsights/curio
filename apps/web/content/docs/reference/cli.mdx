@@ -1,66 +1,85 @@
 ---
 title: CLI
-description: The same engine from a shell, for a machine that has the checkout.
+description: Curio from the terminal, on any machine with an account.
 ---
 
-The `curio` command is not a client of the API. It imports the pipeline and talks to Postgres
-itself, which is why it needs the database URL and a model key, and why it is for a machine that
-has the checkout rather than for everyone.
-
-Three things use it:
-
-- **The scheduled briefing.** `curio plan --watch --deliver` is a long-running service on the
-  machine that hosts the library. That is the same code path the app's plan comes from.
-- **A self-hoster.** Anything you would script, you can script: import a reading list on a cron,
-  rebuild the pending queue, ask a question and pipe the answer somewhere.
-- **An agent with a shell and no MCP.** pi has no MCP on purpose, so the CLI is how it reaches a
-  library.
-
-## Getting the command
-
 ```bash
-cd packages/core && bun link     # puts `curio` on your PATH
+npx @curioapp/cli login
+npx @curioapp/cli search "minimalism"
+npx @curioapp/cli ask "what did I highlight about pricing?"
 ```
 
-Or, from the repo root, without linking anything:
+Install it once and the command is just `curio`:
 
 ```bash
-bun run cli <command>
+npm install -g @curioapp/cli
+curio login
 ```
 
-Either way it reads the checkout's `.env`, so it runs against the library that checkout is
-configured for.
+It is a thin client over the API, so it works on any machine. No checkout, no database, no
+running the app yourself.
 
-<Callout type="info">
-One library is not the same as one account. `curio` acts on `CURIO_LIBRARY_ID`, or on the first
-library it finds. On a machine with more than one, set it.
-</Callout>
+## Signing in
+
+`curio login` opens the browser. It prints a short code, you approve it at
+`https://heycurio.app/device`, and the terminal is signed in. Nothing is copied around.
+
+```bash
+curio login                 # browser, the device flow
+curio login --token curio_… # an API key from Settings → Agents, for scripts
+curio logout
+curio whoami
+```
+
+The token is stored at `~/.config/curio/config.json`, mode `0600`.
+
+For CI, skip the file and pass the key through the environment:
+
+```bash
+CURIO_TOKEN=curio_… curio search "attention"
+CURIO_API_URL=http://localhost:8787 curio library   # a local or self-hosted API
+```
 
 ## Commands
 
 | Command | What it does |
 | :--- | :--- |
-| `curio search <query>` | Hybrid search from the terminal. `--exact` for a literal phrase, `--limit` for more than eight. |
-| `curio ask <question>` | One question through the real model, the real tools and the real prompt. `--skill triage` runs a playbook. |
-| `curio plan` | Write today's plan and print it. `--force` rewrites it, `--deliver` also emails it, `--watch` keeps it running. |
-| `curio import <file>` | Bookmarks, Readwise CSV, Kindle clippings, markdown. `--no-build` skips the read. |
-| `curio skills` | List the reading playbooks. |
-| `curio skill <name>` | Print one, so you can read what the agent will follow. |
-| `curio report` | The state of the library: how many, how many unread, how many pending. |
-| `curio mcp` | Speak MCP over stdio, for a client on the same machine. |
+| `curio search <query>` | Everything you have read, by meaning and by text. `--mode hybrid\|semantic\|exact`, `--kind`, `--limit`, `--json`. |
+| `curio ask <question>` | The agent, streamed. The answer cites the lines it used. |
+| `curio read <id>` | One saved piece, as rendered markdown. |
+| `curio save <url>` | Add a link. Curio fetches, reads and embeds it. |
+| `curio library` | Recent reading. `--kind`, `--state`, `--limit`. |
+| `curio mcp install <client>` | Write the MCP config for a local agent. |
+| `curio mcp list` | The clients the installer knows. |
 
-## What it is good for
+## MCP
 
-`curio ask` is the honest test of the whole thing. If the agent answers badly there, it answers
-badly everywhere, because there is one prompt and one tool set behind the app, the CLI and MCP.
-
-```bash
-curio ask "what did I read about SQLite WAL mode?" --skill brief
-```
-
-Because it is a normal command, it composes:
+The same server the web connectors use is at `https://mcp.heycurio.app/mcp`. One command writes the
+config for a local client:
 
 ```bash
-curio search "exit animations" --limit 20 | grep -c lines
-curio report | jq .pending
+curio mcp install cursor    # or claude, cline, vscode, pi, claude-code, codex
+curio mcp install claude --print   # show it without writing
 ```
+
+Auth is OAuth, so there is no key to paste. A client that cannot open a browser takes `--token`,
+or the `stdio` form:
+
+```bash
+curio mcp install stdio     # prints an mcp-remote bridge
+```
+
+## Composing
+
+Because it is a normal command, it pipes:
+
+```bash
+curio search "exit animations" --json | jq '.[].documentId'
+curio library --limit 5
+```
+
+<Callout type="info">
+Running Curio yourself, on a machine with the checkout? That harness is a different binary:
+`bun run cli` imports the pipeline and talks to Postgres directly, with commands like `plan`,
+`import` and `report`. See the repo's `docs/harness.md`.
+</Callout>

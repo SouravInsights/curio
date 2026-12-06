@@ -35,6 +35,9 @@ jobs:
       - name: Lint
         run: bun run lint
 
+      - name: Test
+        run: bun run --filter '@curioapp/cli' test
+
       # `next build` collects page data for /api/auth/[...all], which imports the
       # database module. The build needs the variable to exist, not a database.
       - name: Build

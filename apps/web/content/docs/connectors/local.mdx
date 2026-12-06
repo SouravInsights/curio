@@ -9,9 +9,19 @@ description: Cursor, Claude Code, Codex, Cline, VS Code and pi.
 https://mcp.heycurio.app/mcp
 ```
 
-Point your client at it. Auth is OAuth, so the client opens a browser once to sign you in and
-consent, and there is no key to paste. Add it from the client's own MCP settings, or with the
-block for your client below.
+One command writes the config for the common local clients:
+
+```bash
+npx @curioapp/cli mcp install cursor   # or claude, cline, vscode, pi, claude-code, codex
+```
+
+Or point your client at the server URL yourself, from its MCP settings. Auth is OAuth, so the
+client opens a browser once to sign you in and consent. No key to paste.
+
+<Callout type="info">
+The [CLI](/docs/reference/cli) is also a full client: `curio search`, `curio ask`, `curio read`,
+`curio save`. `npx @curioapp/cli login` signs it in.
+</Callout>
 
 ## Plugin marketplaces
 

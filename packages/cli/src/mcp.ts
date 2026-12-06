@@ -23,8 +23,15 @@ type JsonClient = {
   entry: (url: string, key: string) => Record<string, unknown>;
 };
 
-const home = homedir();
-const appData = process.env.APPDATA ?? join(home, "AppData", "Roaming");
+/**
+ * The home directory.
+ *
+ * Read from the environment rather than `os.homedir()`, which Bun resolves once
+ * per process: a test that points `HOME` at a temp dir needs the write to follow
+ * it, and a user who moves a dotfile can override it too.
+ */
+const home = () => process.env.HOME ?? process.env.USERPROFILE ?? homedir();
+const appData = () => process.env.APPDATA ?? join(home(), "AppData", "Roaming");
 const isMac = process.platform === "darwin";
 const isWin = process.platform === "win32";
 
@@ -36,16 +43,16 @@ const JSON_CLIENTS: Record<string, JsonClient> = {
     label: "Claude Desktop",
     path: () =>
       isMac
-        ? join(home, "Library", "Application Support", "Claude", "claude_desktop_config.json")
+        ? join(home(), "Library", "Application Support", "Claude", "claude_desktop_config.json")
         : isWin
-          ? join(appData, "Claude", "claude_desktop_config.json")
-          : join(home, ".config", "Claude", "claude_desktop_config.json"),
+          ? join(appData(), "Claude", "claude_desktop_config.json")
+          : join(home(), ".config", "Claude", "claude_desktop_config.json"),
     root: "mcpServers",
     entry: (url, key) => ({ url, ...auth(key) }),
   },
   cursor: {
     label: "Cursor",
-    path: () => join(home, ".cursor", "mcp.json"),
+    path: () => join(home(), ".cursor", "mcp.json"),
     root: "mcpServers",
     entry: (url, key) => ({ url, ...auth(key) }),
   },
@@ -53,8 +60,8 @@ const JSON_CLIENTS: Record<string, JsonClient> = {
     label: "Cline",
     path: () =>
       isMac
-        ? join(home, "Library", "Application Support", "Code", "User", "globalStorage", "saoudrizwan.claude-dev", "settings", "cline_mcp_settings.json")
-        : join(home, ".config", "Code", "User", "globalStorage", "saoudrizwan.claude-dev", "settings", "cline_mcp_settings.json"),
+        ? join(home(), "Library", "Application Support", "Code", "User", "globalStorage", "saoudrizwan.claude-dev", "settings", "cline_mcp_settings.json")
+        : join(home(), ".config", "Code", "User", "globalStorage", "saoudrizwan.claude-dev", "settings", "cline_mcp_settings.json"),
     root: "mcpServers",
     entry: (url, key) => ({ type: "streamableHttp", url, ...auth(key) }),
   },
@@ -62,16 +69,16 @@ const JSON_CLIENTS: Record<string, JsonClient> = {
     label: "VS Code",
     path: () =>
       isMac
-        ? join(home, "Library", "Application Support", "Code", "User", "mcp.json")
+        ? join(home(), "Library", "Application Support", "Code", "User", "mcp.json")
         : isWin
-          ? join(appData, "Code", "User", "mcp.json")
-          : join(home, ".config", "Code", "User", "mcp.json"),
+          ? join(appData(), "Code", "User", "mcp.json")
+          : join(home(), ".config", "Code", "User", "mcp.json"),
     root: "servers",
     entry: (url, key) => ({ type: "http", url, ...auth(key) }),
   },
   pi: {
     label: "pi",
-    path: () => join(home, ".pi", "agent", "mcp.json"),
+    path: () => join(home(), ".pi", "agent", "mcp.json"),
     root: "mcpServers",
     entry: (url, key) => ({ url, ...auth(key), description: "Search, read and cite your Curio reading library" }),
   },
