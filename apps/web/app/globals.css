@@ -553,8 +553,9 @@ mark.hl {
   font-size: var(--text-title);
 }
 
-/* The chapter opener: the title, a short rule, then the text. */
-.reader-prose[data-book] [data-reader] > h1:first-child {
+/* The chapter opener: the title, a short rule, then the text. Each chapter
+   starts at the top of a fresh column, the way a book starts a chapter. */
+.reader-prose[data-book] [data-reader] > h1 {
   margin: 0 0 3rem;
   font-size: clamp(1.7rem, 1.3rem + 1.7vw, 2.4rem);
   font-weight: 600;
@@ -562,8 +563,14 @@ mark.hl {
   letter-spacing: -0.012em;
   text-align: center;
   text-wrap: balance;
+  break-inside: avoid;
 }
-.reader-prose[data-book] [data-reader] > h1:first-child::after {
+.reader-prose[data-book] [data-reader] > h1:not(:first-child) {
+  break-before: column;
+  margin-top: 0;
+  padding-top: 1rem;
+}
+.reader-prose[data-book] [data-reader] > h1::after {
   content: "";
   display: block;
   width: 2.5rem;

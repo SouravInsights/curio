@@ -237,6 +237,8 @@ export function Reader({
   if (bookReady) {
     return (
       <section className="relative flex h-full min-w-0 flex-col bg-background">
+        {/* On a phone the controls float over the page; on the desk the shell's
+            header holds them, and `renderToolbar` is false. */}
         {renderToolbar ? (
           <div className="absolute right-4 top-4 z-20 flex items-center gap-1 rounded-[var(--radius-card)] border border-border/60 bg-background/85 p-1 backdrop-blur">
             <ReaderToolbar
@@ -253,61 +255,24 @@ export function Reader({
           </div>
         ) : null}
 
-        <header className="flex shrink-0 items-center justify-between gap-4 border-b border-border/60 px-6 py-4">
-          <div className="min-w-0">
-            <h1 className="type-heading min-w-0 truncate">{doc.title || doc.externalId}</h1>
-            <p className="type-caption text-faint-foreground">
-              {[
-                doc.author || null,
-                `Chapter ${book.index + 1} of ${book.count}`,
-                chapterMinutes ? `~${chapterMinutes} min` : null,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
-          </div>
-          <Sheet open={contentsOpen} onOpenChange={setContentsOpen}>
-            <SheetTrigger asChild>
-              <Button variant="ghost" size="sm" className="shrink-0 gap-1.5 type-caption">
-                <ListBullets className="h-4 w-4" />
-                Contents
-              </Button>
-            </SheetTrigger>
-            <SheetContent
-              side="left"
-              className="flex w-[min(22rem,88vw)] flex-col gap-0 p-0 sm:max-w-[22rem]"
-            >
-              <header className="flex shrink-0 flex-col gap-0.5 border-b border-border px-5 py-4 pr-12">
-                <p className="type-heading min-w-0 truncate">{doc.title || doc.externalId}</p>
-                <p className="type-caption text-faint-foreground">
-                  Chapter {book.index + 1} of {book.count}
-                </p>
-              </header>
-              <div className="min-h-0 flex-1 overflow-y-auto p-2">
-                <BookContents
-                  sections={sections}
-                  current={book.index}
-                  onPick={(index) => {
-                    book.open(index);
-                    setContentsOpen(false);
-                  }}
-                />
-              </div>
-            </SheetContent>
-          </Sheet>
-        </header>
-
         <BookStage
-          markdown={body}
+          doc={doc}
+          sections={sections}
+          markdown={doc.markdown ?? ""}
           appearance={look}
-          annotations={annotations}
+          annotations={annotations.map((mark, index) => ({
+            id: index + 1,
+            rowId: mark.clientId,
+            quote: mark.quote,
+            occurrence: mark.occurrence,
+            hue: mark.hue,
+          }))}
           onCreate={onCreate}
           onRecolor={onRecolor}
           onDelete={onDelete}
           onShareQuote={onShareQuote}
           readerMarks={readerMarks}
           onToggleReaderHighlights={onToggleReaderHighlights}
-          book={book}
           onProgress={onProgress}
         />
       </section>

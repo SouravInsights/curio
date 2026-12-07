@@ -1,29 +1,33 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { CaretLeft, CaretRight } from "@phosphor-icons/react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { CaretLeft, CaretRight, ListBullets } from "@phosphor-icons/react";
 import {
   Highlight,
   type CreatePayload,
   type ReaderMark,
 } from "@curio/ui/components/highlight/highlight";
-import type { LocalAnnotation } from "@/local/db";
+import { Button } from "@curio/ui/components/button";
+import { Sheet, SheetContent, SheetTrigger } from "@curio/ui/components/ui/sheet";
+import { sliceLines } from "@curio/core/platform/text";
+import type { ReaderDoc } from "@/local/items";
+import type { BookSection } from "@/data/api";
 import { cn } from "@curio/ui/lib/utils";
 import { Markdown } from "./Markdown";
+import { BookContents } from "./BookContents";
 import { appearanceStyle, type Appearance } from "./ReaderAppearance";
-import type { Book } from "./use-book";
 
 /**
- * A book's page.
+ * A book's pages.
  *
- * A book is turned, not scrolled, so the chapter is set into columns that fill
- * the page's height and one page is shown at a time — two columns on a wide
- * screen, one on a narrow one. The page is a transform, so turning one slides
- * the columns across by exactly a page.
+ * A book is turned, not scrolled, so the **whole book** is set into columns that
+ * fill the page's height and one page shows at a time — two columns on a wide
+ * screen, one on a narrow one. Because the whole book is one flow, the page
+ * number is the book's, not the chapter's: "Page 4 of 293".
  *
- * The number of pages is measured, not guessed: the columns are made as wide as
- * the page needs, and how far the content overflows them is how many pages there
- * are. A resize, a new face or a size change re-measures.
+ * A chapter begins at the top of a column, so a chapter starts fresh. Where each
+ * one begins is measured from its heading, which is also how the header knows
+ * which chapter a page is in.
  */
 
 /** The page's side margins, in pixels, by the reader's choice. */
@@ -34,8 +38,11 @@ const MARGINS: Record<Appearance["margin"], number> = {
 };
 
 const GAP = 56;
+const WORDS_PER_MINUTE = 220;
 
 export function BookStage({
+  doc,
+  sections,
   markdown,
   appearance,
   annotations,
@@ -45,19 +52,20 @@ export function BookStage({
   onShareQuote,
   readerMarks,
   onToggleReaderHighlights,
-  book,
   onProgress,
 }: {
+  doc: ReaderDoc;
+  sections: BookSection[];
+  /** The book's whole text; the chapters are slices of it. */
   markdown: string;
   appearance: Appearance;
-  annotations: LocalAnnotation[];
+  annotations: Parameters<typeof Highlight>[0]["initialMarks"];
   onCreate: (payload: CreatePayload) => Promise<string | null>;
   onRecolor: (clientId: string, hue: number) => void;
   onDelete: (clientId: string) => void;
   onShareQuote: (payload: { quote: string; context: string }) => void;
   readerMarks: ReaderMark[];
   onToggleReaderHighlights?: () => void;
-  book: Book;
   onProgress?: (percent: number) => void;
 }) {
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -65,19 +73,24 @@ export function BookStage({
   const [page, setPage] = useState(0);
   const [pages, setPages] = useState(1);
   const [width, setWidth] = useState(0);
+  const [starts, setStarts] = useState<number[]>([]);
+  const [contentsOpen, setContentsOpen] = useState(false);
 
   const margin = MARGINS[appearance.margin] ?? MARGINS.medium;
 
-  /** How many pages the chapter makes, at the current page and type. */
+  // The kept chapters, one after another: the book as it is read.
+  const text = useMemo(
+    () => sections.map((section) => sliceLines(markdown, section.startLine, section.endLine)).join("\n\n"),
+    [sections, markdown],
+  );
+
+  /** How many pages the book makes, and where each chapter begins. */
   const measure = useCallback(() => {
     const viewport = viewportRef.current;
     const flow = containerRef.current;
     if (!viewport || !flow) return;
     const inner = viewport.clientWidth - margin * 2;
     if (inner <= 0) return;
-    // A page that reads: two columns when there is room for two, and a single
-    // column no wider than a comfortable line. The column is the page, so the
-    // page turn moves by exactly one.
     const fontSize = Number.parseFloat(getComputedStyle(flow).fontSize) || 17;
     const twoUp = appearance.columns === "two" && inner >= fontSize * 34;
     const perPage = twoUp ? 2 : 1;
@@ -87,18 +100,24 @@ export function BookStage({
     flow.style.columnWidth = `${column}px`;
     flow.style.columnGap = `${GAP}px`;
     flow.style.marginInline = twoUp ? "0" : "auto";
+
     const columns = Math.max(1, Math.round((flow.scrollWidth + GAP) / (column + GAP)));
     setWidth(pageWidth);
     setPages(Math.max(1, Math.ceil(columns / perPage)));
+
+    // Where each chapter starts: the column its heading lands in.
+    const headings = [...flow.querySelectorAll("h1")];
+    const pageOf = (element: Element) =>
+      Math.floor(Math.round(element.getBoundingClientRect().left - flow.getBoundingClientRect().left +
+        flow.scrollLeft) / (column + GAP) / perPage);
+    setStarts(headings.map(pageOf));
   }, [margin, appearance.columns]);
 
-  // Measure after the chapter, the type, or the page size changes. The second
-  // pass catches the reflow a web font causes once it arrives.
   useLayoutEffect(() => {
     measure();
     const raf = requestAnimationFrame(measure);
     return () => cancelAnimationFrame(raf);
-  }, [measure, markdown, appearance.font, appearance.scale]);
+  }, [measure, text, appearance.font, appearance.scale]);
 
   useLayoutEffect(() => {
     let live = true;
@@ -118,52 +137,20 @@ export function BookStage({
     return () => observer.disconnect();
   }, [measure]);
 
-  // A new chapter starts at its first page.
-  useEffect(() => {
-    setPage(0);
-  }, [markdown]);
-
-  const atLast = page >= pages - 1;
   const turn = useCallback(
-    (delta: 1 | -1) => {
-      if (delta === 1 && atLast) {
-        book.next();
-        return;
-      }
-      if (delta === -1 && page === 0) {
-        book.previous();
-        return;
-      }
-      setPage((current) => Math.min(Math.max(current + delta, 0), pages - 1));
-    },
-    [atLast, page, pages, book],
+    (delta: 1 | -1) => setPage((current) => Math.min(Math.max(current + delta, 0), pages - 1)),
+    [pages],
   );
-
-  // How far through the whole book this page is, which is what the reader's
-  // position stores.
-  const chapter = book.current;
-  const overall =
-    chapter && book.total > 0
-      ? Math.min(
-          1,
-          (chapter.startLine - 1 + ((page + 1) / pages) * (chapter.endLine - chapter.startLine + 1)) /
-            book.total,
-        )
-      : 0;
-
-  useEffect(() => {
-    onProgress?.(Math.round(overall * 100));
-  }, [overall, onProgress]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       const target = event.target as HTMLElement | null;
       if (target?.closest("input, textarea, [contenteditable='true']")) return;
-      if (event.key === "ArrowRight") {
+      if (event.key === "ArrowRight" || event.key === "PageDown") {
         event.preventDefault();
         turn(1);
-      } else if (event.key === "ArrowLeft") {
+      } else if (event.key === "ArrowLeft" || event.key === "PageUp") {
         event.preventDefault();
         turn(-1);
       }
@@ -174,8 +161,69 @@ export function BookStage({
 
   const touch = useRef<{ x: number; y: number } | null>(null);
 
+  // Which chapter the page is in: the last one that begins at or before it.
+  const chapter = useMemo(() => {
+    let at = 0;
+    for (let i = 0; i < starts.length; i++) if (starts[i]! <= page) at = i;
+    return at;
+  }, [starts, page]);
+
+  const current = sections[chapter];
+  const minutes = current?.wordCount ? Math.max(1, Math.round(current.wordCount / WORDS_PER_MINUTE)) : null;
+  const percent = pages > 1 ? Math.round((page / (pages - 1)) * 100) : 100;
+
+  useEffect(() => {
+    onProgress?.(percent);
+  }, [percent, onProgress]);
+
   return (
     <div className="book-page flex min-h-0 flex-1 flex-col" data-theme={appearance.theme}>
+      <header className="flex shrink-0 items-center justify-between gap-4 border-b border-border/60 px-6 py-4">
+        <div className="min-w-0">
+          <h1 className="type-heading min-w-0 truncate">{doc.title || doc.externalId}</h1>
+          <p className="type-caption text-faint-foreground">
+            {[
+              doc.author || null,
+              `Chapter ${chapter + 1} of ${sections.length}${
+                current?.title ? ` · ${current.title}` : ""
+              }`,
+              minutes ? `~${minutes} min` : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        </div>
+        <Sheet open={contentsOpen} onOpenChange={setContentsOpen}>
+          <SheetTrigger asChild>
+            <Button variant="ghost" size="sm" className="shrink-0 gap-1.5 type-caption">
+              <ListBullets className="h-4 w-4" />
+              Contents
+            </Button>
+          </SheetTrigger>
+          <SheetContent
+            side="left"
+            className="flex w-[min(22rem,88vw)] flex-col gap-0 p-0 sm:max-w-[22rem]"
+          >
+            <header className="flex shrink-0 flex-col gap-0.5 border-b border-border px-5 py-4 pr-12">
+              <p className="type-heading min-w-0 truncate">{doc.title || doc.externalId}</p>
+              <p className="type-caption text-faint-foreground">
+                Chapter {chapter + 1} of {sections.length}
+              </p>
+            </header>
+            <div className="min-h-0 flex-1 overflow-y-auto p-2">
+              <BookContents
+                sections={sections}
+                current={chapter}
+                onPick={(index) => {
+                  setPage(starts[index] ?? 0);
+                  setContentsOpen(false);
+                }}
+              />
+            </div>
+          </SheetContent>
+        </Sheet>
+      </header>
+
       <div
         ref={viewportRef}
         className="relative min-h-0 flex-1"
@@ -185,12 +233,12 @@ export function BookStage({
           touch.current = t ? { x: t.clientX, y: t.clientY } : null;
         }}
         onTouchEnd={(event) => {
-          const start = touch.current;
+          const from = touch.current;
           touch.current = null;
           const t = event.changedTouches[0];
-          if (!start || !t) return;
-          const dx = t.clientX - start.x;
-          const dy = t.clientY - start.y;
+          if (!from || !t) return;
+          const dx = t.clientX - from.x;
+          const dy = t.clientY - from.y;
           if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) turn(dx < 0 ? 1 : -1);
         }}
       >
@@ -205,23 +253,13 @@ export function BookStage({
             }}
           >
             <div data-reader>
-              <Markdown>{markdown}</Markdown>
+              <Markdown>{text}</Markdown>
             </div>
           </div>
         </div>
 
-        {/* The page-turn arrows, at the page's edges, where a reader's hand
-            already is when they are deciding to turn. */}
-        {pages > 1 || book.index > 0 ? (
-          <PageArrow side="left" disabled={page === 0 && book.index === 0} onClick={() => turn(-1)} />
-        ) : null}
-        {pages > 1 || book.index < book.count - 1 ? (
-          <PageArrow
-            side="right"
-            disabled={atLast && book.index === book.count - 1}
-            onClick={() => turn(1)}
-          />
-        ) : null}
+        <PageArrow side="left" disabled={page === 0} onClick={() => turn(-1)} />
+        <PageArrow side="right" disabled={page >= pages - 1} onClick={() => turn(1)} />
       </div>
 
       <div className="flex shrink-0 items-center gap-4 px-6 py-3">
@@ -235,21 +273,15 @@ export function BookStage({
           className="book-slider h-1 flex-1 cursor-pointer appearance-none rounded-full bg-border"
         />
         <span className="shrink-0 type-caption tabular-nums text-faint-foreground">
-          Page {page + 1} of {pages} · {Math.round(overall * 100)}%
+          Page {page + 1} of {pages} · {percent}%
         </span>
       </div>
 
       <Highlight
-        key={`${book.index}:${appearance.font}:${appearance.scale}:${appearance.columns}:${appearance.margin}`}
+        key={`${appearance.font}:${appearance.scale}:${appearance.columns}:${appearance.margin}`}
         containerRef={containerRef}
         editable
-        initialMarks={annotations.map((mark, index) => ({
-          id: index + 1,
-          rowId: mark.clientId,
-          quote: mark.quote,
-          occurrence: mark.occurrence,
-          hue: mark.hue,
-        }))}
+        initialMarks={annotations}
         onCreate={onCreate}
         onRecolor={onRecolor}
         onDelete={onDelete}
