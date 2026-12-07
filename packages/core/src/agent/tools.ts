@@ -8,7 +8,9 @@ import { searchLibrary } from "@curio/core/documents/search-library";
 import { addLink, saveNote } from "@curio/core/ingest/add";
 import { scoutFor, scoutForTaste } from "@curio/core/scout";
 import { getProfile, saveProfile } from "@curio/core/account/profile";
-import { buildPlan, deliverPlan, recipientFor, renderPlan } from "@curio/core/plan/plan";
+import { buildPlan } from "@curio/core/plan/plan";
+import { deliverPlan, renderPlan } from "@curio/core/plan/deliver";
+import { recipientFor } from "@curio/core/plan/settings";
 import {
   REVIEW_GRADES,
   gradeReview,

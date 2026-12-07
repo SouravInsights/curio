@@ -3,7 +3,7 @@ import type { FastifyPluginAsyncTypebox } from "@fastify/type-provider-typebox";
 import { Type } from "@sinclair/typebox";
 import { useLogger } from "evlog/fastify";
 import { env } from "@curio/core/platform/config";
-import { runScheduledPlans } from "@curio/core/plan/plan";
+import { runScheduledPlans } from "@curio/core/plan/deliver";
 import { inboxConfigured, syncInbox } from "@curio/core/inbox";
 import { resolveScope } from "@curio/core/account/resolve-scope";
 

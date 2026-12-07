@@ -10,7 +10,8 @@ import { searchLibrary } from "@curio/core/documents/search-library";
 import { addLink, saveNote } from "@curio/core/ingest/add";
 import { scoutFor } from "@curio/core/scout";
 import { getProfile, saveProfile } from "@curio/core/account/profile";
-import { buildPlan, renderPlan } from "@curio/core/plan/plan";
+import { buildPlan } from "@curio/core/plan/plan";
+import { renderPlan } from "@curio/core/plan/deliver";
 import {
   REVIEW_GRADES,
   gradeReview,
