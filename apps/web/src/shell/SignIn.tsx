@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { forgotPassword, me, signIn, signUp, type Me } from "@/lib/api";
+import { forgotPassword, me, signIn, signUp, type Me } from "@/data/api";
 import { Button } from "@curio/ui/components/button";
 import { DialogDescription, DialogTitle } from "@curio/ui/components/ui/dialog";
 import { Input } from "@curio/ui/components/input";

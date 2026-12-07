@@ -23,10 +23,10 @@ import {
   DialogTitle,
 } from "@curio/ui/components/ui/dialog";
 import { cn } from "@curio/ui/lib/utils";
-import { useLocal } from "@/lib/local/provider";
-import { useLibraryItems } from "@/lib/local/items";
-import { useEditList, useListCopySuggestion, useMyList, usePublishList } from "@/lib/queries";
-import type { ListInput, ListItemInput, MyList } from "@/lib/api";
+import { useLocal } from "@/local/provider";
+import { useLibraryItems } from "@/local/items";
+import { useEditList, useListCopySuggestion, useMyList, usePublishList } from "@/data/queries";
+import type { ListInput, ListItemInput, MyList } from "@/data/api";
 
 /**
  * Publish a list — one screen, and the easiest thing in the app.

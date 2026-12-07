@@ -1,6 +1,6 @@
 "use client";
 
-import { trackEvent } from "@/lib/api";
+import { trackEvent } from "@/data/api";
 
 /**
  * Client events, for the guest funnel.

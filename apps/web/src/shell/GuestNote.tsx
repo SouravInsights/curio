@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { Curio } from "@curio/ui/components/curio/mascot";
-import { dismissNudge, nudgeDismissed, resolveNudge, type GuestContext } from "@/lib/nudges";
-import { track, trackOnce } from "@/lib/track";
+import { dismissNudge, nudgeDismissed, resolveNudge, type GuestContext } from "@/shell/nudges";
+import { track, trackOnce } from "@/shell/track";
 
 /**
  * A note from Curio.

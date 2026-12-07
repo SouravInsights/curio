@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
-import { AgentPrinciple } from "@/components/landing/AgentPrinciple";
-import { BringReading } from "@/components/landing/BringReading";
-import { Closing } from "@/components/landing/Closing";
-import { Hero } from "@/components/landing/Hero";
-import { Keyboard } from "@/components/landing/Keyboard";
-import { LocalFirst } from "@/components/landing/LocalFirst";
-import { Newsletter } from "@/components/landing/Newsletter";
-import { Showcase } from "@/components/landing/Showcase";
-import { Story } from "@/components/landing/Story";
+import { AgentPrinciple } from "@/landing/AgentPrinciple";
+import { BringReading } from "@/landing/BringReading";
+import { Closing } from "@/landing/Closing";
+import { Hero } from "@/landing/Hero";
+import { Keyboard } from "@/landing/Keyboard";
+import { LocalFirst } from "@/landing/LocalFirst";
+import { Newsletter } from "@/landing/Newsletter";
+import { Showcase } from "@/landing/Showcase";
+import { Story } from "@/landing/Story";
 
 export const metadata: Metadata = {
   title: { absolute: "Curio — What you read should stay with you" },

@@ -2,7 +2,7 @@
 
 import { Avatar } from "@blobbies/react";
 import type { AvatarOptions } from "@blobbies/react";
-import type { AvatarLook } from "@/lib/api";
+import type { AvatarLook } from "@/data/api";
 
 /**
  * The reader's face.

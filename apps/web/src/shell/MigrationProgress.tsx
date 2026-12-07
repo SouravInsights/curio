@@ -3,8 +3,8 @@
 import { useEffect } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { toast } from "@curio/ui/components/toast";
-import { useLocal } from "@/lib/local/provider";
-import { MIGRATION_PROGRESS_TOAST, readMigrationState } from "@/lib/local/migrate";
+import { useLocal } from "@/local/provider";
+import { MIGRATION_PROGRESS_TOAST, readMigrationState } from "@/local/migrate";
 import { MigrationCard } from "./MigrationCard";
 
 /**

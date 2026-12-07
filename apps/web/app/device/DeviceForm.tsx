@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Button } from "@curio/ui/components/ui/button";
 import { Input } from "@curio/ui/components/ui/input";
-import { SignIn } from "@/components/SignIn";
+import { SignIn } from "@/shell/SignIn";
 
 /**
  * Approve or deny a device login.

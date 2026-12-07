@@ -4,7 +4,7 @@ import { ArrowCounterClockwise } from "@phosphor-icons/react";
 import { Popover, PopoverContent, PopoverTrigger } from "@curio/ui/components/ui/popover";
 import { useIsMobile } from "@curio/ui/hooks/use-mobile";
 import { cn } from "@curio/ui/lib/utils";
-import type { UndoRow } from "@/lib/local/db";
+import type { UndoRow } from "@/local/db";
 
 /**
  * The undo history, as a popover.

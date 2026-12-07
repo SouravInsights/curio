@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Dexie, { type Table } from "dexie";
-import { getBody } from "@/lib/api";
+import { getBody } from "@/data/api";
 
 /**
  * The content cache: the stored markdown of articles, kept so a document you

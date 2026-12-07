@@ -52,8 +52,8 @@ import {
   type ListItemInput,
   type MyList,
   saveList as addListToLibrary,
-} from "@/lib/api";
-import type { AgentSource } from "@/lib/api";
+} from "@/data/api";
+import type { AgentSource } from "@/data/api";
 import { ListPane } from "@/library/ListPane";
 import { NavRail } from "./NavRail";
 import { MobileReaderHeader, ReaderPane, ReaderToolbar } from "@/reader/ReaderPane";
@@ -66,36 +66,36 @@ import { PlanToday } from "@/agent/PlanToday";
 import { TopicsPane } from "@/library/TopicsPane";
 import { SettingsIndex, SettingsRoom, type SettingsPaneId } from "@/settings/SettingsPane";
 import { DiscoverDetail, DiscoverPane, type DiscoverSelection } from "@/social/DiscoverPane";
-import { useDiscoverFeed, type DiscoverSegment } from "@/lib/queries";
+import { useDiscoverFeed, type DiscoverSegment } from "@/data/queries";
 import { PublishListDialog } from "@/social/PublishListDialog";
 import { ShortcutsView } from "@/settings/ShortcutsView";
 import { CommandPaletteView } from "./CommandPalette";
 import { CommandSurface, type SurfaceMode } from "./CommandSurface";
-import { isDark, toggleTheme } from "@/lib/theme";
-import { SHORTCUTS, keyFor, type ShortcutId } from "@/lib/shortcuts";
+import { isDark, toggleTheme } from "@/shell/theme";
+import { SHORTCUTS, keyFor, type ShortcutId } from "@/shell/shortcuts";
 import { SignIn } from "./SignIn";
 import { useQueryClient } from "@tanstack/react-query";
-import { useUiState } from "@/lib/store";
-import { useAddLink, useMe, useReaderHighlights, useSearchResults } from "@/lib/queries";
-import { useLocal } from "@/lib/local/provider";
-import { guestAddLink, guestOpenPiece, guestSaveList, useGuestSignal } from "@/lib/local/guest";
-import { useGuestMigration } from "@/lib/local/migrate";
-import { reasonFor, type GuestContext, type GuestIntent, type GuestSurface } from "@/lib/nudges";
-import { track, trackOnce } from "@/lib/track";
+import { useUiState } from "@/shell/store";
+import { useAddLink, useMe, useReaderHighlights, useSearchResults } from "@/data/queries";
+import { useLocal } from "@/local/provider";
+import { guestAddLink, guestOpenPiece, guestSaveList, useGuestSignal } from "@/local/guest";
+import { useGuestMigration } from "@/local/migrate";
+import { reasonFor, type GuestContext, type GuestIntent, type GuestSurface } from "@/shell/nudges";
+import { track, trackOnce } from "@/shell/track";
 import { GuestNote } from "./GuestNote";
 import { GuestGate } from "./GuestGate";
-import { useBody, prefetchBody } from "@/lib/local/content";
+import { useBody, prefetchBody } from "@/local/content";
 import { announceUndo, undoLatest, undoRow, useUndoHistory } from "@/reader/undo";
-import type { UndoRow } from "@/lib/local/db";
+import type { UndoRow } from "@/local/db";
 import { UndoHistoryButton } from "@/reader/UndoHistory";
-import { createMark, recolorMark, removeMark, useDocumentMarks } from "@/lib/local/annotations";
+import { createMark, recolorMark, removeMark, useDocumentMarks } from "@/local/annotations";
 import {
   patchItem,
   toReaderDoc,
   useItem,
   useLibraryCounts,
   useLibraryItems,
-} from "@/lib/local/items";
+} from "@/local/items";
 
 /** The icon rail's width, so panel defaults can be pinned to real pixels. */
 const RAIL_WIDTH = 64;

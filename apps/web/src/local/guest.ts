@@ -1,5 +1,5 @@
 import { useLiveQuery } from "dexie-react-hooks";
-import { getPublicList, guestRead, type PublicListItem } from "@/lib/api";
+import { getPublicList, guestRead, type PublicListItem } from "@/data/api";
 import { type CurioDb, type LocalItem, dbExists, openDb } from "./db";
 import { contentCache, openContentDb } from "./content";
 

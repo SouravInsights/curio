@@ -2,11 +2,11 @@
 
 import { ArrowLeft, Hash, NotePencil } from "@phosphor-icons/react";
 import { Button } from "@curio/ui/components/ui/button";
-import { useLocal } from "@/lib/local/provider";
-import { useLibraryItems } from "@/lib/local/items";
-import { useLocalTopics } from "@/lib/local/topics";
-import { Skeleton, SkeletonGroup } from "@/components/Loading";
-import type { ListItemInput } from "@/lib/api";
+import { useLocal } from "@/local/provider";
+import { useLibraryItems } from "@/local/items";
+import { useLocalTopics } from "@/local/topics";
+import { Skeleton, SkeletonGroup } from "@/shell/Loading";
+import type { ListItemInput } from "@/data/api";
 
 /**
  * Browse the library by subject.

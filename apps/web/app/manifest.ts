@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 
-import { PWA } from "@/lib/pwa";
+import { PWA } from "@/shell/pwa";
 
 /**
  * Web app manifest. Everything here is what turns the site into something a

@@ -10,7 +10,7 @@ import {
   X,
 } from "@phosphor-icons/react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import type { LibraryCounts, LibraryItem } from "@/lib/api";
+import type { LibraryCounts, LibraryItem } from "@/data/api";
 import { Button } from "@curio/ui/components/ui/button";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@curio/ui/components/ui/hover-card";
 import { Input } from "@curio/ui/components/ui/input";
@@ -18,8 +18,8 @@ import { Kbd } from "@curio/ui/components/ui/kbd";
 import { Popover, PopoverContent, PopoverTrigger } from "@curio/ui/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@curio/ui/components/ui/tooltip";
 import { cn } from "@curio/ui/lib/utils";
-import { keyFor } from "@/lib/shortcuts";
-import { Skeleton, SkeletonGroup, ShimmerText } from "@/components/Loading";
+import { keyFor } from "@/shell/shortcuts";
+import { Skeleton, SkeletonGroup, ShimmerText } from "@/shell/Loading";
 
 function hostOf(url: string | null): string | null {
   try {

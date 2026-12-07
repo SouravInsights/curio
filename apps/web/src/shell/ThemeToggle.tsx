@@ -3,8 +3,8 @@ import { Moon, Sun } from "@phosphor-icons/react";
 import { Button } from "@curio/ui/components/ui/button";
 import { Kbd } from "@curio/ui/components/ui/kbd";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@curio/ui/components/ui/tooltip";
-import { keyFor } from "@/lib/shortcuts";
-import { isDark, toggleTheme } from "@/lib/theme";
+import { keyFor } from "@/shell/shortcuts";
+import { isDark, toggleTheme } from "@/shell/theme";
 
 /**
  * Light/dark, applied as the `.dark` class on `<html>` — the same switch the

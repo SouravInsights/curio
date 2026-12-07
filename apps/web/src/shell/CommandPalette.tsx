@@ -24,9 +24,9 @@ import {
   Sun,
 } from "@phosphor-icons/react";
 import { Curio } from "@curio/ui/components/curio/mascot";
-import { keyFor } from "@/lib/shortcuts";
-import type { LibraryItem } from "@/lib/api";
-import type { ReaderDoc } from "@/lib/local/items";
+import { keyFor } from "@/shell/shortcuts";
+import type { LibraryItem } from "@/data/api";
+import type { ReaderDoc } from "@/local/items";
 import { CAPABILITIES } from "@/agent/CurioActions";
 
 /**

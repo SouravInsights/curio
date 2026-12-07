@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useRef } from "react";
-import { useMe } from "@/lib/queries";
+import { useMe } from "@/data/queries";
 import { dropDb, openDb, type CurioDb } from "./db";
 import {
   clearBodyLoader,
@@ -12,7 +12,7 @@ import {
 } from "./content";
 import { SyncEngine, type SyncFailure } from "./sync";
 import { GUEST_ID, loadGuestBody } from "./guest";
-import { clearSnapshots } from "@/lib/snapshot";
+import { clearSnapshots } from "@/shell/snapshot";
 
 /**
  * Owns the local database for the current identity, and the sync loop that

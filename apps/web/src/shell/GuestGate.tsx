@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { Button } from "@curio/ui/components/button";
 import { Curio } from "@curio/ui/components/curio/mascot";
-import { track, trackOnce } from "@/lib/track";
+import { track, trackOnce } from "@/shell/track";
 
 /**
  * A gated surface.

@@ -1,5 +1,5 @@
-import type { AnnotationChange, DocumentChange, SyncMutation } from "@/lib/api";
-import { syncPush, syncPullAnnotations, syncPullDocuments } from "@/lib/api";
+import type { AnnotationChange, DocumentChange, SyncMutation } from "@/data/api";
+import { syncPush, syncPullAnnotations, syncPullDocuments } from "@/data/api";
 import {
   META_CURSOR,
   META_ITEMS_CURSOR,

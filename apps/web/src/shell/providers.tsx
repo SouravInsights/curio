@@ -3,12 +3,12 @@
 import { useEffect, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@curio/ui/components/toast";
-import { LocalProvider } from "@/lib/local/provider";
-import { MigrationProgress } from "@/components/MigrationProgress";
-import { ServiceWorker } from "@/components/ServiceWorker";
-import { InstallPrompt } from "@/components/InstallPrompt";
-import { useMe } from "@/lib/queries";
-import { syncTheme } from "@/lib/theme";
+import { LocalProvider } from "@/local/provider";
+import { MigrationProgress } from "@/shell/MigrationProgress";
+import { ServiceWorker } from "@/shell/ServiceWorker";
+import { InstallPrompt } from "@/shell/InstallPrompt";
+import { useMe } from "@/data/queries";
+import { syncTheme } from "@/shell/theme";
 
 /**
  * The query client — for **server-only** reads: search, the agent, topics,

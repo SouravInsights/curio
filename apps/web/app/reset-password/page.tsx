@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { resetPassword } from "@/lib/api";
+import { resetPassword } from "@/data/api";
 import { Button } from "@curio/ui/components/button";
 import { Input } from "@curio/ui/components/input";
 

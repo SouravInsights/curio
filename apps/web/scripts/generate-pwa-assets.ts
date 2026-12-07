@@ -2,7 +2,7 @@ import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
 
-import { PWA, splashFiles } from "../src/lib/pwa";
+import { PWA, splashFiles } from "../src/shell/pwa";
 
 /**
  * Renders every installed-app asset from the one brand mark.

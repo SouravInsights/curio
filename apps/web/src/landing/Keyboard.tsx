@@ -3,7 +3,7 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { CornersOut, Star } from "@phosphor-icons/react";
 import { Kbd } from "@curio/ui/components/ui/kbd";
-import { keyFor } from "@/lib/shortcuts";
+import { keyFor } from "@/shell/shortcuts";
 import { Markdown } from "@/reader/Markdown";
 import { APPEARANCE_DEFAULT, appearanceStyle } from "@/reader/ReaderAppearance";
 import { KEYBOARD_ARTICLES } from "./keyboardArticles";

@@ -3,7 +3,7 @@
 import { DialogClose } from "@curio/ui/components/ui/dialog";
 import { Kbd } from "@curio/ui/components/ui/kbd";
 import { CaretLeft } from "@phosphor-icons/react";
-import { SHORTCUTS } from "@/lib/shortcuts";
+import { SHORTCUTS } from "@/shell/shortcuts";
 
 /**
  * The whole keymap, on `?`. The tooltips show a key next to the action it

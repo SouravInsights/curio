@@ -26,12 +26,12 @@ import {
   useSaveList,
   type DiscoverFeed,
   type DiscoverSegment,
-} from "@/lib/queries";
-import { useLocal } from "@/lib/local/provider";
-import { guestSaveList } from "@/lib/local/guest";
+} from "@/data/queries";
+import { useLocal } from "@/local/provider";
+import { guestSaveList } from "@/local/guest";
 import { ReaderAvatar } from "./ReaderAvatar";
-import { Skeleton, SkeletonGroup } from "@/components/Loading";
-import type { DiscoverList, MyList, ReaderCard } from "@/lib/api";
+import { Skeleton, SkeletonGroup } from "@/shell/Loading";
+import type { DiscoverList, MyList, ReaderCard } from "@/data/api";
 
 /**
  * Discover, the way every other destination works: an index in the list pane,

@@ -3,8 +3,8 @@
 import { Plus } from "@phosphor-icons/react";
 import { Button } from "@curio/ui/components/ui/button";
 import { cn } from "@curio/ui/lib/utils";
-import { useThreads } from "@/lib/queries";
-import { Skeleton, SkeletonGroup } from "@/components/Loading";
+import { useThreads } from "@/data/queries";
+import { Skeleton, SkeletonGroup } from "@/shell/Loading";
 
 /**
  * The reader's conversations with Curio, newest activity first. The left pane of

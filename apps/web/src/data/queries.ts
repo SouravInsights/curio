@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import * as api from "@/lib/api";
+import * as api from "@/data/api";
 import type {
   DiscoverList,
   Me,
@@ -10,8 +10,8 @@ import type {
   ReaderCard,
   ReadingPlanState,
   ReviewGrade,
-} from "@/lib/api";
-import { clearSnapshots, useSnapshottedQuery } from "@/lib/snapshot";
+} from "@/data/api";
+import { clearSnapshots, useSnapshottedQuery } from "@/shell/snapshot";
 
 /**
  * **Server-computed** state.

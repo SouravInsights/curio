@@ -16,7 +16,7 @@ import { Curio } from "@curio/ui/components/curio/mascot";
 import { toast } from "@curio/ui/components/toast";
 import { SegmentedControl } from "@curio/ui/components/ui/segmented-control";
 import { cn } from "@curio/ui/lib/utils";
-import { isDark, setDark } from "@/lib/theme";
+import { isDark, setDark } from "@/shell/theme";
 import {
   useApiKeys,
   useCreateApiKey,
@@ -26,13 +26,13 @@ import {
   useSignOut,
   useUpdateMe,
   useUpdatePlanSettings,
-} from "@/lib/queries";
+} from "@/data/queries";
 import { TextSizeStepper } from "@/reader/TextSizeStepper";
 import { ProfileSettings } from "@/social/ProfileSettings";
 import { ROW } from "@/library/ListPane";
 import type { Appearance } from "@/reader/ReaderAppearance";
-import type { ApiKey, Me } from "@/lib/api";
-import { deleteAccount, exportLibrary } from "@/lib/api";
+import type { ApiKey, Me } from "@/data/api";
+import { deleteAccount, exportLibrary } from "@/data/api";
 
 /**
  * Settings, as the pane system: an index and a room.

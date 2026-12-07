@@ -13,9 +13,9 @@ import { Button } from "@curio/ui/components/ui/button";
 import { Input } from "@curio/ui/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@curio/ui/components/ui/popover";
 import { HUES } from "@curio/ui/lib/highlight-palette";
-import { useLocalHighlights } from "@/lib/local/highlights";
-import { useLocal } from "@/lib/local/provider";
-import { Skeleton, SkeletonGroup } from "@/components/Loading";
+import { useLocalHighlights } from "@/local/highlights";
+import { useLocal } from "@/local/provider";
+import { Skeleton, SkeletonGroup } from "@/shell/Loading";
 
 /** Which documents a mark search reaches: the library, the archive, or both. */
 type MarkScope = "library" | "archived" | "all";

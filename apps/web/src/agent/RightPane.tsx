@@ -20,7 +20,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@curio/ui/components/ui
 import { Curio } from "@curio/ui/components/curio/mascot";
 import { HUES } from "@curio/ui/lib/highlight-palette";
 import { useQueryClient } from "@tanstack/react-query";
-import { keyFor } from "@/lib/shortcuts";
+import { keyFor } from "@/shell/shortcuts";
 import {
   actionsFromTrace,
   ask,
@@ -31,16 +31,16 @@ import {
   type AgentAction,
   type AgentSource,
   type AgentStep,
-} from "@/lib/api";
+} from "@/data/api";
 import { CurioComposer } from "./CurioComposer";
 import { ConversationScroll } from "./ConversationScroll";
 import { StreamingAnswer } from "./StreamingAnswer";
 import { AgentActionStrip, AgentActivity } from "./CurioConversation";
-import type { LocalAnnotation } from "@/lib/local/db";
-import { patchItem, type ReaderDoc } from "@/lib/local/items";
-import { useLocal } from "@/lib/local/provider";
+import type { LocalAnnotation } from "@/local/db";
+import { patchItem, type ReaderDoc } from "@/local/items";
+import { useLocal } from "@/local/provider";
 import { dismissUndo, recordUndo } from "@/reader/undo";
-import { useConnections, useThread } from "@/lib/queries";
+import { useConnections, useThread } from "@/data/queries";
 
 interface Turn {
   role: "user" | "assistant";

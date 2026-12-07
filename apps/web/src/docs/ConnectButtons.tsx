@@ -1,4 +1,4 @@
-import { CHATGPT_CONNECT, CLAUDE_CONNECT } from "@/lib/connectors";
+import { CHATGPT_CONNECT, CLAUDE_CONNECT } from "@/data/connectors";
 
 /**
  * The one-click connect buttons for the docs.

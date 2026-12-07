@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ArrowUpRight, Pause, Play } from "@phosphor-icons/react";
-import { CHATGPT_CONNECT, CLAUDE_CONNECT } from "@/lib/connectors";
+import { CHATGPT_CONNECT, CLAUDE_CONNECT } from "@/data/connectors";
 import styles from "./Showcase.module.css";
 
 type Scene = {

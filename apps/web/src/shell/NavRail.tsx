@@ -14,7 +14,7 @@ import {
 import { Button } from "@curio/ui/components/button";
 import { Kbd } from "@curio/ui/components/kbd";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@curio/ui/components/tooltip";
-import { keyFor } from "@/lib/shortcuts";
+import { keyFor } from "@/shell/shortcuts";
 import { ThemeToggle } from "./ThemeToggle";
 import { Curio } from "@curio/ui/components/curio/mascot";
 import { cn } from "@curio/ui/lib/utils";

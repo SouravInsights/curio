@@ -15,11 +15,11 @@ import {
   type AgentAction,
   type AgentSource,
   type AgentStep,
-} from "@/lib/api";
-import { patchItem } from "@/lib/local/items";
+} from "@/data/api";
+import { patchItem } from "@/local/items";
 import { dismissUndo, recordUndo } from "@/reader/undo";
-import { useLocal } from "@/lib/local/provider";
-import { useSuggestions, useThreadById } from "@/lib/queries";
+import { useLocal } from "@/local/provider";
+import { useSuggestions, useThreadById } from "@/data/queries";
 import { CurioComposer } from "./CurioComposer";
 import { CurioActions } from "./CurioActions";
 import { ConversationScroll } from "./ConversationScroll";

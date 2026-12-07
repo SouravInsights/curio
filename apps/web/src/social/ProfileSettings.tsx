@@ -14,10 +14,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@curio/ui/components/ui/dialog";
-import { useMyLists, useUnpublishList, useUpdateMe } from "@/lib/queries";
+import { useMyLists, useUnpublishList, useUpdateMe } from "@/data/queries";
 import { ReaderAvatar } from "./ReaderAvatar";
 import { PublishListDialog } from "./PublishListDialog";
-import type { AvatarLook, Me, MyList } from "@/lib/api";
+import type { AvatarLook, Me, MyList } from "@/data/api";
 
 /**
  * Settings › Profile: the public half of a reader.

@@ -1,9 +1,9 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useCallback, useEffect, useRef } from "react";
 import { toast } from "@curio/ui/components/toast";
-import { importLinks, saveList } from "@/lib/api";
-import { clearNudge } from "@/lib/nudges";
-import { track } from "@/lib/track";
+import { importLinks, saveList } from "@/data/api";
+import { clearNudge } from "@/shell/nudges";
+import { track } from "@/shell/track";
 import { type CurioDb, openDb } from "./db";
 import { GUEST_ID, guestHasData, guestListSlugs } from "./guest";
 import { patchItem } from "./items";
