@@ -1865,6 +1865,7 @@ export function Shell() {
                   {!isSettings && !isCurio && !isToday && !isDiscover ? (
                     <ReaderToolbar
                       doc={doc}
+                      book={doc?.kind === "book"}
                       onArchive={handleArchive}
                       onUnarchive={handleUnarchive}
                       onMarkRead={handleMarkRead}

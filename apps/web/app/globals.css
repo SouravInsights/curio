@@ -845,3 +845,64 @@ mark.hl {
 #nd-page .prose :where(th, td):last-child {
   padding-inline-end: 0.875rem;
 }
+
+/*
+ * A book's page.
+ *
+ * A book is not a column of text that scrolls; it is a page you turn. The
+ * chapter is set into columns that fill the page's height, and one column (or
+ * two on a wide screen) shows at a time. `--page-gap` is set from the reading
+ * area, so the columns are exactly the page.
+ */
+.book-page {
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+}
+
+/* The book's paper is the app's own tokens, so the prose follows with no rule
+   of its own. */
+.book-page[data-theme="light"] {
+  --background: 0 0% 100%;
+  --foreground: 0 0% 10%;
+  --muted-foreground: 0 0% 42%;
+  --faint-foreground: 0 0% 58%;
+  --border: 0 0% 88%;
+}
+.book-page[data-theme="sepia"] {
+  --background: 39 48% 89%;
+  --foreground: 32 28% 20%;
+  --muted-foreground: 32 18% 38%;
+  --faint-foreground: 32 14% 52%;
+  --border: 34 24% 78%;
+}
+.book-page[data-theme="dark"] {
+  --background: 0 0% 9%;
+  --foreground: 40 8% 84%;
+  --muted-foreground: 40 8% 60%;
+  --faint-foreground: 40 8% 48%;
+  --border: 40 8% 22%;
+}
+
+.book-page {
+  --page-gap: 4rem;
+}
+
+.book-viewport {
+  overflow: hidden;
+  scrollbar-width: none;
+}
+.book-viewport::-webkit-scrollbar {
+  display: none;
+}
+.book-flow {
+  height: 100%;
+  column-fill: auto;
+  column-gap: var(--page-gap);
+  transition: transform 220ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  will-change: transform;
+}
+@media (prefers-reduced-motion: reduce) {
+  .book-flow {
+    transition: none;
+  }
+}

@@ -33,6 +33,7 @@ import { Skeleton, SkeletonGroup, ShimmerText } from "@/shell/Skeleton";
 import {
   ReaderAppearance,
   appearanceStyle,
+  withDefaults,
   type Appearance,
 } from "./ReaderAppearance";
 import { UndoHistoryButton } from "./UndoHistoryButton";
@@ -40,6 +41,7 @@ import { useBookSections } from "@/data/queries";
 import { useBook } from "./use-book";
 import { BookContents } from "./BookContents";
 import { BookNav } from "./BookNav";
+import { BookStage } from "./BookStage";
 
 /** One button in the reader toolbar. `active` paints the on state. */
 function toolbarButton(active = false) {
@@ -159,32 +161,12 @@ export function Reader({
   }, [doc]);
 
   // A chapter opens at its top, whether it was picked from the contents or
-  // reached from the chapter before it.
+  // reached from the chapter before it. A book pages, so this is the article's
+  // own resume; the book's is its page.
   useEffect(() => {
-    if (bookReady) scrollerRef.current?.scrollTo({ top: 0 });
-  }, [book.index, bookReady]);
-
-  // The chapter turns on a key, the way a reader's hands expect. Left and right
-  // are the pair the page-turn keys map to, and in a book they do nothing else.
-  const bookRef = useRef(book);
-  bookRef.current = book;
-  useEffect(() => {
-    if (!bookReady) return;
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-      const target = event.target as HTMLElement | null;
-      if (target?.closest("input, textarea, [contenteditable='true']")) return;
-      if (event.key === "ArrowRight") {
-        event.preventDefault();
-        bookRef.current.next();
-      } else if (event.key === "ArrowLeft") {
-        event.preventDefault();
-        bookRef.current.previous();
-      }
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [bookReady]);
+    if (bookReady) return;
+    if (doc) scrollerRef.current?.scrollTo({ top: 0 });
+  }, [book.index, bookReady, doc]);
 
   function handleScroll() {
     const scroller = scrollerRef.current;
@@ -241,10 +223,95 @@ export function Reader({
   const chapterMinutes = book.current?.wordCount
     ? Math.max(1, Math.round(book.current.wordCount / 220))
     : null;
+  // A setting stored before the book fields existed still reads.
+  const look = withDefaults(appearance);
 
   function openChapter(index: number) {
     book.open(index);
     scrollerRef.current?.scrollTo({ top: 0 });
+  }
+
+  // A book is turned, not scrolled. The article's column, its scroll progress
+  // and its chapter tail do not apply, so a book leaves through its own door:
+  // a header that says where you are, and a page under it.
+  if (bookReady) {
+    return (
+      <section className="relative flex h-full min-w-0 flex-col bg-background">
+        {renderToolbar ? (
+          <div className="absolute right-4 top-4 z-20 flex items-center gap-1 rounded-[var(--radius-card)] border border-border/60 bg-background/85 p-1 backdrop-blur">
+            <ReaderToolbar
+              doc={doc}
+              book
+              onBack={onBack}
+              onArchive={onArchive}
+              onUnarchive={onUnarchive}
+              onMarkRead={onMarkRead}
+              onToggleFavorite={onToggleFavorite}
+              appearance={look}
+              onAppearance={onAppearance}
+            />
+          </div>
+        ) : null}
+
+        <header className="flex shrink-0 items-center justify-between gap-4 border-b border-border/60 px-6 py-4">
+          <div className="min-w-0">
+            <h1 className="type-heading min-w-0 truncate">{doc.title || doc.externalId}</h1>
+            <p className="type-caption text-faint-foreground">
+              {[
+                doc.author || null,
+                `Chapter ${book.index + 1} of ${book.count}`,
+                chapterMinutes ? `~${chapterMinutes} min` : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          </div>
+          <Sheet open={contentsOpen} onOpenChange={setContentsOpen}>
+            <SheetTrigger asChild>
+              <Button variant="ghost" size="sm" className="shrink-0 gap-1.5 type-caption">
+                <ListBullets className="h-4 w-4" />
+                Contents
+              </Button>
+            </SheetTrigger>
+            <SheetContent
+              side="left"
+              className="flex w-[min(22rem,88vw)] flex-col gap-0 p-0 sm:max-w-[22rem]"
+            >
+              <header className="flex shrink-0 flex-col gap-0.5 border-b border-border px-5 py-4 pr-12">
+                <p className="type-heading min-w-0 truncate">{doc.title || doc.externalId}</p>
+                <p className="type-caption text-faint-foreground">
+                  Chapter {book.index + 1} of {book.count}
+                </p>
+              </header>
+              <div className="min-h-0 flex-1 overflow-y-auto p-2">
+                <BookContents
+                  sections={sections}
+                  current={book.index}
+                  onPick={(index) => {
+                    book.open(index);
+                    setContentsOpen(false);
+                  }}
+                />
+              </div>
+            </SheetContent>
+          </Sheet>
+        </header>
+
+        <BookStage
+          markdown={body}
+          appearance={look}
+          annotations={annotations}
+          onCreate={onCreate}
+          onRecolor={onRecolor}
+          onDelete={onDelete}
+          onShareQuote={onShareQuote}
+          readerMarks={readerMarks}
+          onToggleReaderHighlights={onToggleReaderHighlights}
+          book={book}
+          onProgress={onProgress}
+        />
+      </section>
+    );
   }
 
   return (
@@ -460,6 +527,8 @@ export interface ReaderToolbarProps {
   onToggleFavorite: () => void;
   appearance: Appearance;
   onAppearance: (value: Appearance) => void;
+  /** A book adds the paper, columns and margins to the appearance panel. */
+  book?: boolean;
   /** Desktop only: the focus-mode toggle. The phone has no panels to hide. */
   onToggleFocus?: () => void;
   /** Whether focus mode is on — both panels out of the way. */
@@ -497,6 +566,7 @@ export function ReaderToolbar({
   onToggleFavorite,
   appearance,
   onAppearance,
+  book = false,
   onToggleFocus,
   focus,
   onBack,
@@ -578,6 +648,7 @@ export function ReaderToolbar({
         value={appearance}
         onChange={onAppearance}
         onOpenChange={setPopperOpen}
+        book={book}
       />
 
       {/* Other readers' marks. A view control, so it sits with the appearance
@@ -720,6 +791,7 @@ export function MobileReaderHeader({
   onAsk,
   appearance,
   onAppearance,
+  book = false,
   readerHighlights = false,
   onToggleReaderHighlights,
   undoEntries,
@@ -755,7 +827,7 @@ export function MobileReaderHeader({
         </Button>
       ) : null}
 
-      <ReaderAppearance value={appearance} onChange={onAppearance} />
+      <ReaderAppearance value={appearance} onChange={onAppearance} book={book} />
 
       {/* The undo ledger, in the same corner as the desk's header button, so a
           reader who archives or stars a piece on a phone has the way back in
