@@ -351,6 +351,32 @@ apps/web/
 - `@/` for a cross-domain import, relative only within one domain.
 - Past roughly 300 lines, split by the jobs inside.
 
+### The component
+
+The app is React, so components carry most of the conventions.
+
+**One component per file, named after it.** `ReaderPane.tsx` exports
+`ReaderPane`. Named exports only; Next.js `page` and `layout` are the sole
+default exports.
+
+**`"use client"` is a boundary, not a default.** A component is a server
+component unless it has state, an effect, an event handler or a browser API. Add
+the directive for that reason, not by habit.
+
+**A component renders; it does not fetch.** Data is a prop, or a hook from `data/`
+or `local/`. No `fetch`, no IndexedDB, no direct API call.
+
+**Type the props once, above the component.** A named type when there is more
+than one prop: `ReaderPaneProps`. Not an inline object at the call site.
+
+**The name says the kind.** `onClose` is a callback prop and `handleClose` the
+local function; `isOpen` and `hasItems` are booleans; a type is the noun
+(`Plugin`), never `PluginType`.
+
+**A helper is private until a second file needs it.** A sub-component only the
+parent renders lives in the same file, unexported. A hook is `useX`, and lives in
+the domain that owns the behaviour.
+
 ## The API (`apps/api`)
 
 A Fastify 5 server, structured the way the rest of the stack is: one concern per
