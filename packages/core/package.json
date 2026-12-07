@@ -19,6 +19,7 @@
   "dependencies": {
     "@better-auth/cimd": "^1.7.29",
     "@better-auth/mcp": "^1.7.29",
+    "@firecrawl/anydoc": "^0.2.5",
     "@modelcontextprotocol/server": "^2.4.0",
     "@openrouter/ai-sdk-provider": "^3.1.0",
     "@react-email/components": "^1.0.12",
@@ -30,6 +31,8 @@
     "drizzle-orm": "^0.42.0",
     "js-tiktoken": "^1.0.21",
     "jsdom": "26.1.0",
+    "mdast-util-from-markdown": "^2.1.0",
+    "mdast-util-to-string": "^4.0.0",
     "postgres": "^3.4.5",
     "puppeteer-core": "^25.19.0",
     "react": "^19.3.1",
@@ -38,6 +41,7 @@
   },
   "devDependencies": {
     "@types/jsdom": "^21.1.7",
+    "@types/mdast": "^4.0.4",
     "@types/node": "^22.10.0",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",

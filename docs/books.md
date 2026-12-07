@@ -167,7 +167,8 @@ never logged.
 | Job | Who |
 | :--- | :--- |
 | Read an EPUB | `@firecrawl/anydoc` |
-| Split text | `@langchain/textsplitters` |
+| Chapter boundaries | a markdown parse (`mdast`), so a `#` in a code block is not a chapter |
+| Split a long chapter for the model | `@langchain/textsplitters` |
 | Store chapters, render the reader, anchor highlights | us |
 | Put a chapter in a prompt | us |
 | Find a cited line | us |
