@@ -77,7 +77,7 @@ cp .env.example .env          # DATABASE_URL + a model key
 bun install
 bun run db:migrate            # create the schema
 bun run dev                   # the app + API
-bun run cli -- import <path>  # import a reading list, EPUB, or bookmarks
+bun run cli -- import <path>  # import a reading list or bookmarks
 bun run mcp                   # point Claude Code, Cursor or pi at the library
 ```
 
