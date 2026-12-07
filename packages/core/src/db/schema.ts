@@ -38,8 +38,8 @@ import { user } from "./auth-schema";
 /**
  * The reading plan: the agent's own daily pick, written on a schedule instead of
  * asked for. One thing to read, one thing to remember, each with the reason this
- * reader is getting it. The two halves are pointers, not prose, so the app can
- * open the exact document and the exact mark.
+ * reader is getting it. Each half names a document and, for the highlight, a
+ * mark, so the app opens exactly that.
  */
 export interface ReadingPlan {
   /** One or two sentences to the reader. The nudge, not a report. */
