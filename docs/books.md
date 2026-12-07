@@ -23,6 +23,78 @@ How the code for this system is written. They apply to every module we add.
 8. **Typed, contained failures.** An outside call returns a result, not a throw
    that unwinds the request. One bad file never stops the run.
 
+## Layout and naming
+
+The rules new code follows. Old code is moved when it is next touched, not before.
+
+### Where the current layout fails
+
+- `services/` is one flat directory holding 20 unrelated domains: library, lists,
+  annotations, plan, inbox, scout, threads, reviews, keys, profile, email.
+- `kb/` names a concept, not a domain, and mixes four stages: fetch, process,
+  store, search.
+- `imports/` and `kb/` overlap. Both "read" a source, and neither owns the act.
+- Two files named `scope.ts` (`services/` and `harness/`).
+- `lib/`, `harness/` and `list-copy.ts` name a place or a mechanism, not a job.
+- Files far past one responsibility: `lists.ts` 880 lines, `Shell.tsx` 2157.
+
+### The rules
+
+**One directory per domain.** A domain is a noun the product has: documents,
+books, annotations, lists, plan. Not a technical layer. There is no `services/`,
+`utils/`, `lib/`, or `kb/`.
+
+**Name for the job.** A file says what it does (`sections.ts`, `search.ts`), not
+what it is made of or which vendor it calls. A function is a verb and an object
+(`loadSections`, `convertToChapters`).
+
+**Integrations live at the edge.** One file per outside system under `adapters/`,
+named for the capability, not the vendor (`convert.ts`, `model.ts`, `email.ts`).
+Only an adapter imports a vendor. Domain code reaches it through one function.
+
+**Keep files small.** One job per file. Past roughly 300 lines, split by the jobs
+inside it.
+
+**Depend inward.** A domain imports `platform/` and `adapters/`. A domain does
+not reach into another domain's files; the other domain exposes one small entry.
+
+### The target map
+
+```
+packages/core/src/
+  documents/     the document, its passages, reading state, search, topics
+  ingest/        a source into a stored document: fetch, extract, convert, chunk,
+                 embed, understand
+  sources/       parsers for what a reader brings in: bookmarks, readwise, kindle
+  books/         a book's structure: chapters, sections, import
+  annotations/   highlights, notes, anchors
+  lists/         reading lists
+  agent/         the in-app agent, tools, skills
+  plan/          the daily briefing
+  inbox/         the mailbox
+  scout/         web suggestions
+  account/       user, profile, keys
+  adapters/      convert, model, email, mail, web-search
+  platform/      config, env, logging
+  db/            schema
+```
+
+From today: `kb/` splits into `documents/` and `ingest/`; `services/` splits into
+its domains; `imports/` becomes `sources/` plus `ingest/`; `harness/` becomes
+`surfaces/`; `lib/` merges into `platform/`.
+
+### Where books goes
+
+| File | Job |
+| :--- | :--- |
+| `adapters/convert.ts` | call anydoc, return markdown or a typed error |
+| `books/import.ts` | file in, book and chapters out |
+| `books/sections.ts` | store and load chapters |
+| `books/prompt.ts` | the per-chapter prompts for AI help |
+
+The app follows the same rule: a directory per domain under `apps/web/src/`, not
+one flat `components/`.
+
 ## Two systems
 
 | | Getting the book on the page | Helping you read it |
@@ -52,7 +124,7 @@ Conversion runs on our server, so there is no per-page fee.
 
 ### The converter
 
-One module, `kb/convert.ts`: a file in, chapters out. It uses the
+One module, `adapters/convert.ts`: a file in, chapters out. It uses the
 `@firecrawl/anydoc` library, not its CLI, so conversion runs in-process. Follow
 the `firecrawl/anydoc` skill for how to use it.
 
@@ -142,7 +214,7 @@ The option appears only with AI help, and only if the default is not enough.
 | OCR a hard PDF page | Curio, Firecrawl | no |
 | Chapter help | Curio by default | optional |
 
-Every model call goes through `kb/model.ts`. When a reader connects their own
+Every model call goes through `adapters/model.ts`. When a reader connects their own
 account, it becomes one function that resolves the key and model per request:
 the reader's if they have one, Curio's if not. Keys are stored encrypted and
 never logged.
@@ -164,9 +236,9 @@ module never names the vendor, so a swap changes that module and nothing else.
 
 | Seam | Job | Today | Could become |
 | :--- | :--- | :--- | :--- |
-| `kb/convert.ts` | file in, chapters out | anydoc | epub-parser, a hosted parser |
-| `kb/model.ts` | text in, text out | OpenRouter | OpenAI, Anthropic, a local model |
-| `kb/store.ts` | store and load a book | Postgres | unchanged |
+| `adapters/convert.ts` | file in, chapters out | anydoc | epub-parser, a hosted parser |
+| `adapters/model.ts` | text in, text out | OpenRouter | OpenAI, Anthropic, a local model |
+| `documents/store.ts` | store and load a document | Postgres | unchanged |
 
 Build a seam only for something we may swap. Everything else stays direct.
 
@@ -179,7 +251,7 @@ Build a seam only for something we may swap. Everything else stays direct.
 | `book_sections` table: one book, many chapters | Part 1 |
 | Converter version on the book, so a re-conversion is visible | Part 1 |
 | Reader book mode: table of contents, position | Part 1 |
-| Key resolution per request in `kb/model.ts` | Part 2 |
+| Key resolution per request in `adapters/model.ts` | Part 2 |
 | "Ask about this chapter" | Part 2 |
 
 ## Phases
