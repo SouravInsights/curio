@@ -1,7 +1,7 @@
 import type { FastifyPluginAsyncTypebox } from "@fastify/type-provider-typebox";
 import { Type } from "@sinclair/typebox";
 import { useLogger } from "evlog/fastify";
-import { highlightsFeed, readerHighlightsByUrl } from "@curio/core/services/annotations";
+import { highlightsFeed, readerHighlightsByUrl } from "@curio/core/annotations";
 import { commonErrors } from "../../../schemas/response";
 
 /**

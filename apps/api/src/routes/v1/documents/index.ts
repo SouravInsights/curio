@@ -7,9 +7,9 @@ import {
   getDocumentForReader,
   getDocumentMarkdown,
   listLibrary,
-} from "@curio/core/services/library";
-import { connectionsFor, readerHighlights, upsertAnnotation, type AnnotationInput } from "@curio/core/services/annotations";
-import { addLink } from "@curio/core/imports/ingest";
+} from "@curio/core/documents/library";
+import { connectionsFor, readerHighlights, upsertAnnotation, type AnnotationInput } from "@curio/core/annotations";
+import { addLink } from "@curio/core/ingest/add";
 import { authOf } from "../../../plugins/auth";
 import { commonErrors } from "../../../schemas/response";
 

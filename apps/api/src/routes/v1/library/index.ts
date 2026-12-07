@@ -1,8 +1,8 @@
 import type { FastifyPluginAsyncTypebox } from "@fastify/type-provider-typebox";
 import { Type } from "@sinclair/typebox";
 import { useLogger } from "evlog/fastify";
-import { libraryCounts, listLibrary } from "@curio/core/services/library";
-import { importLinks, type ImportLink } from "@curio/core/imports/ingest";
+import { libraryCounts, listLibrary } from "@curio/core/documents/library";
+import { importLinks, type ImportLink } from "@curio/core/ingest/add";
 import { authOf } from "../../../plugins/auth";
 import { commonErrors } from "../../../schemas/response";
 

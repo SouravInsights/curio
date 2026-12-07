@@ -2,7 +2,7 @@ import type { FastifyPluginAsyncTypebox } from "@fastify/type-provider-typebox";
 import { Type } from "@sinclair/typebox";
 import { createError } from "evlog";
 import { useLogger } from "evlog/fastify";
-import { REVIEW_GRADES, gradeReview, reviewQueue, reviewStats } from "@curio/core/services/reviews";
+import { REVIEW_GRADES, gradeReview, reviewQueue, reviewStats } from "@curio/core/reviews";
 import { authOf } from "../../../plugins/auth";
 import { commonErrors } from "../../../schemas/response";
 

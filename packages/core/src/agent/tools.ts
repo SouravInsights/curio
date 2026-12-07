@@ -1,24 +1,24 @@
 import { z } from "zod";
-import { tool } from "@curio/core/observability";
-import type { Scope } from "@curio/core/services/scope";
-import { getDocument, listLibrary, listTopics, readPassage, setReadState } from "@curio/core/services/library";
+import { tool } from "@curio/core/platform/observability";
+import type { Scope } from "@curio/core/account/scope";
+import { getDocument, listLibrary, listTopics, readPassage, setReadState } from "@curio/core/documents/library";
 import {
   connectDocuments,
   saveAnnotation,
   searchAnnotations,
-} from "@curio/core/services/annotations";
-import { searchLibrary } from "@curio/core/services/search";
-import { addLink, saveNote } from "@curio/core/imports/ingest";
-import { scoutFor, scoutForTaste } from "@curio/core/services/scout";
-import { getProfile, saveProfile } from "@curio/core/services/profile";
-import { buildPlan, deliverPlan, recipientFor, renderPlan } from "@curio/core/services/plan";
+} from "@curio/core/annotations";
+import { searchLibrary } from "@curio/core/documents/search-library";
+import { addLink, saveNote } from "@curio/core/ingest/add";
+import { scoutFor, scoutForTaste } from "@curio/core/scout";
+import { getProfile, saveProfile } from "@curio/core/account/profile";
+import { buildPlan, deliverPlan, recipientFor, renderPlan } from "@curio/core/plan/plan";
 import {
   REVIEW_GRADES,
   gradeReview,
   reviewQueue,
   reviewStats,
-} from "@curio/core/services/reviews";
-import { KINDS } from "@curio/core/kb/kinds";
+} from "@curio/core/reviews";
+import { KINDS } from "@curio/core/documents/kinds";
 import { findSkill, readingSkills } from "./skills";
 
 /**

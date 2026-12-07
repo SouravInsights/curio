@@ -2,10 +2,10 @@ import { timingSafeEqual } from "node:crypto";
 import type { FastifyPluginAsyncTypebox } from "@fastify/type-provider-typebox";
 import { Type } from "@sinclair/typebox";
 import { useLogger } from "evlog/fastify";
-import { env } from "@curio/core/config";
-import { runScheduledPlans } from "@curio/core/services/plan";
-import { inboxConfigured, syncInbox } from "@curio/core/services/inbox";
-import { resolveScope } from "@curio/core/harness/scope";
+import { env } from "@curio/core/platform/config";
+import { runScheduledPlans } from "@curio/core/plan/plan";
+import { inboxConfigured, syncInbox } from "@curio/core/inbox";
+import { resolveScope } from "@curio/core/account/resolve-scope";
 
 /**
  * The scheduled jobs, as HTTP.

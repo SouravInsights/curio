@@ -21,8 +21,8 @@ import { mcp } from "@better-auth/mcp";
 import { cimd } from "@better-auth/cimd";
 import { fetchClientMetadataResource } from "@better-auth/cimd/node";
 import { db } from "@curio/core/db/index";
-import { env } from "@curio/core/config";
-import { sendEmail } from "@curio/core/services/email";
+import { env } from "@curio/core/platform/config";
+import { sendEmail } from "@curio/core/adapters/email";
 
 /**
  * Origins a browser may call auth from. `BETTER_AUTH_URL` is the app's own

@@ -5,9 +5,9 @@ import { fromNodeHeaders } from "better-auth/node";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { requireMcpAuth } from "@better-auth/mcp";
 import { auth, MCP_CLIENT_RESOURCES, MCP_RESOURCE, MCP_SCOPES } from "@curio/core/auth/index";
-import { env } from "@curio/core/config";
-import { createCurioServer } from "@curio/core/harness/mcp";
-import type { Scope } from "@curio/core/services/scope";
+import { env } from "@curio/core/platform/config";
+import { createCurioServer } from "@curio/core/surfaces/mcp";
+import type { Scope } from "@curio/core/account/scope";
 import { resolveAuth, scopeForUserId } from "../../session";
 
 /**

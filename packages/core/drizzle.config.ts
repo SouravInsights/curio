@@ -1,4 +1,4 @@
-import { loadEnvFiles } from "./src/env";
+import { loadEnvFiles } from "./src/platform/env";
 import { defineConfig } from "drizzle-kit";
 
 // drizzle-kit runs from a bare shell, so the config loads `.env` / `.env.local`

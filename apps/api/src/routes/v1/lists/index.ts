@@ -14,8 +14,8 @@ import {
   saveList,
   setFollow,
   unpublishList,
-} from "@curio/core/services/lists";
-import { suggestListCopy } from "@curio/core/services/list-copy";
+} from "@curio/core/lists/lists";
+import { suggestListCopy } from "@curio/core/lists/copy";
 import { authOf } from "../../../plugins/auth";
 import { commonErrors } from "../../../schemas/response";
 

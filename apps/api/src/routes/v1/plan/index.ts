@@ -8,8 +8,8 @@ import {
   getPlanSettings,
   recipientFor,
   savePlanSettings,
-} from "@curio/core/services/plan";
-import { env } from "@curio/core/config";
+} from "@curio/core/plan/plan";
+import { env } from "@curio/core/platform/config";
 import { authOf } from "../../../plugins/auth";
 import { commonErrors } from "../../../schemas/response";
 

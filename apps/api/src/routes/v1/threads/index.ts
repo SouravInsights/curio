@@ -9,7 +9,7 @@ import {
   listThreads,
   threadById,
   threadFor,
-} from "@curio/core/services/threads";
+} from "@curio/core/threads";
 import { authOf } from "../../../plugins/auth";
 import { commonErrors } from "../../../schemas/response";
 

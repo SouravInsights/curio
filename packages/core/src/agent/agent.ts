@@ -5,12 +5,12 @@ import {
   streamText,
   flushTraces,
   type UIMessage,
-} from "@curio/core/observability";
-import { chatModel, chatProviderOptions } from "@curio/core/kb/model";
+} from "@curio/core/platform/observability";
+import { chatModel, chatProviderOptions } from "@curio/core/adapters/model";
 import { curioTools, MAX_STEPS } from "./tools";
 import { SYSTEM_PROMPT, withProfile } from "./prompt";
-import { getProfile } from "@curio/core/services/profile";
-import type { Scope } from "@curio/core/services/scope";
+import { getProfile } from "@curio/core/account/profile";
+import type { Scope } from "@curio/core/account/scope";
 
 /**
  * The agent loop. `streamText` runs it: it calls a tool, feeds the result back,

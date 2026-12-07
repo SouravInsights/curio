@@ -3,15 +3,15 @@ import { Type } from "@sinclair/typebox";
 import { createError } from "evlog";
 import { useLogger } from "evlog/fastify";
 import { runAgent } from "@curio/core/agent/agent";
-import type { UIMessage } from "@curio/core/observability";
-import { getDocument } from "@curio/core/services/library";
+import type { UIMessage } from "@curio/core/platform/observability";
+import { getDocument } from "@curio/core/documents/library";
 import {
   appendMessage,
   createThread,
   getOrCreateThread,
   threadById,
   titleThread,
-} from "@curio/core/services/threads";
+} from "@curio/core/threads";
 import { authOf } from "../../../plugins/auth";
 import { commonErrors } from "../../../schemas/response";
 
