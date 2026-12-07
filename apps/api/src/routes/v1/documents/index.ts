@@ -2,12 +2,9 @@ import type { FastifyPluginAsyncTypebox } from "@fastify/type-provider-typebox";
 import { Type } from "@sinclair/typebox";
 import { createError } from "evlog";
 import { useLogger } from "evlog/fastify";
-import {
-  applyDocumentPatch,
-  getDocumentForReader,
-  getDocumentMarkdown,
-  listLibrary,
-} from "@curio/core/documents/library";
+import { listLibrary } from "@curio/core/documents/library";
+import { getDocumentForReader, getDocumentMarkdown } from "@curio/core/documents/reader";
+import { applyDocumentPatch } from "@curio/core/documents/sync";
 import { upsertAnnotation, type AnnotationInput } from "@curio/core/annotations/marks";
 import { connectionsFor } from "@curio/core/annotations/connections";
 import { readerHighlights } from "@curio/core/annotations/reader-highlights";

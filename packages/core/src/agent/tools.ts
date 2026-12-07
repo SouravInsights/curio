@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { tool } from "@curio/core/platform/observability";
 import type { Scope } from "@curio/core/account/scope";
-import { getDocument, listLibrary, listTopics, readPassage, setReadState } from "@curio/core/documents/library";
+import { getDocument, listLibrary, listTopics, setReadState } from "@curio/core/documents/library";
+import { readPassage } from "@curio/core/documents/reader";
 import { saveAnnotation, searchAnnotations } from "@curio/core/annotations/marks";
 import { connectDocuments } from "@curio/core/annotations/connections";
 import { searchLibrary } from "@curio/core/documents/search-library";

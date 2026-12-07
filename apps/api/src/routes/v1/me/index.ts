@@ -3,7 +3,7 @@ import { Type } from "@sinclair/typebox";
 import { useLogger } from "evlog/fastify";
 import { getProfileForLibrary, updatePublicProfile } from "@curio/core/lists/lists";
 import { getShareHighlights, setShareHighlights } from "@curio/core/annotations/reader-highlights";
-import { exportLibrary } from "@curio/core/documents/library";
+import { exportLibrary } from "@curio/core/documents/export";
 import { authOf } from "../../../plugins/auth";
 import { commonErrors } from "../../../schemas/response";
 
