@@ -23,67 +23,10 @@ How the code for this system is written. They apply to every module we add.
 8. **Typed, contained failures.** An outside call returns a result, not a throw
    that unwinds the request. One bad file never stops the run.
 
-## Layout and naming
+## Where books goes
 
-The rules new code follows. Old code is moved when it is next touched, not before.
-
-### Where the current layout fails
-
-- `services/` is one flat directory holding 20 unrelated domains: library, lists,
-  annotations, plan, inbox, scout, threads, reviews, keys, profile, email.
-- `kb/` names a concept, not a domain, and mixes four stages: fetch, process,
-  store, search.
-- `imports/` and `kb/` overlap. Both "read" a source, and neither owns the act.
-- Two files named `scope.ts` (`services/` and `harness/`).
-- `lib/`, `harness/` and `list-copy.ts` name a place or a mechanism, not a job.
-- Files far past one responsibility: `lists.ts` 880 lines, `Shell.tsx` 2157.
-
-### The rules
-
-**One directory per domain.** A domain is a noun the product has: documents,
-books, annotations, lists, plan. Not a technical layer. There is no `services/`,
-`utils/`, `lib/`, or `kb/`.
-
-**Name for the job.** A file says what it does (`sections.ts`, `search.ts`), not
-what it is made of or which vendor it calls. A function is a verb and an object
-(`loadSections`, `convertToChapters`).
-
-**Integrations live at the edge.** One file per outside system under `adapters/`,
-named for the capability, not the vendor (`convert.ts`, `model.ts`, `email.ts`).
-Only an adapter imports a vendor. Domain code reaches it through one function.
-
-**Keep files small.** One job per file. Past roughly 300 lines, split by the jobs
-inside it.
-
-**Depend inward.** A domain imports `platform/` and `adapters/`. A domain does
-not reach into another domain's files; the other domain exposes one small entry.
-
-### The target map
-
-```
-packages/core/src/
-  documents/     the document, its passages, reading state, search, topics
-  ingest/        a source into a stored document: fetch, extract, convert, chunk,
-                 embed, understand
-  sources/       parsers for what a reader brings in: bookmarks, readwise, kindle
-  books/         a book's structure: chapters, sections, import
-  annotations/   highlights, notes, anchors
-  lists/         reading lists
-  agent/         the in-app agent, tools, skills
-  plan/          the daily briefing
-  inbox/         the mailbox
-  scout/         web suggestions
-  account/       user, profile, keys
-  adapters/      convert, model, email, mail, web-search
-  platform/      config, env, logging
-  db/            schema
-```
-
-From today: `kb/` splits into `documents/` and `ingest/`; `services/` splits into
-its domains; `imports/` becomes `sources/` plus `ingest/`; `harness/` becomes
-`surfaces/`; `lib/` merges into `platform/`.
-
-### Where books goes
+The layout, naming and component conventions are in `ARCHITECTURE.md`. Books adds
+one domain and one adapter to them:
 
 | File | Job |
 | :--- | :--- |
