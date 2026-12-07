@@ -64,7 +64,7 @@ and an article end as the same shape: markdown, passages, one summary vector.
 `sourceHandle` holds the sender's address, so "everything Slow Boring sent" is
 one filter.
 
-Two exceptions to the file-everything rule, both in `services/inbox.ts`: a
+Two exceptions to the file-everything rule, both in `inbox.ts`: a
 `Fwd:` subject from the reader is filed like any other reading, but a plain
 email *from the reader* is a question — the agent answers it by reply, and
 the exchange stays in the mailbox. The answer is not reading, so it is not in
@@ -97,8 +97,8 @@ book's markdown.
 
 ## Adding a source
 
-1. Write a parser in `src/imports/parsers.ts` returning `ImportedDocument[]`.
-2. Wire the extension or a command in `src/harness/cli.ts`.
+1. Write a parser in `src/sources/parsers.ts` returning `ImportedDocument[]`.
+2. Wire the extension or a command in `src/surfaces/cli.ts`.
 3. Run `curio import <file>`.
 
 That is the whole surface. If the source is a sync (RSS, a mailbox) rather than a

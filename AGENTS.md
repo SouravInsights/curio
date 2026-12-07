@@ -8,6 +8,7 @@
 - Code and spec never disagree: when the build deviates from a spec, say so in chat and update the spec in the same change.
 - `bun run typecheck` + `bun run lint` is the check for a logic change. Build when a change touches routes, config, schema or emitted output.
 
-Layout: `src/kb` (knowledge base pipeline), `src/agent` (the in-app agent),
-`src/harness` (MCP + CLI), `src/imports` (source adapters), `src/server` (HTTP),
-`src/db` (schema + client). `ARCHITECTURE.md` is the map; `docs/` is the detail.
+Layout: `packages/core/src` is a directory per domain (`documents/`, `ingest/`,
+`sources/`, `lists/`, `plan/`, `agent/`), with `adapters/` for outside services,
+`platform/` for config and logging, and `db/` for the schema. `apps/` are the
+runtimes. `ARCHITECTURE.md` is the map; `docs/` is the detail.

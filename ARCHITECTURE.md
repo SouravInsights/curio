@@ -45,11 +45,11 @@ What each verb does, and where it lives:
 
 | Verb | File | State |
 | :--- | :--- | :--- |
-| **get** | `kb/get.ts` | fetch, 5 redirects, 5MB cap, browser UA. No SSRF guard — inputs are chosen by the reader. |
-| **read** | `kb/read.ts` (+ `render.ts` fallback) | defuddle → markdown + metadata. Same seam reads imported HTML. |
-| **understand** | `kb/understand.ts`, `kb/prompts.ts` | one model call: describe the document in its own voice + its topics. |
-| **chunk** | `kb/chunk.ts` | **offset-aware** — the one real change. Every passage carries its char offset and line range. |
-| **embed** | `kb/embed.ts`, `kb/model.ts` | `text-embedding-3-small`, 1536 dims, batched 100, retries. Summary always; full chunks by mode. |
+| **get** | `ingest/get.ts` | fetch, 5 redirects, 5MB cap, browser UA. No SSRF guard — inputs are chosen by the reader. |
+| **read** | `ingest/read.ts` (+ `ingest/render.ts` fallback) | defuddle → markdown + metadata. Same seam reads imported HTML. |
+| **understand** | `ingest/understand.ts`, `ingest/prompts.ts` | one model call: describe the document in its own voice + its topics. |
+| **chunk** | `ingest/chunk.ts` | **offset-aware** — the one real change. Every passage carries its char offset and line range. |
+| **embed** | `ingest/embed.ts`, `adapters/model.ts` | `text-embedding-3-small`, 1536 dims, batched 100, retries. Summary always; full chunks by mode. |
 
 ### Embedding design
 
@@ -79,7 +79,7 @@ What changed for a reading harness:
 
 ## Retrieval
 
-`kb/search.ts` runs four ranked lists and fuses them with Reciprocal Rank Fusion.
+`documents/search.ts` runs four ranked lists and fuses them with Reciprocal Rank Fusion.
 RRF needs no tuning — one constant, `k = 60`.
 
 ```mermaid
@@ -191,7 +191,7 @@ zone.
 
 The rule is the one that shapes the whole agent: it never reads for the reader.
 The plan routes attention and never summarizes an unread piece, which is why a
-pick carries a document id and a line rather than a description. `services/plan.ts`
+pick carries a document id and a line rather than a description. `plan/plan.ts`
 prepares the ground (the unread pile with lead passages, what was just finished,
 the marks due) and verifies the choice; a pick that names a document the reader
 does not have is dropped.
@@ -293,13 +293,18 @@ apps/
   api/                 Fastify — the API, the agent host, MCP over HTTP
 packages/
   core/                the framework-agnostic engine
-    kb/                pipeline: get · read · understand · chunk · embed · store · search
+    documents/         the document: passages, reading state, search, topics
+    ingest/            a source into a stored document: get · read · understand · chunk · embed · store
+    sources/           parsers for what a reader brings in: bookmarks, readwise, kindle
     agent/             actions (the operations) + AI SDK tools + prompt + loop
-    harness/           MCP server, CLI, scope resolution
-    imports/           parsers + ingest for lists, books, newsletters
+    lists/  plan/      reading lists, the daily briefing
+    annotations.ts     highlights, notes, anchors
+    inbox.ts  scout.ts  reviews.ts  threads.ts
+    surfaces/          MCP server, CLI
+    adapters/          outside services: model, email
+    platform/          config, env, logging, identity
     db/                schema (every table + the reasoning), auth tables, one client
     auth/              better-auth instance
-    config.ts          env, read once
 deploy/cloudrun/      secrets, image, revision, scheduler
 ```
 

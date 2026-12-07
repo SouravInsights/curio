@@ -32,12 +32,15 @@ and the product-as-landing work are in [`plans/landing.md`](plans/landing.md).
 
 ```
 packages/core/src/
-  kb/         pipeline: get · read · understand · chunk · embed · store · search
+  documents/  the document: passages, reading state, search, topics
+  ingest/     a source into a stored document: get · read · understand · chunk · embed · store
+  sources/    parsers for what a reader brings in
   agent/      skills.ts (loader) · tools.ts · prompt.ts · agent.ts
-  services/   the operations: library, annotations, reviews, threads, profile,
-              suggestions, search
-  harness/    mcp.ts · cli.ts · scope.ts
-  imports/    parsers + ingest
+  lists/ plan/  reading lists, the daily briefing
+  annotations.ts  inbox.ts  scout.ts  reviews.ts  threads.ts
+  surfaces/   mcp.ts · cli.ts
+  adapters/   outside services: model, email
+  platform/   config, env, logging, identity
   db/         schema.ts (every table + its reasoning), index.ts
   auth/       better-auth instance
 apps/api/     Fastify: routes/, plugins/, server.ts
@@ -82,7 +85,7 @@ skills/       the reading skills (markdown, portable)
 The three chip items below landed (commits `b77d35f`, `679fc10`, `5fbdef7`,
 `bd67e1b`), and `.env.local` now carries an `OPENROUTER_API_KEY`:
 
-- the truth/substance check (`truthCheck` in `services/suggestions.ts`);
+- the truth/substance check (`truthCheck` in `documents/suggestions.ts`);
 - chips returned as `{ kind, question }[]` and mixed across the rows;
 - live counts on the action chips.
 
@@ -91,7 +94,7 @@ The three chip items below landed (commits `b77d35f`, `679fc10`, `5fbdef7`,
 The generation needs a model. `.env.local` carries `OPENROUTER_API_KEY`.
 
 **To see the real set locally:** put an `OPENROUTER_API_KEY` in `.env.local`.
-Model config is read in `packages/core/src/kb/model.ts`, one file.
+Model config is read in `packages/core/src/adapters/model.ts`, one file.
 
 ## Deferred (larger, not started)
 
@@ -100,7 +103,7 @@ Model config is read in `packages/core/src/kb/model.ts`, one file.
   from the destination. Low priority.
 - **Spaced recall surface** — `Review` exists and works. `reading_events` records
   every grade. No streaks, no "due today" count in the nav.
-- **The reading plan** — **built.** `services/plan.ts` writes one piece to read
+- **The reading plan** — **built.** `plan/plan.ts` writes one piece to read
   and one highlight to remember onto `libraries.plan`, on a schedule
   (`runScheduledPlans`, called hourly by Cloud Scheduler). It routes attention
   and never summarizes unread text. The Today destination, one tap from the
