@@ -298,10 +298,10 @@ packages/
     sources/           parsers for what a reader brings in: bookmarks, readwise, kindle
     agent/             actions (the operations) + AI SDK tools + prompt + loop
     lists/  plan/      reading lists, the daily briefing
-    annotations.ts     highlights, notes, anchors
+    annotations/       marks, connections, reader highlights
     inbox.ts  scout.ts  reviews.ts  threads.ts
     surfaces/          MCP server, CLI
-    adapters/          outside services: model, email
+    adapters/          outside services: model, email, web search
     platform/          config, env, logging, identity
     db/                schema (every table + the reasoning), auth tables, one client
     auth/              better-auth instance
