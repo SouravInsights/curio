@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import dynamic from "next/dynamic";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@curio/ui/components/toast";
 import { LocalProvider } from "@/lib/local/provider";
@@ -10,12 +9,6 @@ import { ServiceWorker } from "@/components/ServiceWorker";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { useMe } from "@/lib/queries";
 import { syncTheme } from "@/lib/theme";
-
-/** Dev only: dead-coded out of a production build. */
-const DevPanel =
-  process.env.NODE_ENV !== "production"
-    ? dynamic(() => import("@/components/DevPanel").then((mod) => mod.DevPanel), { ssr: false })
-    : null;
 
 /**
  * The query client — for **server-only** reads: search, the agent, topics,
@@ -54,7 +47,6 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <LocalProvider>
         <Gate>{children}</Gate>
         <MigrationProgress />
-        {DevPanel ? <DevPanel /> : null}
       </LocalProvider>
       <ServiceWorker />
       <InstallPrompt />
