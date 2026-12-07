@@ -78,6 +78,8 @@ export function Reader({
   pendingUrl = null,
   loadingTitle = null,
   onProgress,
+  focus = false,
+  peek = false,
 }: {
   doc: ReaderDoc | null;
   /** The body is being read from cache or fetched; the header can render first. */
@@ -115,6 +117,10 @@ export function Reader({
   pendingUrl?: string | null;
   /** How far the reader has scrolled, 0–100. Called on scroll; the caller debounces. */
   onProgress?: (percent: number) => void;
+  /** Focus mode: the page's own chrome hides with the shell's. */
+  focus?: boolean;
+  /** The pointer is at the top, asking for the chrome back. */
+  peek?: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -139,9 +145,28 @@ export function Reader({
   // A book is read chapter by chapter: one chapter's text at a time, with its
   // own contents and the way to the chapters either side.
   const isBook = doc?.kind === "book";
-  const { data: sections = [] } = useBookSections(doc?.id ?? null, isBook === true);
+  const { data: sections = [], isPending: sectionsPending } = useBookSections(
+    doc?.id ?? null,
+    isBook === true,
+  );
   const book = useBook(doc?.markdown ?? "", sections, doc?.readProgress ?? 0, doc?.id ?? 0);
   const bookReady = isBook === true && sections.length > 0;
+
+  // A setting stored before the book fields existed still reads, and the marks
+  // the highlight engine places stay stable, so a sidebar drag does not hand the
+  // book a new appearance or a new mark list to re-render for.
+  const look = useMemo(() => withDefaults(appearance), [appearance]);
+  const bookMarks = useMemo(
+    () =>
+      annotations.map((mark, index) => ({
+        id: index + 1,
+        rowId: mark.clientId,
+        quote: mark.quote,
+        occurrence: mark.occurrence,
+        hue: mark.hue,
+      })),
+    [annotations],
+  );
 
   // Resume where the reader left off — once per document, after the text lays
   // out. A progress of 0 is "never opened", and 99+ is "done", so neither jumps.
@@ -197,6 +222,12 @@ export function Reader({
     );
   }
 
+  // A book never falls back to the article reader while its chapters arrive:
+  // that flash of a long article is a different document for a few seconds.
+  if (isBook && sectionsPending) {
+    return <ReaderLoading label="Opening the book…" title={doc.title} />;
+  }
+
   // The header's two lines: where it came from (the source, with its favicon)
   // and what it costs you (the read time, when you saved it).
   const host = (() => {
@@ -223,8 +254,6 @@ export function Reader({
   const chapterMinutes = book.current?.wordCount
     ? Math.max(1, Math.round(book.current.wordCount / 220))
     : null;
-  // A setting stored before the book fields existed still reads.
-  const look = withDefaults(appearance);
 
   function openChapter(index: number) {
     book.open(index);
@@ -260,13 +289,7 @@ export function Reader({
           sections={sections}
           markdown={doc.markdown ?? ""}
           appearance={look}
-          annotations={annotations.map((mark, index) => ({
-            id: index + 1,
-            rowId: mark.clientId,
-            quote: mark.quote,
-            occurrence: mark.occurrence,
-            hue: mark.hue,
-          }))}
+          annotations={bookMarks}
           onCreate={onCreate}
           onRecolor={onRecolor}
           onDelete={onDelete}
@@ -274,6 +297,8 @@ export function Reader({
           readerMarks={readerMarks}
           onToggleReaderHighlights={onToggleReaderHighlights}
           onProgress={onProgress}
+          focus={focus}
+          peek={peek}
         />
       </section>
     );

@@ -53,6 +53,8 @@ export function BookStage({
   readerMarks,
   onToggleReaderHighlights,
   onProgress,
+  focus = false,
+  peek = false,
 }: {
   doc: ReaderDoc;
   sections: BookSection[];
@@ -67,8 +69,13 @@ export function BookStage({
   readerMarks: ReaderMark[];
   onToggleReaderHighlights?: () => void;
   onProgress?: (percent: number) => void;
+  /** Focus mode: the page's own header hides with the rest of the chrome. */
+  focus?: boolean;
+  /** The pointer is at the top, asking for the chrome back. */
+  peek?: boolean;
 }) {
   const viewportRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [page, setPage] = useState(0);
   const [pages, setPages] = useState(1);
@@ -83,6 +90,12 @@ export function BookStage({
     () => sections.map((section) => sliceLines(markdown, section.startLine, section.endLine)).join("\n\n"),
     [sections, markdown],
   );
+
+  // The book is rendered once and then kept. `react-markdown` parses the whole
+  // book on every render it is given, and a book is tens of thousands of words;
+  // a page turn or a sidebar drag must not pay for parsing it again. Holding the
+  // same element lets React leave that whole subtree alone.
+  const content = useMemo(() => <Markdown>{text}</Markdown>, [text]);
 
   /** How many pages the book makes, and where each chapter begins. */
   const measure = useCallback(() => {
@@ -99,7 +112,6 @@ export function BookStage({
     flow.style.width = `${pageWidth}px`;
     flow.style.columnWidth = `${column}px`;
     flow.style.columnGap = `${GAP}px`;
-    flow.style.marginInline = twoUp ? "0" : "auto";
 
     const columns = Math.max(1, Math.round((flow.scrollWidth + GAP) / (column + GAP)));
     setWidth(pageWidth);
@@ -132,15 +144,33 @@ export function BookStage({
   useEffect(() => {
     const viewport = viewportRef.current;
     if (!viewport) return;
-    const observer = new ResizeObserver(() => measure());
+    let settle: ReturnType<typeof setTimeout> | null = null;
+    const observer = new ResizeObserver(() => {
+      // A drag of the sidebar fires this on every frame. The panel slides over
+      // 260ms, so wait past it: re-laying the book out mid-slide is the reader's
+      // text jumping while the sidebar moves. The width settles, then the page
+      // is measured once.
+      if (settle) clearTimeout(settle);
+      settle = setTimeout(() => measure(), 340);
+    });
     observer.observe(viewport);
-    return () => observer.disconnect();
+    return () => {
+      if (settle) clearTimeout(settle);
+      observer.disconnect();
+    };
   }, [measure]);
 
   const turn = useCallback(
     (delta: 1 | -1) => setPage((current) => Math.min(Math.max(current + delta, 0), pages - 1)),
     [pages],
   );
+
+  // The page is a scroll position, not a transform of the whole book. Moving a
+  // page with `scrollTo` lets the browser composite only what is on screen;
+  // transforming a flow eighty pages wide repaints all of it on every frame.
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ left: page * (width + GAP), behavior: "smooth" });
+  }, [page, width]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -172,28 +202,42 @@ export function BookStage({
   const minutes = current?.wordCount ? Math.max(1, Math.round(current.wordCount / WORDS_PER_MINUTE)) : null;
   const percent = pages > 1 ? Math.round((page / (pages - 1)) * 100) : 100;
 
+  // Time left, the two numbers Kindle puts either side of the page count: how
+  // much of this chapter is left, and how much of the book.
+  const totalWords = useMemo(
+    () => sections.reduce((sum, section) => sum + (section.wordCount || 0), 0),
+    [sections],
+  );
+  const chapterStart = starts[chapter] ?? 0;
+  const chapterPages = Math.max(1, (starts[chapter + 1] ?? pages) - chapterStart);
+  const chapterFrac = Math.min(1, Math.max(0, (page - chapterStart + 1) / chapterPages));
+  const chapterLeft = minutes != null ? Math.max(0, Math.round(minutes * (1 - chapterFrac))) : null;
+  const bookLeft =
+    totalWords > 0
+      ? Math.max(0, Math.round((totalWords / WORDS_PER_MINUTE) * (1 - (page + 1) / pages)))
+      : null;
+
   useEffect(() => {
     onProgress?.(percent);
   }, [percent, onProgress]);
 
   return (
-    <div className="book-page flex min-h-0 flex-1 flex-col" data-theme={appearance.theme}>
-      <header className="flex shrink-0 items-center justify-between gap-4 border-b border-border/60 px-6 py-4">
-        <div className="min-w-0">
-          <h1 className="type-heading min-w-0 truncate">{doc.title || doc.externalId}</h1>
-          <p className="type-caption text-faint-foreground">
-            {[
-              doc.author || null,
-              `Chapter ${chapter + 1} of ${sections.length}${
-                current?.title ? ` · ${current.title}` : ""
-              }`,
-              minutes ? `~${minutes} min` : null,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
-        </div>
-        <Sheet open={contentsOpen} onOpenChange={setContentsOpen}>
+    <div
+      className="book-page flex min-h-0 flex-1 flex-col"
+      data-theme={appearance.theme === "system" ? undefined : appearance.theme}
+    >
+      <header
+        className={cn(
+          "relative flex shrink-0 items-center justify-center border-b border-border/60 px-16 py-3",
+          focus && "transition-all duration-150",
+          focus && !peek && "pointer-events-none -translate-y-full opacity-0",
+        )}
+      >
+        <h1 className="type-caption min-w-0 truncate uppercase tracking-[0.08em] text-muted-foreground">
+          {doc.title || doc.externalId}
+        </h1>
+        <div className="absolute right-3 top-1/2 flex -translate-y-1/2 items-center gap-1">
+          <Sheet open={contentsOpen} onOpenChange={setContentsOpen}>
           <SheetTrigger asChild>
             <Button variant="ghost" size="sm" className="shrink-0 gap-1.5 type-caption">
               <ListBullets className="h-4 w-4" />
@@ -221,7 +265,8 @@ export function BookStage({
               />
             </div>
           </SheetContent>
-        </Sheet>
+          </Sheet>
+        </div>
       </header>
 
       <div
@@ -242,19 +287,14 @@ export function BookStage({
           if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) turn(dx < 0 ? 1 : -1);
         }}
       >
-        <div className="book-viewport h-full">
+        <div ref={scrollRef} className="book-viewport h-full">
           <div
             ref={containerRef}
             className="book-flow reader-prose prose prose-neutral"
             data-book=""
-            style={{
-              ...appearanceStyle(appearance),
-              transform: `translateX(-${page * (width + GAP)}px)`,
-            }}
+            style={appearanceStyle(appearance)}
           >
-            <div data-reader>
-              <Markdown>{text}</Markdown>
-            </div>
+            <div data-reader>{content}</div>
           </div>
         </div>
 
@@ -263,6 +303,9 @@ export function BookStage({
       </div>
 
       <div className="flex shrink-0 items-center gap-4 px-6 py-3">
+        <span className="hidden shrink-0 type-caption tabular-nums text-faint-foreground sm:block">
+          {chapterLeft != null ? `${timeLeft(chapterLeft)} left in chapter` : ""}
+        </span>
         <input
           type="range"
           min={0}
@@ -274,6 +317,9 @@ export function BookStage({
         />
         <span className="shrink-0 type-caption tabular-nums text-faint-foreground">
           Page {page + 1} of {pages} · {percent}%
+        </span>
+        <span className="hidden shrink-0 type-caption tabular-nums text-faint-foreground sm:block">
+          {bookLeft != null ? `${timeLeft(bookLeft)} left in book` : ""}
         </span>
       </div>
 
@@ -291,6 +337,11 @@ export function BookStage({
       />
     </div>
   );
+}
+
+/** "28 mins" or "1 hrs 28 mins". */
+function timeLeft(minutes: number): string {
+  return minutes >= 60 ? `${Math.floor(minutes / 60)} hrs ${minutes % 60} mins` : `${minutes} mins`;
 }
 
 /** One page-turn arrow, floating at the page's edge. */

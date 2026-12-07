@@ -23,8 +23,8 @@ export interface Appearance {
   /** percentage of the base text size */
   scale: number;
   width: "narrow" | "wide";
-  /** A book's paper. */
-  theme: "light" | "sepia" | "dark";
+  /** A book's paper. "system" follows the app's light or dark theme. */
+  theme: "system" | "light" | "sepia" | "dark";
   /** A book's columns on a wide screen. */
   columns: "single" | "two";
   /** A book's side margins. */
@@ -35,7 +35,7 @@ export const APPEARANCE_DEFAULT: Appearance = {
   font: "serif",
   scale: 100,
   width: "wide",
-  theme: "light",
+  theme: "system",
   columns: "two",
   margin: "medium",
 };
@@ -63,8 +63,12 @@ export function appearanceStyle(value: Appearance): React.CSSProperties {
   };
 }
 
-/** The colours of a book's page: paper, ink, and the faint ink. */
+/** The colours of a book's page. `system` takes the app's own paper. */
 export const BOOK_THEMES: Record<Appearance["theme"], { label: string; swatch: string }> = {
+  system: {
+    label: "Follow the app",
+    swatch: "linear-gradient(135deg, #ffffff 0 50%, #1a1a1a 50% 100%)",
+  },
   light: { label: "Light", swatch: "#ffffff" },
   sepia: { label: "Sepia", swatch: "#f6ecd6" },
   dark: { label: "Dark", swatch: "#1a1a1a" },

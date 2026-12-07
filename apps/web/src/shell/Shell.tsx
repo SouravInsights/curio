@@ -669,6 +669,13 @@ export function Shell() {
       // anything else claims it.
       if (event.key === "Escape") {
         disarmPrefix();
+        // Focus mode is a plain surface with no controls on it, so Escape is
+        // the way back out — and the only key that could be.
+        if (focus) {
+          event.preventDefault();
+          toggleFocusMode();
+          return;
+        }
         if (selectMode) {
           event.preventDefault();
           exitSelect();
@@ -1145,7 +1152,10 @@ export function Shell() {
   const librarySize = Math.min(pct(320), 32);
   const agentSize = Math.min(pct(400), 34);
   const libraryShown = !focus;
-  const agentShown = askOpen && !isSettings && !isCurio;
+  const agentShown = askOpen && !isSettings && !isCurio && !focus;
+  // Focus mode puts nothing on screen; the header comes back when the pointer
+  // reaches the top for it, and goes when it leaves.
+  const [peek, setPeek] = useState(false);
   const readerSize = 100 - (libraryShown ? librarySize : 0) - (agentShown ? agentSize : 0);
 
   /* The side panels are driven imperatively: collapse/expand set the layout,
@@ -1518,6 +1528,8 @@ export function Shell() {
                     pendingUrl={pendingUrl && !doc ? pendingUrl : null}
                     loadingTitle={selectedItem?.title ?? selectedItem?.url ?? null}
                     onProgress={handleProgress}
+                    focus={focus}
+                    peek={peek}
                   />
                 </div>
               </div>
@@ -1781,13 +1793,27 @@ export function Shell() {
         onOpenChange={(open) => setFocus(!open)}
         className="h-[100dvh] overflow-hidden bg-background text-foreground"
       >
-        <NavRail
-          view={view}
-          onView={chooseView}
-          guest={guest}
-          onSignIn={() => openAccount()}
-          showSignInHint={guestSignal.items > 0}
-        />
+        {/* Focus mode is the reader and nothing else: the rail goes, the panels
+            go, and the header bar over the reading column goes with them. */}
+        {!focus ? (
+          <NavRail
+            view={view}
+            onView={chooseView}
+            guest={guest}
+            onSignIn={() => openAccount()}
+            showSignInHint={guestSignal.items > 0}
+          />
+        ) : null}
+
+        {/* Focus mode leaves nothing on screen. The top edge is the bar's door:
+            reach for it and the chrome comes back, leave and it goes. */}
+        {focus ? (
+          <div
+            aria-hidden
+            className="fixed inset-x-0 top-0 z-30 h-3"
+            onMouseEnter={() => setPeek(true)}
+          />
+        ) : null}
 
         {/* The panels resize, so the reading column keeps the width you give
             it. The two side panels never unmount: closing one is a layout set
@@ -1846,7 +1872,15 @@ export function Shell() {
                   the sidebar, so it is on screen whether the list is open or
                   shut — a control that hides itself with the thing it controls
                   cannot bring it back. */}
-              <header className="header-bar flex shrink-0 items-center justify-between gap-2 border-b border-border px-3">
+              <header
+                onMouseLeave={() => setPeek(false)}
+                className={cn(
+                  "header-bar flex shrink-0 items-center justify-between gap-2 border-b border-border px-3",
+                  focus &&
+                    "absolute inset-x-0 top-0 z-40 border-b bg-background/95 backdrop-blur transition-all duration-150",
+                  focus && !peek && "pointer-events-none -translate-y-full opacity-0",
+                )}
+              >
                 <div className="flex min-w-0 items-center gap-1">
                   <Tooltip>
                     <TooltipTrigger asChild>
@@ -1976,6 +2010,8 @@ export function Shell() {
                     pendingUrl={pendingUrl && !doc ? pendingUrl : null}
                     loadingTitle={selectedItem?.title ?? selectedItem?.url ?? null}
                     onProgress={handleProgress}
+                    focus={focus}
+                    peek={peek}
                   />
                 )}
               </div>
