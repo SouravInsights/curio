@@ -1,4 +1,4 @@
-import { env } from "@curio/core/platform/config";
+import { webSearch, webSearchConfigured, type WebResult } from "@curio/core/adapters/web-search";
 import { and, desc, eq, inArray, isNull, ne } from "drizzle-orm";
 import { db } from "@curio/core/db/index";
 import { documents } from "@curio/core/db/schema";
@@ -28,15 +28,11 @@ import type { Scope } from "@curio/core/account/scope";
  * web search with no taste behind it is how a scout run becomes a shelf of
  * whatever the web is loudest about; the taste is the filter.
  *
- * The open web search needs `FIRECRAWL_API_KEY`, posted to Firecrawl itself.
- * Hacker News needs no key: its API is public.
+ * The open web search needs a search key. Hacker News needs no key: its API is
+ * public.
  */
 
-export interface WebResult {
-  url: string;
-  title: string;
-  description: string;
-}
+export type { WebResult };
 
 /** A candidate before it is imported, with where it was found and how it ranks. */
 export interface ScoutCandidate extends WebResult {
@@ -97,32 +93,15 @@ export function isReadingHost(url: string): boolean {
   }
 }
 
-/** Whether the web search is reachable — a way out to Firecrawl. */
+/** Whether the web search is reachable. */
 export function scoutConfigured(): boolean {
-  return Boolean(env.FIRECRAWL_API_KEY);
+  return webSearchConfigured();
 }
 
-/** Search the open web through Firecrawl. Empty when there is no way out. */
-export async function searchWeb(query: string, limit: number): Promise<WebResult[]> {
-  const key = env.FIRECRAWL_API_KEY;
-  if (!key) return [];
-
-  const base = "https://api.firecrawl.dev";
-  const res = await fetch(`${base}/v2/search`, {
-    method: "POST",
-    headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
-    body: JSON.stringify({ query, limit }),
-    signal: AbortSignal.timeout(20_000),
-  });
-  if (!res.ok) throw new Error(`firecrawl search → http ${res.status}`);
-
-  const body = (await res.json()) as {
-    data?: { web?: { url?: string; title?: string; description?: string }[] };
-  };
-  return (body.data?.web ?? [])
-    .filter((r): r is Required<typeof r> => Boolean(r.url) && /^https?:/i.test(r.url!))
-    .filter((r) => isReadingHost(r.url))
-    .map((r) => ({ url: r.url, title: r.title ?? "", description: r.description ?? "" }));
+/** Web results, limited to pages worth filing. Empty when there is no way out. */
+async function searchWeb(query: string, limit: number): Promise<WebResult[]> {
+  const results = await webSearch(query, limit);
+  return results.filter((result) => isReadingHost(result.url));
 }
 
 interface HnHit {
