@@ -87,7 +87,7 @@ import { GuestGate } from "./GuestGate";
 import { useBody, prefetchBody } from "@/local/content";
 import { announceUndo, undoLatest, undoRow, useUndoHistory } from "@/reader/undo";
 import type { UndoRow } from "@/local/db";
-import { UndoHistoryButton } from "@/reader/UndoHistory";
+import { UndoHistoryButton } from "@/reader/UndoHistoryButton";
 import { createMark, recolorMark, removeMark, useDocumentMarks } from "@/local/annotations";
 import {
   patchItem,
@@ -1069,7 +1069,7 @@ export function Shell() {
     }
   }
 
-  const [settingsPane, setSettingsPane] = useState<SettingsRoomId>("reading");
+  const [settingsId, setSettingsId] = useState<SettingsRoomId>("reading");
   /** On a phone the index is full-screen until a room is open, like every destination. */
   const [settingsRoomOpen, setSettingsRoomOpen] = useState(false);
 
@@ -1090,7 +1090,7 @@ export function Shell() {
       `${url.pathname}${url.search}${url.hash}`,
     );
     setView("settings");
-    setSettingsPane("briefing");
+    setSettingsId("briefing");
     setSettingsRoomOpen(true);
   }, [account.isSuccess, setView]);
 
@@ -1149,9 +1149,9 @@ export function Shell() {
 
   const settingsIndex = (
     <SettingsIndex
-      pane={settingsPane}
+      pane={settingsId}
       onPick={(next) => {
-        setSettingsPane(next);
+        setSettingsId(next);
         setSettingsRoomOpen(true);
       }}
     />
@@ -1320,7 +1320,7 @@ export function Shell() {
 
   const settingsRoom = user ? (
     <SettingsRoom
-      pane={settingsPane}
+      pane={settingsId}
       user={user}
       appearance={appearance}
       onAppearance={setAppearance}

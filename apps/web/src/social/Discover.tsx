@@ -203,7 +203,7 @@ function ListsList({
   if (loading) return <RowsSkeleton />;
   if (lists.length === 0) {
     return (
-      <PaneEmpty
+      <EmptyIndex
         icon={<Compass className="h-4 w-4" weight="bold" />}
         title="No lists published yet"
         body="A list is a finished thing someone made. Publish one from your library and it shows up here for the next reader."
@@ -268,7 +268,7 @@ function FollowingList({
   if (loading) return <RowsSkeleton />;
   if (lists.length === 0) {
     return (
-      <PaneEmpty
+      <EmptyIndex
         icon={<UserPlus className="h-4 w-4" weight="bold" />}
         title="Nothing to read yet"
         body="Follow a reader and their published lists show up here. Nothing else from their library is ever visible."
@@ -313,7 +313,7 @@ function ReaderList({
   if (loading) return <RowsSkeleton />;
   if (readers.length === 0) {
     return (
-      <PaneEmpty
+      <EmptyIndex
         icon={<Users className="h-4 w-4" weight="bold" />}
         title="No readers yet"
         body="A reader appears here when they publish a list. Publish one and you are in it."
@@ -555,7 +555,7 @@ function EmptyDetail({
 }) {
   if (segment === "following" && count === 0) {
     return (
-      <EmptyPanel
+      <EmptyState
         icon={<UserPlus className="h-5 w-5" weight="bold" />}
         title="You are not following anyone yet"
         body="Follow a reader and their published lists show up here. Nothing else from their library is ever visible."
@@ -572,13 +572,13 @@ function EmptyDetail({
   }
   if (count === 0) {
     return segment === "people" ? (
-      <EmptyPanel
+      <EmptyState
         icon={<Users className="h-5 w-5" weight="bold" />}
         title="No readers yet"
         body="A reader appears here when they publish a list. Publish one and you are in it."
       />
     ) : (
-      <EmptyPanel
+      <EmptyState
         icon={<Compass className="h-5 w-5" weight="bold" />}
         title="No lists published yet"
         body="A list is a finished thing someone made. When another reader publishes one, it shows up here."
@@ -586,7 +586,7 @@ function EmptyDetail({
     );
   }
   return (
-    <EmptyPanel
+    <EmptyState
       icon={segment === "people" ? <Users className="h-5 w-5" weight="bold" /> : <Compass className="h-5 w-5" weight="bold" />}
       title="Nothing open"
       body={
@@ -599,7 +599,7 @@ function EmptyDetail({
 }
 
 /** A centered reason and, sometimes, one action. */
-function EmptyPanel({
+function EmptyState({
   icon,
   title,
   body,
@@ -627,7 +627,7 @@ function EmptyPanel({
 }
 
 /** A compact reason inside the narrow index pane. */
-function PaneEmpty({
+function EmptyIndex({
   icon,
   title,
   body,
@@ -687,7 +687,7 @@ function ReaderProfile({
         profile.isPending ? (
           <ProfileSkeleton />
         ) : (
-          <EmptyPanel
+          <EmptyState
             icon={<Users className="h-5 w-5" weight="bold" />}
             title="Reader not found"
             body="No reader has that handle. The link may be old, or the handle may have changed."
@@ -810,7 +810,7 @@ function ListDetail({
         list.isPending ? (
           <DetailSkeleton />
         ) : (
-          <EmptyPanel
+          <EmptyState
             icon={<Compass className="h-5 w-5" weight="bold" />}
             title="List not available"
             body="That list is not published any more, or the link is wrong."

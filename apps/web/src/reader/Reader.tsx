@@ -33,7 +33,7 @@ import {
   appearanceStyle,
   type Appearance,
 } from "./ReaderAppearance";
-import { UndoHistoryButton } from "./UndoHistory";
+import { UndoHistoryButton } from "./UndoHistoryButton";
 
 /** One button in the reader toolbar. `active` paints the on state. */
 function toolbarButton(active = false) {
