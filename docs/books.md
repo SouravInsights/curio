@@ -42,6 +42,9 @@ If chapter boundaries from the markdown do not match the EPUB spine, swap the
 module to `@lingo-reader/epub-parser`, which reads the spine directly. Nothing
 outside the module changes.
 
+Test a handful of real books early. Some EPUBs put the whole book in one file, or
+split by page, and both change how chapters come out.
+
 ### What ships first
 
 EPUB. Not PDF.
@@ -62,12 +65,23 @@ Firecrawl Parse.
 - the existing typography controls
 - full-text search over the book
 
+### Marks survive a re-conversion
+
+Re-converting a book can shift its text: a new converter version, or a switch to
+the EPUB spine. Two rules keep marks:
+
+- a mark anchors by chapter and quote, not by line. The line is a display hint.
+- each book stores its content hash and converter version, so a re-conversion is
+  visible and its marks re-anchor or go stale.
+
 ## Part 2: Help while you read
 
 Import runs no model. Nothing is embedded or summarized when a book is added.
 
-Help is per chapter. A chapter fits in a model's context, so the chapter goes in
-the prompt and the answer comes back. Most help needs no search.
+Help is per chapter. A chapter usually fits in a model's context, so the chapter
+goes in the prompt and the answer comes back. When a chapter is too long for the
+budget, `@langchain/textsplitters` splits it and the pieces are summarized in
+turn. Most help needs no search.
 
 | The reader asks | What happens |
 | :--- | :--- |
@@ -81,9 +95,10 @@ the prompt and the answer comes back. Most help needs no search.
 
 Full-text search over books is always on and needs no model.
 
-Semantic search needs vectors. It is one vector per chapter, not per paragraph:
-about 20 per book instead of 1,500. It is built only for books the reader has
-opened, and only when asked for.
+Semantic search needs vectors. It starts at one per chapter, which answers "which
+chapter mentions this" and not "which line". That is cheap, about 20 vectors per
+book instead of hundreds. Books a reader actually uses can be chunked finer
+later. It is built only for books the reader has opened, and only when asked for.
 
 ## Keys
 
@@ -141,6 +156,7 @@ Build a seam only for something we may swap. Everything else stays direct.
 | Upload route: the app takes a file, not a URL | Part 1 |
 | One converter function: file in, chapters out | Part 1 |
 | `book_sections` table: one book, many chapters | Part 1 |
+| Converter version on the book, so a re-conversion is visible | Part 1 |
 | Reader book mode: table of contents, position | Part 1 |
 | Key resolution per request in `kb/model.ts` | Part 2 |
 | "Ask about this chapter" | Part 2 |
@@ -154,6 +170,9 @@ Build a seam only for something we may swap. Everything else stays direct.
 | 3 | Import Kindle and Readwise highlights, with or without the text | no |
 | 4 | PDF, converted locally, OCR through Firecrawl | optional |
 | 5 | Semantic search over chapters | yes, optional |
+
+Set a per-book page cap before phase 4. A scanned book can be hundreds of pages,
+and OCR bills Curio.
 
 ## Open questions
 
