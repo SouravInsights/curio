@@ -27,7 +27,7 @@ import { Button } from "@curio/ui/components/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@curio/ui/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@curio/ui/components/tooltip";
 import { Markdown } from "./Markdown";
-import { Skeleton, SkeletonGroup, ShimmerText } from "@/shell/Loading";
+import { Skeleton, SkeletonGroup, ShimmerText } from "@/shell/Skeleton";
 import {
   ReaderAppearance,
   appearanceStyle,

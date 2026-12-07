@@ -53,8 +53,8 @@ export function SettingsIndex({
   pane,
   onPick,
 }: {
-  pane: SettingsPaneId;
-  onPick: (pane: SettingsPaneId) => void;
+  pane: SettingsRoomId;
+  onPick: (pane: SettingsRoomId) => void;
 }) {
   return (
     <aside className="flex h-full min-w-0 flex-col bg-sidebar">
@@ -97,7 +97,7 @@ export function SettingsRoom({
   onAppearance,
   onBack,
 }: {
-  pane: SettingsPaneId;
+  pane: SettingsRoomId;
   user: Me;
   appearance: Appearance;
   onAppearance: (value: Appearance) => void;
@@ -614,7 +614,7 @@ const PANES = [
   { id: "account", label: "Account" },
 ] as const;
 
-export type SettingsPaneId = (typeof PANES)[number]["id"];
+export type SettingsRoomId = (typeof PANES)[number]["id"];
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (

@@ -64,12 +64,12 @@ import { Conversations } from "@/agent/Conversations";
 import { Chat } from "@/agent/Chat";
 import { PlanToday } from "@/agent/PlanToday";
 import { Topics } from "@/library/Topics";
-import { SettingsIndex, SettingsRoom, type SettingsPaneId } from "@/settings/SettingsPane";
+import { SettingsIndex, SettingsRoom, type SettingsRoomId } from "@/settings/Settings";
 import { DiscoverDetail, Discover, type DiscoverSelection } from "@/social/Discover";
 import { useDiscoverFeed, type DiscoverSegment } from "@/data/queries";
 import { PublishListDialog } from "@/social/PublishListDialog";
 import { ShortcutsView } from "@/settings/ShortcutsView";
-import { CommandPaletteView } from "./CommandPalette";
+import { CommandPalette } from "./CommandPalette";
 import { CommandSurface, type SurfaceMode } from "./CommandSurface";
 import { isDark, toggleTheme } from "@/shell/theme";
 import { SHORTCUTS, keyFor, type ShortcutId } from "@/shell/shortcuts";
@@ -1069,7 +1069,7 @@ export function Shell() {
     }
   }
 
-  const [settingsPane, setSettingsPane] = useState<SettingsPaneId>("reading");
+  const [settingsPane, setSettingsPane] = useState<SettingsRoomId>("reading");
   /** On a phone the index is full-screen until a room is open, like every destination. */
   const [settingsRoomOpen, setSettingsRoomOpen] = useState(false);
 
@@ -1271,7 +1271,7 @@ export function Shell() {
       mode={surfaceMode}
       onModeChange={setSurfaceMode}
       palette={
-        <CommandPaletteView
+        <CommandPalette
           doc={doc}
           documents={items}
           dark={dark}

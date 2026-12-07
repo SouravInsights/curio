@@ -5,7 +5,7 @@ import { Button } from "@curio/ui/components/ui/button";
 import { useLocal } from "@/local/provider";
 import { useLibraryItems } from "@/local/items";
 import { useLocalTopics } from "@/local/topics";
-import { Skeleton, SkeletonGroup } from "@/shell/Loading";
+import { Skeleton, SkeletonGroup } from "@/shell/Skeleton";
 import type { ListItemInput } from "@/data/api";
 
 /**

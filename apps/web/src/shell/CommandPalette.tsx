@@ -46,7 +46,7 @@ import { CAPABILITIES } from "@/agent/Actions";
  * The query lives and dies with the view: it survives a round trip to the
  * keymap and is gone once the surface has closed.
  */
-export function CommandPaletteView({
+export function CommandPalette({
   doc,
   documents,
   dark,

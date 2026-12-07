@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { RootProvider } from "fumadocs-ui/provider/next";
 import { DocsLayout } from "fumadocs-ui/layouts/docs";
 import { source } from "@/docs/source";
-import { baseOptions } from "@/docs/layout.shared";
+import { baseOptions } from "@/docs/layout";
 
 /**
  * The docs shell, set up the way Fumadocs documents it: the framework owns the

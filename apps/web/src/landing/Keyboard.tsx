@@ -6,7 +6,7 @@ import { Kbd } from "@curio/ui/components/ui/kbd";
 import { keyFor } from "@/shell/shortcuts";
 import { Markdown } from "@/reader/Markdown";
 import { APPEARANCE_DEFAULT, appearanceStyle } from "@/reader/ReaderAppearance";
-import { KEYBOARD_ARTICLES } from "./keyboardArticles";
+import { KEYBOARD_ARTICLES } from "./keyboard-articles";
 import styles from "./Keyboard.module.css";
 
 const ACTIONS = [

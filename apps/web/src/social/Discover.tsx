@@ -30,7 +30,7 @@ import {
 import { useLocal } from "@/local/provider";
 import { guestSaveList } from "@/local/guest";
 import { ReaderAvatar } from "./ReaderAvatar";
-import { Skeleton, SkeletonGroup } from "@/shell/Loading";
+import { Skeleton, SkeletonGroup } from "@/shell/Skeleton";
 import type { DiscoverList, MyList, ReaderCard } from "@/data/api";
 
 /**

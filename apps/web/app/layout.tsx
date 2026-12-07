@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
-import { Providers } from "@/shell/providers";
+import { Providers } from "@/shell/Providers";
 import { PWA, SPLASH_IMAGES } from "@/shell/pwa";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });

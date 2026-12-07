@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useChipDrift } from "./useChipDrift";
+import { useChipDrift } from "./use-chip-drift";
 import type { Suggestion } from "@curio/api-client";
 
 /**
