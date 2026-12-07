@@ -183,6 +183,13 @@
       "when": 1796571648116,
       "tag": "0025_legal_eternals",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796675770198,
+      "tag": "0026_living_ricochet",
+      "breakpoints": true
     }
   ]
 }

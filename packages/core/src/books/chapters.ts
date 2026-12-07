@@ -1,24 +1,44 @@
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { toString } from "mdast-util-to-string";
+import { lineOf } from "@curio/core/platform/text";
 import type { Heading, Root } from "mdast";
 
 /**
  * A book's markdown into its chapters.
  *
- * A chapter is a top-level heading and everything under it. The boundaries come
- * from a markdown parse, not a line scan, so a `#` inside a fenced block is not
- * a chapter. This is a structural split of the book's own headings, not semantic
- * chunking: the chapter is the unit the reader navigates by.
+ * A chapter is a top-level heading and everything under it. The split follows a
+ * markdown parse, so a `#` inside a code block is not mistaken for a chapter.
  *
- * A book whose chapters sit at another level, or whose headings are unreliable,
- * is why the converter is one seam. The EPUB spine is the fallback.
+ * Some books put their chapters at a different heading level, or have no usable
+ * headings at all. That is why the converter is one file: the EPUB spine is the
+ * fallback.
  */
 
 export interface Chapter {
-  /** The heading text, without the marker. */
+  /** The heading text, without the marker. Empty for front matter. */
   title: string;
   /** The chapter body, its heading included. */
   markdown: string;
+  /** 1-based, inclusive lines into the book's markdown. */
+  startLine: number;
+  endLine: number;
+}
+
+/** The chapter a slice of markdown is, with the lines it occupies. */
+function chapterOf(markdown: string, start: number, end: number, title: string): Chapter | null {
+  const body = markdown.slice(start, end);
+  const trimmed = body.trim();
+  if (!trimmed) return null;
+  // The heading may not begin at the start of its line; the lead and tail keep
+  // the line span on the text itself, so a slice of those lines is the chapter.
+  const lead = start + (body.length - body.trimStart().length);
+  const tail = start + body.trimEnd().length;
+  return {
+    title,
+    markdown: trimmed,
+    startLine: lineOf(markdown, lead),
+    endLine: lineOf(markdown, Math.max(lead, tail - 1)),
+  };
 }
 
 /**
@@ -34,16 +54,16 @@ export function chaptersFromMarkdown(markdown: string): Chapter[] {
   );
 
   if (heads.length === 0) {
-    const body = markdown.trim();
-    return body ? [{ title: "", markdown: body }] : [];
+    const only = chapterOf(markdown, 0, markdown.length, "");
+    return only ? [only] : [];
   }
 
   const chapters: Chapter[] = [];
   for (let i = 0; i < heads.length; i++) {
     const start = heads[i]!.position?.start.offset ?? 0;
     const end = heads[i + 1]?.position?.start.offset ?? markdown.length;
-    const body = markdown.slice(start, end).trim();
-    if (body) chapters.push({ title: toString(heads[i]!), markdown: body });
+    const chapter = chapterOf(markdown, start, end, toString(heads[i]!));
+    if (chapter) chapters.push(chapter);
   }
   return chapters;
 }
