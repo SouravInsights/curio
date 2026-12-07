@@ -67,12 +67,13 @@ Conversion runs on our server, so there is no per-page fee.
 
 ### The converter
 
-One module, `adapters/convert.ts`: a file in, chapters out. It uses the
-`@firecrawl/anydoc` library, not its CLI, so conversion runs in-process. Follow
-the `firecrawl/anydoc` skill for how to use it.
+One module, `adapters/convert.ts`: a file in, markdown out, or a typed reason.
+It uses the `@firecrawl/anydoc` library, not its CLI, so conversion runs
+in-process. `books/chapters.ts` splits that markdown into chapters.
 
-anydoc returns a typed error for each failure. `needsOcr` means the PDF pages
-are images; those pages go to Firecrawl Parse with the key Curio already holds.
+The installed anydoc (0.2.5) reports `needsOcr` for scanned pages but exposes no
+hosted-OCR option, so the phase 4 fallback calls Firecrawl Parse directly with
+the key Curio already holds.
 
 If chapter boundaries from the markdown do not match the EPUB spine, swap the
 module to `@lingo-reader/epub-parser`, which reads the spine directly. Nothing
