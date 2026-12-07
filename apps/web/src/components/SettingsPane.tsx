@@ -28,7 +28,7 @@ import {
   useUpdatePlanSettings,
 } from "@/lib/queries";
 import { TextSizeStepper } from "@/reader/TextSizeStepper";
-import { ProfileSettings } from "./ProfileSettings";
+import { ProfileSettings } from "@/social/ProfileSettings";
 import { ROW } from "@/library/ListPane";
 import type { Appearance } from "@/reader/ReaderAppearance";
 import type { ApiKey, Me } from "@/lib/api";
