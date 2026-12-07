@@ -31,11 +31,16 @@ Conversion runs on our server, so there is no per-page fee.
 
 ### The converter
 
-`@firecrawl/anydoc` turns an EPUB into markdown on the server. It reports typed
-errors (`encrypted`, `unsupported`, `needsOcr`) that we show to the reader.
+One module, `kb/convert.ts`: a file in, chapters out. It uses the
+`@firecrawl/anydoc` library, not its CLI, so conversion runs in-process. Follow
+the `firecrawl/anydoc` skill for how to use it.
 
-If chapter boundaries from the markdown do not match the EPUB spine, switch this
-one function to `@lingo-reader/epub-parser`, which reads the spine directly.
+anydoc returns a typed error for each failure. `needsOcr` means the PDF pages
+are images; those pages go to Firecrawl Parse with the key Curio already holds.
+
+If chapter boundaries from the markdown do not match the EPUB spine, swap the
+module to `@lingo-reader/epub-parser`, which reads the spine directly. Nothing
+outside the module changes.
 
 ### What ships first
 
@@ -46,8 +51,8 @@ EPUB. Not PDF.
 - PDF quality depends on scans, columns and tables, and needs a hosted parser for
   the hard cases. Build it after the reader works.
 
-PDF comes later: local by default, with an optional hosted parse for anyone who
-brings a key.
+PDF comes later. The same module converts it, and pages that need OCR go to
+Firecrawl Parse.
 
 ### The reader
 
@@ -82,18 +87,29 @@ opened, and only when asked for.
 
 ## Keys
 
-Curio ships a default key and cheap models. A reader who brings their own key
-uses it instead.
+A key is an account credential for a paid service, like a model provider. Some
+services bill per use, so a key is also what decides who pays.
 
-| Job | Default | Own key |
+Parsing needs no key from the reader. Local conversion is free, and pages that
+need OCR use the Firecrawl key Curio already holds.
+
+AI help uses a model, and models bill per token. Curio ships a key and cheap
+models, so help works with no setup. A reader who wants their own model account
+can connect it, and their usage bills to them.
+
+We do not build the product around keys. No reader sets up a key to read a book.
+The option appears only with AI help, and only if the default is not enough.
+
+| Job | Who pays | Reader brings a key |
 | :--- | :--- | :--- |
-| Convert an EPUB | ours, on the server | not needed |
-| Convert a hard PDF (later) | ours, on the server | a hosted parser |
-| Chapter help | our key, a cheap model | OpenRouter, OpenAI, Anthropic, a local model |
+| Convert an EPUB | Curio, server time | no |
+| OCR a hard PDF page | Curio, Firecrawl | no |
+| Chapter help | Curio by default | optional |
 
-Every model call goes through `kb/model.ts`, which reads one key. It becomes one
-function that resolves the key and model per request: the reader's if they have
-one, ours if not. Keys are stored encrypted and never logged.
+Every model call goes through `kb/model.ts`. When a reader connects their own
+account, it becomes one function that resolves the key and model per request:
+the reader's if they have one, Curio's if not. Keys are stored encrypted and
+never logged.
 
 ## Build vs use
 
@@ -104,6 +120,19 @@ one, ours if not. Keys are stored encrypted and never logged.
 | Store chapters, render the reader, anchor highlights | us |
 | Put a chapter in a prompt | us |
 | Find a cited line | us |
+
+## Staying modular
+
+Every outside service sits behind one module with one job. Code outside the
+module never names the vendor, so a swap changes that module and nothing else.
+
+| Seam | Job | Today | Could become |
+| :--- | :--- | :--- | :--- |
+| `kb/convert.ts` | file in, chapters out | anydoc | epub-parser, a hosted parser |
+| `kb/model.ts` | text in, text out | OpenRouter | OpenAI, Anthropic, a local model |
+| `kb/store.ts` | store and load a book | Postgres | unchanged |
+
+Build a seam only for something we may swap. Everything else stays direct.
 
 ## Code changes
 
@@ -123,11 +152,11 @@ one, ours if not. Keys are stored encrypted and never logged.
 | 1 | Upload an EPUB, convert it, store chapters, read it with a table of contents | no |
 | 2 | Ask for help on a chapter | yes |
 | 3 | Import Kindle and Readwise highlights, with or without the text | no |
-| 4 | PDF, local by default, hosted with a key | optional |
+| 4 | PDF, converted locally, OCR through Firecrawl | optional |
 | 5 | Semantic search over chapters | yes, optional |
 
 ## Open questions
 
 - One document per book with chapters underneath, or one per chapter? This doc
   assumes one book, many chapters.
-- A paid plan with our key included, or BYOK only? Not decided.
+- A paid plan with our key included, or free with a limit? Not decided.
