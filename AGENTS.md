@@ -1,6 +1,7 @@
 # Curio — AGENT.md
 
 - Write for a human: fewest words that carry the meaning. No superlatives. Cold truth. No em dashes.
+- Write for a reader who was not in this conversation. State decisions; do not argue a point made in chat, explain your own reasoning, or justify a choice. Leaked context reads as noise.
 - Commit messages explain themselves. Say what changed and what it now does, in plain words someone who was not here can follow. Name the user-visible outcome, not a mechanism or a metaphor. Write `signing up shows progress while it moves your guest reading, and names what it could not move`, not `the guest move reports progress and what it could not carry`.
 - Use mermaid for systems. Examples over prose.
 - No over-engineering. Every abstraction is justified by a requirement that exists now.
