@@ -5,7 +5,7 @@ import {
   deleteAnnotation,
   recolorAnnotation,
   searchAnnotations,
-} from "@curio/core/annotations";
+} from "@curio/core/annotations/marks";
 import { authOf } from "../../../plugins/auth";
 import { commonErrors } from "../../../schemas/response";
 

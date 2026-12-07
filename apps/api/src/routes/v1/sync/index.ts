@@ -6,7 +6,7 @@ import {
   pullAnnotations,
   upsertAnnotation,
   type AnnotationInput,
-} from "@curio/core/annotations";
+} from "@curio/core/annotations/marks";
 import { applyDocumentPatch, pullDocuments } from "@curio/core/documents/library";
 import { authOf } from "../../../plugins/auth";
 import { commonErrors } from "../../../schemas/response";

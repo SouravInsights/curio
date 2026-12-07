@@ -4,11 +4,8 @@ import { z } from "zod";
 import { KINDS } from "@curio/core/documents/kinds";
 import type { Scope } from "@curio/core/account/scope";
 import { getDocument, listLibrary, listTopics, readPassage, setReadState } from "@curio/core/documents/library";
-import {
-  connectDocuments,
-  saveAnnotation,
-  searchAnnotations,
-} from "@curio/core/annotations";
+import { saveAnnotation, searchAnnotations } from "@curio/core/annotations/marks";
+import { connectDocuments } from "@curio/core/annotations/connections";
 import { searchLibrary } from "@curio/core/documents/search-library";
 import { addLink, saveNote } from "@curio/core/ingest/add";
 import { scoutFor } from "@curio/core/scout";
