@@ -20,3 +20,8 @@ export function lineOf(text: string, offset: number): number {
   for (let i = 0; i < end; i++) if (text.charCodeAt(i) === 10) line++;
   return line;
 }
+
+/** How many words a passage of text holds. */
+export function countWords(text: string): number {
+  return text.split(/\s+/).filter(Boolean).length;
+}

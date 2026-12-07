@@ -39,6 +39,12 @@ function reasonOf(error: unknown): ConvertError {
     : "unknown";
 }
 
+/**
+ * The converter this file speaks to. Stored on a book so a later change to the
+ * converter can be told apart from a change to the reader's copy.
+ */
+export const CONVERTER_VERSION = "anydoc@0.2.5";
+
 /** Convert a file's bytes to markdown. Never throws. */
 export async function convertToMarkdown(bytes: Uint8Array): Promise<ConvertResult> {
   try {

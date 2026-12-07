@@ -1,4 +1,4 @@
-import { and, eq, isNull, or } from "drizzle-orm";
+import { and, eq, isNull, ne, or } from "drizzle-orm";
 import { db } from "@curio/core/db/index";
 import { documents } from "@curio/core/db/schema";
 import type { Kind } from "@curio/core/documents/kinds";
@@ -30,6 +30,17 @@ export async function addDocument(
     origin?: string;
     /** `library` (shown to the reader) or `agent` (the agent's own material). */
     visibility?: "library" | "agent";
+    /**
+     * The read stage's outcome, already known when a file's text arrives whole
+     * (a book, a note) and the pipeline is skipped. Null leaves it pending.
+     */
+    readStatus?: string;
+    /** Text already measured, so a row that skips the pipeline still has it. */
+    wordCount?: number;
+    /** The hash of `markdown`, for the change feed and re-anchoring a mark. */
+    contentHash?: string;
+    /** Which converter produced `markdown`, when it came from a file. */
+    converterVersion?: string;
     addedAt?: Date;
     /**
      * Filed but never shown: a dedupe record, not a library row. The change
@@ -54,6 +65,10 @@ export async function addDocument(
         ...(input.sourceHandle ? { sourceHandle: input.sourceHandle } : {}),
         ...(input.origin ? { origin: input.origin } : {}),
         ...(input.visibility ? { visibility: input.visibility } : {}),
+        ...(input.readStatus ? { readStatus: input.readStatus } : {}),
+        ...(input.wordCount !== undefined ? { wordCount: input.wordCount } : {}),
+        ...(input.contentHash ? { contentHash: input.contentHash } : {}),
+        ...(input.converterVersion ? { converterVersion: input.converterVersion } : {}),
         // Re-adding a row that should be hidden must hide it too, or a dedupe
         // record the client already holds never learns it left the library.
         ...(input.hidden ? { hiddenAt: new Date() } : {}),
@@ -77,6 +92,10 @@ export async function addDocument(
       sourceHandle: input.sourceHandle ?? null,
       origin: input.origin ?? null,
       visibility: input.visibility ?? "library",
+      ...(input.readStatus ? { readStatus: input.readStatus } : {}),
+      ...(input.wordCount !== undefined ? { wordCount: input.wordCount } : {}),
+      ...(input.contentHash ? { contentHash: input.contentHash } : {}),
+      ...(input.converterVersion ? { converterVersion: input.converterVersion } : {}),
       addedAt: input.addedAt ?? new Date(),
       ...(input.hidden ? { hiddenAt: new Date() } : {}),
     })
@@ -137,7 +156,13 @@ export async function documentRow(id: number): Promise<DocumentRow | null> {
   return row;
 }
 
-/** Documents the pipeline still has work for: unread, or never understood. */
+/**
+ * Documents the pipeline still has work for: unread, or never understood.
+ *
+ * Books are left out. A book's text arrives whole at import, and nothing about
+ * it goes to a model until the reader asks; the pipeline the other kinds take is
+ * not its path. A book is found by full-text search and read chapter by chapter.
+ */
 export async function pendingDocuments(limit: number): Promise<DocumentRow[]> {
   const rows = await db
     .select({
@@ -156,6 +181,7 @@ export async function pendingDocuments(limit: number): Promise<DocumentRow[]> {
     .where(
       and(
         isNull(documents.hiddenAt),
+        ne(documents.kind, "book"),
         or(eq(documents.readStatus, "pending"), isNull(documents.summary)),
       ),
     )
