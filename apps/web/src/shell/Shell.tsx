@@ -216,6 +216,8 @@ export function Shell() {
     setQuery,
     filter: state,
     setFilter: setState,
+    kind,
+    setKind,
     browse,
     setBrowse,
     paletteOpen,
@@ -405,7 +407,7 @@ export function Shell() {
     () => setReaderHighlights((on) => !on),
     [setReaderHighlights],
   );
-  const localItems = useLibraryItems(db, filterParams(state, sort));
+  const localItems = useLibraryItems(db, filterParams(state, kind, sort));
   const counts = useLibraryCounts(db);
   const { markdown, loading: bodyLoading, error: bodyError } = useBody(content, selectedId);
   // The reader renders from the local row plus the cached body — no fetch on
@@ -415,10 +417,10 @@ export function Shell() {
   const readerLoading = localItem === undefined;
 
   /** "Starred" is a pseudo-state: it filters on the star, not on read_state. */
-  function filterParams(current: string | undefined, order: "newest" | "oldest") {
+  function filterParams(current: string | undefined, reading: string | undefined, order: "newest" | "oldest") {
     return current === "starred"
-      ? { sort: order, favorite: true }
-      : { sort: order, state: current };
+      ? { sort: order, favorite: true, kind: reading }
+      : { sort: order, state: current, kind: reading };
   }
 
   const items: LibraryItem[] = query.trim()
@@ -1258,6 +1260,8 @@ export function Shell() {
         selectedId={selectedId}
         state={state}
         onState={setState}
+        kind={kind}
+        onKind={setKind}
         onSelect={(id) => {
           // Picking from the pile while the briefing is up means the briefing is
           // done: go to where the document opens.

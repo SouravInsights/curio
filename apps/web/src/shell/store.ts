@@ -20,7 +20,7 @@ const APPEARANCE_KEY = "curio-appearance";
  * Bumped when a default changes. A stored appearance below the current version
  * may be the old default rather than a choice, and is read as one.
  */
-const APPEARANCE_VERSION = 2;
+const APPEARANCE_VERSION = 3;
 const LAST_DOC_KEY = "curio-last-document";
 const LAST_CHAT_KEY = "curio-last-chat";
 const READER_HIGHLIGHTS_KEY = "curio-reader-highlights";
@@ -110,6 +110,10 @@ export interface UiState {
   filter: string | undefined;
   setFilter: Dispatch<SetStateAction<string | undefined>>;
 
+  /** Kind of reading: books, articles, and the rest. Undefined is all of them. */
+  kind: string | undefined;
+  setKind: Dispatch<SetStateAction<string | undefined>>;
+
   /** Browse-by-topic on the Topics surface. Empty means the index. */
   browse: { topic?: string };
   setBrowse: Dispatch<SetStateAction<{ topic?: string }>>;
@@ -139,6 +143,7 @@ export function useUiState(): UiState {
     typeof window === "undefined" ? null : storedChat(),
   );
   const [filter, setFilter] = useState<string | undefined>(undefined);
+  const [kind, setKind] = useState<string | undefined>(undefined);
   const [browse, setBrowse] = useState<{ topic?: string }>({});
   const [query, setQuery] = useState("");
   const [appearance, setAppearance] = useState<Appearance>(() =>
@@ -197,6 +202,8 @@ export function useUiState(): UiState {
     setCurioThreadId,
     filter,
     setFilter,
+    kind,
+    setKind,
     browse,
     setBrowse,
     query,
