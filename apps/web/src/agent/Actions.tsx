@@ -85,7 +85,7 @@ export const CAPABILITIES: Capability[] = [
  * pills, pinned above the composer so a capability stays one click away once a
  * conversation has started.
  */
-export function CurioActions({
+export function Actions({
   onPick,
   disabled,
   variant = "grid",

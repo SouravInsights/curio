@@ -59,7 +59,7 @@ function groupSources(sources: AgentSource[]) {
  * The transcript. Citations are read from tool output, never from the model's
  * prose, so a document or line retrieval did not return has nowhere to appear.
  */
-export function CurioTranscript({
+export function Transcript({
   turns,
   streaming,
   liveSources,

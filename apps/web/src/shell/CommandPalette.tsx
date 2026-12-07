@@ -27,7 +27,7 @@ import { Curio } from "@curio/ui/components/curio/mascot";
 import { keyFor } from "@/shell/shortcuts";
 import type { LibraryItem } from "@/data/api";
 import type { ReaderDoc } from "@/local/items";
-import { CAPABILITIES } from "@/agent/CurioActions";
+import { CAPABILITIES } from "@/agent/Actions";
 
 /**
  * The command palette: **contextual and flat**.

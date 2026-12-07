@@ -32,10 +32,10 @@ import {
   type AgentSource,
   type AgentStep,
 } from "@/data/agent";
-import { CurioComposer } from "./CurioComposer";
+import { Composer } from "./Composer";
 import { ConversationScroll } from "./ConversationScroll";
 import { StreamingAnswer } from "./StreamingAnswer";
-import { AgentActionStrip, AgentActivity } from "./CurioConversation";
+import { AgentActionStrip, AgentActivity } from "./Transcript";
 import type { LocalAnnotation } from "@/local/db";
 import { patchItem, type ReaderDoc } from "@/local/items";
 import { useLocal } from "@/local/provider";
@@ -383,7 +383,7 @@ export function DocumentPanel({
                 ))}
               </ul>
             ) : null}
-            <CurioComposer
+            <Composer
               value={question}
               onChange={setQuestion}
               onSubmit={send}

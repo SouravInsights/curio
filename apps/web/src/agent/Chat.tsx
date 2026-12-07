@@ -20,10 +20,10 @@ import { patchItem } from "@/local/items";
 import { dismissUndo, recordUndo } from "@/reader/undo";
 import { useLocal } from "@/local/provider";
 import { useSuggestions, useThreadById } from "@/data/queries";
-import { CurioComposer } from "./CurioComposer";
-import { CurioActions } from "./CurioActions";
+import { Composer } from "./Composer";
+import { Actions } from "./Actions";
 import { ConversationScroll } from "./ConversationScroll";
-import { CurioTranscript, transcriptAsMarkdown, type CurioTurn } from "./CurioConversation";
+import { Transcript, transcriptAsMarkdown, type CurioTurn } from "./Transcript";
 import { SuggestionRows } from "./SuggestionRows";
 
 /**
@@ -38,7 +38,7 @@ import { SuggestionRows } from "./SuggestionRows";
  * docks. Conversations are persisted per reader, so closing the app does not
  * lose the thread.
  */
-export function CurioChat({
+export function Chat({
   threadId,
   onNew,
   onThreadCreated,
@@ -269,7 +269,7 @@ export function CurioChat({
       {started ? (
         <>
           <ConversationScroll contentClassName="mx-auto w-full max-w-3xl px-4 py-6">
-            <CurioTranscript
+            <Transcript
               turns={turns}
               streaming={streaming}
               liveSources={sources}
@@ -290,8 +290,8 @@ export function CurioChat({
           <div className="mx-auto w-full max-w-3xl shrink-0 px-4 pb-3 pt-2">
             {/* The same capabilities as the empty page, as a compact row, so a
                 job stays one click away once the conversation has started. */}
-            <CurioActions variant="row" onPick={send} disabled={busy} />
-            <CurioComposer
+            <Actions variant="row" onPick={send} disabled={busy} />
+            <Composer
               leading={!busy ? actions : undefined}
               value={input}
               onChange={setInput}
@@ -325,7 +325,7 @@ export function CurioChat({
             {/* The fixed doors first, so every capability is discoverable; the
                 library's own questions below are the fast path once you know what
                 to ask. */}
-            <CurioActions onPick={send} disabled={busy} />
+            <Actions onPick={send} disabled={busy} />
 
             <div className="flex flex-col gap-3">
               {chips.length ? (
@@ -340,7 +340,7 @@ export function CurioChat({
             </div>
 
             <div className="mt-2">
-              <CurioComposer
+              <Composer
                 leading={!busy ? actions : undefined}
                 value={input}
                 onChange={setInput}

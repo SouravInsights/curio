@@ -10,7 +10,7 @@ import { useEffect, useRef, type ReactNode } from "react";
  * real conversation happens: it grows to five lines and then scrolls, Enter
  * sends, Shift+Enter breaks the line.
  */
-export function CurioComposer({
+export function Composer({
   value,
   onChange,
   onSubmit,

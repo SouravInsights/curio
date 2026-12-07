@@ -61,7 +61,7 @@ import { DocumentPanel } from "@/agent/DocumentPanel";
 import { Highlights } from "@/library/Highlights";
 import { Reviews } from "@/library/Reviews";
 import { Conversations } from "@/agent/Conversations";
-import { CurioChat } from "@/agent/CurioChat";
+import { Chat } from "@/agent/Chat";
 import { PlanToday } from "@/agent/PlanToday";
 import { Topics } from "@/library/Topics";
 import { SettingsIndex, SettingsRoom, type SettingsPaneId } from "@/settings/SettingsPane";
@@ -239,7 +239,7 @@ export function Shell() {
   const [guestIntent, setGuestIntent] = useState<{ kind: GuestIntent; at: number } | null>(null);
   /**
    * A capability picked from the command palette, waiting for the Ask page to
-   * mount. Cleared by `CurioChat` once it has sent the question.
+   * mount. Cleared by `Chat` once it has sent the question.
    */
   const [pendingAsk, setPendingAsk] = useState<string | null>(null);
 
@@ -1408,7 +1408,7 @@ export function Shell() {
                   </div>
                 </header>
                 <div className="min-h-0 flex-1">
-                  <CurioChat
+                  <Chat
                     threadId={curioThreadId}
                     onNew={() => setCurioThreadId(null)}
                     onThreadCreated={setCurioThreadId}
@@ -1889,7 +1889,7 @@ export function Shell() {
                 ) : isCurio && guest ? (
                   gate("curio")
                 ) : isCurio ? (
-                  <CurioChat
+                  <Chat
                     threadId={curioThreadId}
                     onNew={() => setCurioThreadId(null)}
                     onThreadCreated={setCurioThreadId}
