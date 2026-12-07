@@ -54,16 +54,16 @@ import {
   saveList as addListToLibrary,
 } from "@/lib/api";
 import type { AgentSource } from "@/lib/api";
-import { ListPane } from "./ListPane";
+import { ListPane } from "@/library/ListPane";
 import { NavRail } from "./NavRail";
 import { MobileReaderHeader, ReaderPane, ReaderToolbar } from "@/reader/ReaderPane";
 import { RightPane } from "@/agent/RightPane";
-import { HighlightsPane } from "./HighlightsPane";
-import { ReviewPane } from "./ReviewPane";
+import { HighlightsPane } from "@/library/HighlightsPane";
+import { ReviewPane } from "@/library/ReviewPane";
 import { ChatsPane } from "@/agent/ChatsPane";
 import { CurioChat } from "@/agent/CurioChat";
 import { PlanToday } from "@/agent/PlanToday";
-import { TopicsPane } from "./TopicsPane";
+import { TopicsPane } from "@/library/TopicsPane";
 import { SettingsIndex, SettingsRoom, type SettingsPaneId } from "./SettingsPane";
 import { DiscoverDetail, DiscoverPane, type DiscoverSelection } from "./DiscoverPane";
 import { useDiscoverFeed, type DiscoverSegment } from "@/lib/queries";

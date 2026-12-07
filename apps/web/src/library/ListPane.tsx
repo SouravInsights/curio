@@ -19,7 +19,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@curio/ui/components/ui
 import { Tooltip, TooltipContent, TooltipTrigger } from "@curio/ui/components/ui/tooltip";
 import { cn } from "@curio/ui/lib/utils";
 import { keyFor } from "@/lib/shortcuts";
-import { Skeleton, SkeletonGroup, ShimmerText } from "./Loading";
+import { Skeleton, SkeletonGroup, ShimmerText } from "@/components/Loading";
 
 function hostOf(url: string | null): string | null {
   try {

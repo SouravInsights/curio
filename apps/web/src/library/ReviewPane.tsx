@@ -6,7 +6,7 @@ import { Button } from "@curio/ui/components/button";
 import { toast } from "@curio/ui/components/toast";
 import { useGradeReview, useReviews } from "@/lib/queries";
 import type { ReviewCard, ReviewGrade } from "@/lib/api";
-import { Skeleton, SkeletonGroup } from "./Loading";
+import { Skeleton, SkeletonGroup } from "@/components/Loading";
 
 const GRADES: { grade: ReviewGrade; label: string }[] = [
   { grade: "again", label: "Again" },

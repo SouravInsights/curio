@@ -15,7 +15,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@curio/ui/components/ui
 import { HUES } from "@curio/ui/lib/highlight-palette";
 import { useLocalHighlights } from "@/lib/local/highlights";
 import { useLocal } from "@/lib/local/provider";
-import { Skeleton, SkeletonGroup } from "./Loading";
+import { Skeleton, SkeletonGroup } from "@/components/Loading";
 
 /** Which documents a mark search reaches: the library, the archive, or both. */
 type MarkScope = "library" | "archived" | "all";
