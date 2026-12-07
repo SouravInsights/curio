@@ -5,12 +5,14 @@ import {
   type AnnotationChange,
   type AnnotationSummary,
   type AvatarLook,
+  type BookSection,
   type Connections,
   type DiscoverList,
   type DocumentChange,
   type DocumentDetail,
   type FeedHighlight,
   type GuestRead,
+  type ImportedBook,
   type LibraryItem,
   type ListAuthor,
   type ListCopy,
@@ -48,11 +50,13 @@ export type {
   AnnotationChange,
   AnnotationSummary,
   AvatarLook,
+  BookSection,
   Connections,
   DiscoverList,
   DocumentChange,
   DocumentDetail,
   GuestRead,
+  ImportedBook,
   LibraryItem,
   ListAuthor,
   ListCopy,
@@ -317,6 +321,12 @@ export const getDocument = (id: number): Promise<DocumentDetail> => api.document
 
 /** Just the stored markdown — the content cache's fetch. */
 export const getBody = (id: number): Promise<{ markdown: string | null }> => api.documents.body(id);
+
+/** A book's chapters: title and line span, in reading order. */
+export const getSections = (id: number): Promise<BookSection[]> => api.documents.sections(id);
+
+/** Bring a book file in. Returns the book it made. */
+export const importBook = (file: File): Promise<ImportedBook> => api.books.import(file);
 
 /** What other readers highlighted in this document. */
 export const getReaderHighlights = (id: number): Promise<ReaderHighlight[]> =>

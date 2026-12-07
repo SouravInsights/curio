@@ -4,12 +4,14 @@ import {
   type AnnotationSummary,
   type ApiErrorBody,
   type AvatarLook,
+  type BookSection,
   type Connections,
   type DiscoverList,
   type DocumentChange,
   type DocumentDetail,
   type FeedHighlight,
   type GuestRead,
+  type ImportedBook,
   type LibraryItem,
   type ListInput,
   type ListCopy,
@@ -376,6 +378,20 @@ export function createCurioApi(options: ApiClientOptions) {
           .then((r) => r.data),
     },
 
+    books: {
+      /**
+       * Bring a book file in. The file becomes markdown, the markdown becomes
+       * chapters, and the book is stored. No model runs.
+       */
+      import: (file: File, init?: ApiFetchInit) => {
+        const form = new FormData();
+        form.append("file", file, file.name);
+        return client
+          .request<{ data: ImportedBook }>("/api/v1/books", { method: "POST", body: form, ...init })
+          .then((r) => r.data);
+      },
+    },
+
     documents: {
       /** Add a link; the API reads it and returns the new document. */
       create: (input: { url: string; kind?: string }, init?: ApiFetchInit) =>
@@ -417,6 +433,12 @@ export function createCurioApi(options: ApiClientOptions) {
       body: (id: number, init?: ApiFetchInit) =>
         client
           .request<{ data: { markdown: string | null } }>(`/api/v1/documents/${id}/body`, init)
+          .then((r) => r.data),
+
+      /** A book's chapters: title and line span, in reading order. */
+      sections: (id: number, init?: ApiFetchInit) =>
+        client
+          .request<{ data: BookSection[] }>(`/api/v1/documents/${id}/sections`, init)
           .then((r) => r.data),
 
       /** What other readers marked on the same text. The viewer's own marks are not here. */
@@ -690,6 +712,7 @@ export type {
   AnnotationChange,
   AnnotationSummary,
   AvatarLook,
+  BookSection,
   DiscoverList,
   DocumentChange,
   ApiErrorBody,
@@ -699,6 +722,7 @@ export type {
   DocumentDetail,
   FeedHighlight,
   GuestRead,
+  ImportedBook,
   LibraryItem,
   ListAuthor,
   ListCopy,

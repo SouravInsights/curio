@@ -6,6 +6,7 @@ import { loadConfig, type ApiConfig } from "./config/env";
 import configPlugin from "./plugins/config";
 import dbPlugin from "./plugins/db";
 import authPlugin from "./plugins/auth";
+import multipartPlugin from "./plugins/multipart";
 import errorHandler from "./plugins/error-handler";
 import security from "./plugins/security";
 import openapi from "./plugins/swagger";
@@ -52,6 +53,7 @@ export async function buildApp(options: BuildAppOptions = {}) {
   await app.register(dbPlugin);
   await app.register(authPlugin);
   await app.register(sensible);
+  await app.register(multipartPlugin);
   await app.register(errorHandler);
   await app.register(security);
   await app.register(openapi);

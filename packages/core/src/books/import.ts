@@ -39,7 +39,7 @@ export async function importBook(
   const { id, created } = await addDocument(libraryId, {
     kind: "book",
     externalId: `book:${hash}`,
-    title: input.title ?? chapters[0]?.title ?? "Book",
+    title: chapters[0]?.title || input.title || "Book",
     author: input.author,
     markdown,
     origin: input.origin ?? "import",

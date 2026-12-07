@@ -4,6 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import * as api from "@/data/api";
 import type {
   DiscoverList,
+  ImportedBook,
   Me,
   PlanSettings,
   PublicProfile,
@@ -43,6 +44,7 @@ export const keys = {
   profile: (handle: string) => ["profile", handle] as const,
   myLists: ["my-lists"] as const,
   myList: (id: number) => ["my-list", id] as const,
+  sections: (id: number) => ["sections", id] as const,
 };
 
 /** Where the last-known identity is kept, so a cold start offline still renders. */
@@ -106,6 +108,33 @@ export function useSearchResults(query: string, enabled = true) {
 export function useConnections(id: number | null) {
   return useSnapshottedQuery(keys.connections(id ?? -1), () => api.getConnections(id as number), {
     enabled: id !== null,
+  });
+}
+
+/**
+ * A book's chapters.
+ *
+ * Read once when a book opens, then kept: the chapters do not change while the
+ * reader is in the book, and switching chapters should not wait on the network.
+ */
+export function useBookSections(id: number | null, enabled = true) {
+  return useQuery({
+    queryKey: keys.sections(id ?? -1),
+    queryFn: () => api.getSections(id as number),
+    enabled: enabled && id !== null,
+    staleTime: 5 * 60_000,
+  });
+}
+
+/**
+ * Bring a book file in.
+ *
+ * A book is stored on the server, so this needs an account. The new row reaches
+ * the local list through the sync pull, which the caller runs.
+ */
+export function useImportBook() {
+  return useMutation<ImportedBook, Error, File>({
+    mutationFn: (file) => api.importBook(file),
   });
 }
 

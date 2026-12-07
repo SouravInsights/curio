@@ -25,3 +25,8 @@ export function lineOf(text: string, offset: number): number {
 export function countWords(text: string): number {
   return text.split(/\s+/).filter(Boolean).length;
 }
+
+/** The lines from `startLine` to `endLine`, both 1-based and inclusive. */
+export function sliceLines(text: string, startLine: number, endLine: number): string {
+  return text.split("\n").slice(startLine - 1, endLine).join("\n");
+}

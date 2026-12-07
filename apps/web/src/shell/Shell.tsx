@@ -76,7 +76,7 @@ import { SHORTCUTS, keyFor, type ShortcutId } from "@/shell/shortcuts";
 import { SignIn } from "./SignIn";
 import { useQueryClient } from "@tanstack/react-query";
 import { useUiState } from "@/shell/store";
-import { useAddLink, useMe, useReaderHighlights, useSearchResults } from "@/data/queries";
+import { useAddLink, useImportBook, useMe, useReaderHighlights, useSearchResults } from "@/data/queries";
 import { useLocal } from "@/local/provider";
 import { guestAddLink, guestOpenPiece, guestSaveList, useGuestSignal } from "@/local/guest";
 import { useGuestMigration } from "@/local/migrate";
@@ -315,6 +315,7 @@ export function Shell() {
   const discoverFeed = useDiscoverFeed(discoverSegment, view === "discover", signedIn);
 
   const addLink = useAddLink();
+  const importBook = useImportBook();
   // Local truth: the list, the marks, and the outbox they write through. The
   // document body is the one thing cached separately.
   const { db, sync, content } = useLocal();
@@ -840,6 +841,33 @@ export function Shell() {
   }
 
   /**
+   * Bring a book file into the library.
+   *
+   * A book is stored and read chapter by chapter, so this needs an account; a
+   * guest is told to sign in rather than shown a failure they cannot act on. The
+   * request converts and stores the book, and the sync pull brings the new row
+   * into the list.
+   */
+  async function handleImportBook(file: File) {
+    if (guest) {
+      toast.error("Sign in to add books to your library.");
+      return;
+    }
+    try {
+      const book = await importBook.mutateAsync(file);
+      setSelectedId(book.id);
+      chooseView("library");
+      void sync?.run();
+    } catch (error) {
+      toast.error(
+        error instanceof Error && error.message
+          ? error.message
+          : "Could not read that book. Try another copy.",
+      );
+    }
+  }
+
+  /**
    * Read a piece straight from a list, before saving the list.
    *
    * A guest's reader is local, so this is one minted row and an on-demand body
@@ -1282,6 +1310,7 @@ export function Shell() {
             chooseView("search");
           }}
           onAddLink={(url) => void handleAddLink(url)}
+          onImportBook={(file) => void handleImportBook(file)}
           onArchive={doc?.readState === "archived" ? handleUnarchive : handleArchive}
           onToggleFavorite={handleToggleFavorite}
           onMarkRead={handleMarkRead}
