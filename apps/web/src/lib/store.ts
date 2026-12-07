@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
-import { APPEARANCE_DEFAULT, type Appearance } from "@/components/ReaderAppearance";
+import { APPEARANCE_DEFAULT, type Appearance } from "@/reader/ReaderAppearance";
 
 /**
  * UI state — everything that is *not* server data.

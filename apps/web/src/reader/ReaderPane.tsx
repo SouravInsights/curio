@@ -17,7 +17,7 @@ import {
 } from "@phosphor-icons/react";
 import { Kbd } from "@curio/ui/components/ui/kbd";
 import { cn } from "@curio/ui/lib/utils";
-import { TOOLBAR_ACTIVE, TOOLBAR_BUTTON } from "@/lib/toolbar";
+import { TOOLBAR_ACTIVE, TOOLBAR_BUTTON } from "./toolbar";
 import { keyFor } from "@/lib/shortcuts";
 import type { LocalAnnotation, UndoRow } from "@/lib/local/db";
 import type { ReaderDoc } from "@/lib/local/items";
@@ -27,7 +27,7 @@ import { Button } from "@curio/ui/components/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@curio/ui/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@curio/ui/components/tooltip";
 import { Markdown } from "./Markdown";
-import { Skeleton, SkeletonGroup, ShimmerText } from "./Loading";
+import { Skeleton, SkeletonGroup, ShimmerText } from "@/components/Loading";
 import {
   ReaderAppearance,
   appearanceStyle,

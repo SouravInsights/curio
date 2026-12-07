@@ -39,7 +39,7 @@ import { AgentActionStrip, AgentActivity } from "./CurioConversation";
 import type { LocalAnnotation } from "@/lib/local/db";
 import { patchItem, type ReaderDoc } from "@/lib/local/items";
 import { useLocal } from "@/lib/local/provider";
-import { dismissUndo, recordUndo } from "@/lib/undo";
+import { dismissUndo, recordUndo } from "@/reader/undo";
 import { useConnections, useThread } from "@/lib/queries";
 
 interface Turn {

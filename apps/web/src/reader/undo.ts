@@ -2,9 +2,9 @@
 
 import { useLiveQuery } from "dexie-react-hooks";
 import { toast } from "@curio/ui/components/toast";
-import type { CurioDb, UndoRow } from "./local/db";
-import { patchItem } from "./local/items";
-import type { SyncLike } from "./local/provider";
+import type { CurioDb, UndoRow } from "@/lib/local/db";
+import { patchItem } from "@/lib/local/items";
+import type { SyncLike } from "@/lib/local/provider";
 
 /**
  * The undo ledger.

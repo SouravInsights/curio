@@ -27,10 +27,10 @@ import {
   useUpdateMe,
   useUpdatePlanSettings,
 } from "@/lib/queries";
-import { TextSizeStepper } from "./TextSizeStepper";
+import { TextSizeStepper } from "@/reader/TextSizeStepper";
 import { ProfileSettings } from "./ProfileSettings";
 import { ROW } from "./ListPane";
-import type { Appearance } from "./ReaderAppearance";
+import type { Appearance } from "@/reader/ReaderAppearance";
 import type { ApiKey, Me } from "@/lib/api";
 import { deleteAccount, exportLibrary } from "@/lib/api";
 

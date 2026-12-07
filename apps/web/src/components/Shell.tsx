@@ -56,7 +56,7 @@ import {
 import type { AgentSource } from "@/lib/api";
 import { ListPane } from "./ListPane";
 import { NavRail } from "./NavRail";
-import { MobileReaderHeader, ReaderPane, ReaderToolbar } from "./ReaderPane";
+import { MobileReaderHeader, ReaderPane, ReaderToolbar } from "@/reader/ReaderPane";
 import { RightPane } from "@/agent/RightPane";
 import { HighlightsPane } from "./HighlightsPane";
 import { ReviewPane } from "./ReviewPane";
@@ -85,9 +85,9 @@ import { track, trackOnce } from "@/lib/track";
 import { GuestNote } from "./GuestNote";
 import { GuestGate } from "./GuestGate";
 import { useBody, prefetchBody } from "@/lib/local/content";
-import { announceUndo, undoLatest, undoRow, useUndoHistory } from "@/lib/undo";
+import { announceUndo, undoLatest, undoRow, useUndoHistory } from "@/reader/undo";
 import type { UndoRow } from "@/lib/local/db";
-import { UndoHistoryButton } from "./UndoHistory";
+import { UndoHistoryButton } from "@/reader/UndoHistory";
 import { createMark, recolorMark, removeMark, useDocumentMarks } from "@/lib/local/annotations";
 import {
   patchItem,

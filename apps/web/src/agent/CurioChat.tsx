@@ -17,7 +17,7 @@ import {
   type AgentStep,
 } from "@/lib/api";
 import { patchItem } from "@/lib/local/items";
-import { dismissUndo, recordUndo } from "@/lib/undo";
+import { dismissUndo, recordUndo } from "@/reader/undo";
 import { useLocal } from "@/lib/local/provider";
 import { useSuggestions, useThreadById } from "@/lib/queries";
 import { CurioComposer } from "./CurioComposer";

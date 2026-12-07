@@ -5,7 +5,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@curio/ui/components/ui
 import { Button } from "@curio/ui/components/ui/button";
 import { SegmentedControl } from "@curio/ui/components/ui/segmented-control";
 import { TextSizeStepper } from "./TextSizeStepper";
-import { TOOLBAR_BUTTON } from "@/lib/toolbar";
+import { TOOLBAR_BUTTON } from "./toolbar";
 
 /**
  * The reader's Appearance panel: the three things a reader actually changes
