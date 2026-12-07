@@ -1,6 +1,6 @@
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { toString } from "mdast-util-to-string";
-import { lineOf } from "@curio/core/platform/text";
+import { countWords, lineOf } from "@curio/core/platform/text";
 import type { Heading, Root } from "mdast";
 
 /**
@@ -66,4 +66,30 @@ export function chaptersFromMarkdown(markdown: string): Chapter[] {
     if (chapter) chapters.push(chapter);
   }
   return chapters;
+}
+
+/**
+ * A book's chapters, with the parts that are not chapters left out.
+ *
+ * A converted book carries front matter: its title page, its own table of
+ * contents, and dividers like a lone "I" before a part. None of those is
+ * something to read, and all of them are noise in a list of chapters. A title
+ * page is dropped only when it is short and carries the book's own title, so a
+ * real first chapter is never mistaken for one.
+ */
+export function cleanChapters(chapters: Chapter[], bookTitle: string): Chapter[] {
+  const title = bookTitle.trim().toLowerCase();
+  return chapters.filter((chapter, index) => {
+    const heading = chapter.title.trim();
+    const words = countWords(chapter.markdown);
+    // The book's own contents page duplicates the one the reader builds.
+    if (/^(table of\s+)?contents$/i.test(heading)) return false;
+    // A part divider: a bare number, or "Part I", with no text under it.
+    if (words < 20 && (/^(part\s+)?[ivxlcdm]+\.?$/i.test(heading) || /^part\b/i.test(heading))) {
+      return false;
+    }
+    // The title page, when the book opens on its own title and almost nothing.
+    if (index === 0 && title && words < 120 && heading.toLowerCase() === title) return false;
+    return true;
+  });
 }

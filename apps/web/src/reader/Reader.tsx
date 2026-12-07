@@ -26,6 +26,7 @@ import { Highlight, type CreatePayload, type ReaderMark } from "@curio/ui/compon
 import type { ReaderHighlight } from "@/data/api";
 import { Button } from "@curio/ui/components/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@curio/ui/components/ui/popover";
+import { Sheet, SheetContent, SheetTrigger } from "@curio/ui/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@curio/ui/components/tooltip";
 import { Markdown } from "./Markdown";
 import { Skeleton, SkeletonGroup, ShimmerText } from "@/shell/Skeleton";
@@ -117,6 +118,7 @@ export function Reader({
   const scrollerRef = useRef<HTMLDivElement>(null);
   const progressRef = useRef<HTMLDivElement>(null);
   const restoredFor = useRef<number | null>(null);
+  const [contentsOpen, setContentsOpen] = useState(false);
 
   // Session ids for the reader layer. They never leave this component, so a
   // position in the list is identity enough.
@@ -161,6 +163,28 @@ export function Reader({
   useEffect(() => {
     if (bookReady) scrollerRef.current?.scrollTo({ top: 0 });
   }, [book.index, bookReady]);
+
+  // The chapter turns on a key, the way a reader's hands expect. Left and right
+  // are the pair the page-turn keys map to, and in a book they do nothing else.
+  const bookRef = useRef(book);
+  bookRef.current = book;
+  useEffect(() => {
+    if (!bookReady) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, textarea, [contenteditable='true']")) return;
+      if (event.key === "ArrowRight") {
+        event.preventDefault();
+        bookRef.current.next();
+      } else if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        bookRef.current.previous();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [bookReady]);
 
   function handleScroll() {
     const scroller = scrollerRef.current;
@@ -214,6 +238,9 @@ export function Reader({
     text.trim().toLowerCase() === (doc.title ?? "").trim().toLowerCase() ? "" : match,
   );
   const body = bookReady ? book.text : markdown;
+  const chapterMinutes = book.current?.wordCount
+    ? Math.max(1, Math.round(book.current.wordCount / 220))
+    : null;
 
   function openChapter(index: number) {
     book.open(index);
@@ -250,6 +277,7 @@ export function Reader({
         className="scroll-contain min-h-0 flex-1 overflow-y-auto"
       >
         <article
+          data-book={bookReady ? "" : undefined}
           className="reader-prose prose prose-neutral mx-auto px-6 py-20 dark:prose-invert"
           style={{
             // The measure is the text column, so the cap carries the horizontal
@@ -274,13 +302,17 @@ export function Reader({
                     {doc.title || doc.externalId}
                   </h1>
                   <p className="mb-0 mt-1 type-caption text-faint-foreground">
-                    {[doc.author || null, `Chapter ${book.index + 1} of ${book.count}`]
+                    {[
+                      doc.author || null,
+                      `Chapter ${book.index + 1} of ${book.count}`,
+                      chapterMinutes ? `~${chapterMinutes} min` : null,
+                    ]
                       .filter(Boolean)
                       .join(" · ")}
                   </p>
                 </div>
-                <Popover>
-                  <PopoverTrigger asChild>
+                <Sheet open={contentsOpen} onOpenChange={setContentsOpen}>
+                  <SheetTrigger asChild>
                     <Button
                       variant="ghost"
                       size="sm"
@@ -289,11 +321,31 @@ export function Reader({
                       <ListBullets className="h-4 w-4" />
                       Contents
                     </Button>
-                  </PopoverTrigger>
-                  <PopoverContent align="end" sideOffset={6} className="w-72 p-1">
-                    <BookContents sections={sections} current={book.index} onPick={openChapter} />
-                  </PopoverContent>
-                </Popover>
+                  </SheetTrigger>
+                  <SheetContent
+                    side="left"
+                    className="flex w-[min(22rem,88vw)] flex-col gap-0 p-0 sm:max-w-[22rem]"
+                  >
+                    <header className="flex shrink-0 flex-col gap-0.5 border-b border-border px-5 py-4 pr-12">
+                      <p className="type-heading min-w-0 truncate">
+                        {doc.title || doc.externalId}
+                      </p>
+                      <p className="type-caption text-faint-foreground">
+                        Chapter {book.index + 1} of {book.count}
+                      </p>
+                    </header>
+                    <div className="min-h-0 flex-1 overflow-y-auto p-2">
+                      <BookContents
+                        sections={sections}
+                        current={book.index}
+                        onPick={(index) => {
+                          openChapter(index);
+                          setContentsOpen(false);
+                        }}
+                      />
+                    </div>
+                  </SheetContent>
+                </Sheet>
               </div>
             ) : (
               <>
@@ -335,7 +387,7 @@ export function Reader({
               same-tag blocks across a markdown swap — without the key both the
               engine and the reconciler end up working on the previous piece's
               leftovers. */}
-          <div ref={containerRef} data-reader key={bookReady ? `${doc.id}:${book.index}` : doc.id} className="mt-6">
+          <div ref={containerRef} data-reader key={bookReady ? `${doc.id}:${book.index}` : doc.id} className={cn("mt-6", bookReady && "book-chapter")}>
             {bodyLoading ? (
               <SkeletonGroup label="Loading the article">
                 <div className="flex flex-col gap-[18px]">

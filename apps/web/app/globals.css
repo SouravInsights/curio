@@ -540,6 +540,93 @@ mark.hl {
   }
 }
 
+/*
+ * A book: the same column, a different setting.
+ *
+ * A novel is set, not laid out. Paragraphs are indented and run on instead of
+ * spaced, the chapter opens with its title, and the type is a touch larger and
+ * looser than an article's, because it is read for hours at a time.
+ */
+
+/* The book's title is a label here; the chapter is the page. */
+.reader-prose[data-book] .reader-title {
+  font-size: var(--text-title);
+}
+
+/* The chapter opener: the title, a short rule, then the text. */
+.reader-prose[data-book] [data-reader] > h1:first-child {
+  margin: 0 0 3rem;
+  font-size: clamp(1.7rem, 1.3rem + 1.7vw, 2.4rem);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.012em;
+  text-align: center;
+  text-wrap: balance;
+}
+.reader-prose[data-book] [data-reader] > h1:first-child::after {
+  content: "";
+  display: block;
+  width: 2.5rem;
+  height: 1px;
+  margin: 1.75rem auto 0;
+  background: hsl(var(--border));
+}
+
+/* Paragraphs run on, each starting with an indent. */
+.reader-prose[data-book] [data-reader] :where(p) {
+  margin-block: 0;
+  text-indent: 1.35em;
+}
+/* The chapter's first paragraph, and the first after any block, starts flush. */
+.reader-prose[data-book] [data-reader] > :where(p):first-child,
+.reader-prose[data-book] [data-reader] :where(h1, h2, h3, h4, h5, h6, blockquote, ul, ol, pre) + p,
+.reader-prose[data-book] [data-reader] :where(.reader-table, figure, hr) + p {
+  text-indent: 0;
+}
+
+/* A heading inside a chapter keeps the book's rhythm, not the article's. */
+.reader-prose[data-book] [data-reader] :where(h2, h3, h4) {
+  margin-block: 2.75rem 1rem;
+  font-size: 1.05em;
+  font-weight: 600;
+}
+
+/* A break between scenes is three quiet stars, not a rule. */
+.reader-prose[data-book] [data-reader] :where(hr) {
+  width: auto;
+  margin-block: 2.5rem;
+  border: 0;
+}
+.reader-prose[data-book] [data-reader] :where(hr)::after {
+  content: "* * *";
+  display: block;
+  text-align: center;
+  letter-spacing: 0.6em;
+  text-indent: 0.6em;
+  font-size: 0.8rem;
+  color: hsl(var(--faint-foreground));
+}
+
+/* A chapter arrives rather than appears. */
+.book-chapter {
+  animation: book-arrive 240ms ease-out both;
+}
+@keyframes book-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .book-chapter {
+    animation: none;
+  }
+}
+
 /* The drifting suggestion lanes fade at both edges, so a chip never reads as
    cut off — it reads as still arriving. */
 .suggestions-fade {

@@ -4,7 +4,7 @@ import {
   convertToMarkdown,
   type ConvertError,
 } from "@curio/core/adapters/convert";
-import { chaptersFromMarkdown } from "@curio/core/books/chapters";
+import { chaptersFromMarkdown, cleanChapters } from "@curio/core/books/chapters";
 import { saveSections } from "@curio/core/books/sections";
 import { addDocument } from "@curio/core/ingest/add";
 import { countWords } from "@curio/core/platform/text";
@@ -32,14 +32,16 @@ export async function importBook(
   if (!converted.ok) return converted;
 
   const { markdown } = converted;
-  const chapters = chaptersFromMarkdown(markdown);
+  const found = chaptersFromMarkdown(markdown);
+  const title = found[0]?.title || input.title || "Book";
+  const chapters = cleanChapters(found, title);
   const hash = createHash("sha256").update(markdown).digest("hex");
   const words = countWords(markdown);
 
   const { id, created } = await addDocument(libraryId, {
     kind: "book",
     externalId: `book:${hash}`,
-    title: chapters[0]?.title || input.title || "Book",
+    title,
     author: input.author,
     markdown,
     origin: input.origin ?? "import",
