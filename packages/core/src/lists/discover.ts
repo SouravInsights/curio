@@ -1,6 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@curio/core/db/index";
-import { follows, libraries, user, type AvatarLook } from "@curio/core/db/schema";
+import { follows, libraries, type AvatarLook } from "@curio/core/db/schema";
 import { userIdOf } from "@curio/core/account/users";
 import { normalizeHandle } from "@curio/core/lists/profile";
 import type { ListAuthor } from "@curio/core/lists/lists";
