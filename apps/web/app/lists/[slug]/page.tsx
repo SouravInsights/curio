@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ArrowRight } from "@phosphor-icons/react/dist/ssr";
-import { ReaderAvatar } from "@/components/ReaderAvatar";
-import { fetchPublic } from "@/lib/public-api";
+import { ReaderAvatar } from "@/social/ReaderAvatar";
+import { fetchPublic } from "@/data/public-api";
 import type { PublicList } from "@curio/api-client";
 
 /**

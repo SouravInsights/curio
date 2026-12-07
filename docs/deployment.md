@@ -47,7 +47,7 @@ scheduler. Start with its `README.md`.
 | `PORT` | app | Default 8787. Cloud Run injects 8080. |
 | `CHROME_PATH` | optional | System Chrome for the JS-page render fallback. |
 
-Model homes are chosen by the key alone (`src/kb/model.ts`):
+Model homes are chosen by the key alone (`src/adapters/model.ts`):
 
 ```
 createOpenRouter({ apiKey: OPENROUTER_API_KEY })

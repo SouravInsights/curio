@@ -45,11 +45,11 @@ What each verb does, and where it lives:
 
 | Verb | File | State |
 | :--- | :--- | :--- |
-| **get** | `kb/get.ts` | fetch, 5 redirects, 5MB cap, browser UA. No SSRF guard — inputs are chosen by the reader. |
-| **read** | `kb/read.ts` (+ `render.ts` fallback) | defuddle → markdown + metadata. Same seam reads imported HTML. |
-| **understand** | `kb/understand.ts`, `kb/prompts.ts` | one model call: describe the document in its own voice + its topics. |
-| **chunk** | `kb/chunk.ts` | **offset-aware** — the one real change. Every passage carries its char offset and line range. |
-| **embed** | `kb/embed.ts`, `kb/model.ts` | `text-embedding-3-small`, 1536 dims, batched 100, retries. Summary always; full chunks by mode. |
+| **get** | `ingest/get.ts` | fetch, 5 redirects, 5MB cap, browser UA. No SSRF guard — inputs are chosen by the reader. |
+| **read** | `ingest/read.ts` (+ `ingest/render.ts` fallback) | defuddle → markdown + metadata. Same seam reads imported HTML. |
+| **understand** | `ingest/understand.ts`, `ingest/prompts.ts` | one model call: describe the document in its own voice + its topics. |
+| **chunk** | `ingest/chunk.ts` | **offset-aware** — the one real change. Every passage carries its char offset and line range. |
+| **embed** | `ingest/embed.ts`, `adapters/model.ts` | `text-embedding-3-small`, 1536 dims, batched 100, retries. Summary always; full chunks by mode. |
 
 ### Embedding design
 
@@ -79,7 +79,7 @@ What changed for a reading harness:
 
 ## Retrieval
 
-`kb/search.ts` runs four ranked lists and fuses them with Reciprocal Rank Fusion.
+`documents/search.ts` runs four ranked lists and fuses them with Reciprocal Rank Fusion.
 RRF needs no tuning — one constant, `k = 60`.
 
 ```mermaid
@@ -191,7 +191,7 @@ zone.
 
 The rule is the one that shapes the whole agent: it never reads for the reader.
 The plan routes attention and never summarizes an unread piece, which is why a
-pick carries a document id and a line rather than a description. `services/plan.ts`
+pick carries a document id and a line rather than a description. `plan/plan.ts`
 prepares the ground (the unread pile with lead passages, what was just finished,
 the marks due) and verifies the choice; a pick that names a document the reader
 does not have is dropped.
@@ -289,22 +289,111 @@ A Turborepo. The engine is one package; the two runtimes that use it are apps.
 
 ```
 apps/
-  web/                 Next 16 — the reader UI (app/, components/, lib/)
+  web/                 Next 16 — the reader UI (app/ + src/, see below)
   api/                 Fastify — the API, the agent host, MCP over HTTP
 packages/
   core/                the framework-agnostic engine
-    kb/                pipeline: get · read · understand · chunk · embed · store · search
+    documents/         the document: passages, reading state, search, topics
+    ingest/            a source into a stored document: get · read · understand · chunk · embed · store
+    sources/           parsers for what a reader brings in: bookmarks, readwise, kindle
     agent/             actions (the operations) + AI SDK tools + prompt + loop
-    harness/           MCP server, CLI, scope resolution
-    imports/           parsers + ingest for lists, books, newsletters
+    lists/  plan/      reading lists, the daily briefing
+    annotations/       marks, connections, reader highlights
+    inbox.ts  scout.ts  reviews.ts  threads.ts
+    surfaces/          MCP server, CLI
+    adapters/          outside services: model, email, web search
+    platform/          config, env, logging, identity
     db/                schema (every table + the reasoning), auth tables, one client
     auth/              better-auth instance
-    config.ts          env, read once
 deploy/cloudrun/      secrets, image, revision, scheduler
 ```
 
 Nothing in `packages/core` imports a host or a vendor. `apps/api` and
 `deploy/cloudrun/` are where the environment shows up.
+
+## The app (`apps/web`)
+
+A Next.js app. `app/` is the framework's: a route folder holds its `page.tsx`
+and any component only that route uses. Everything else is ours, under `src/`.
+
+Two rules hold the whole layout:
+
+**A directory is a domain. One word, lowercase.** `shell`, `reader`, `library`,
+`agent`, `social`, `settings`, `data`, `local`.
+
+**A file is named after what it exports.** `ReaderPane.tsx` exports
+`ReaderPane`; `read-passage.ts` exports `readPassage`. Components are
+`PascalCase.tsx`, everything else is `kebab-case.ts`.
+
+Everything else follows from those:
+
+```
+apps/web/
+  app/            routes (Next.js). Route-only components sit with the route.
+  src/
+    shell/        the frame: nav, command palette, theme, boot, gates, PWA
+    reader/       the reading surface: pane, appearance, markdown, undo
+    library/      the list, topics, and the reading side panels
+    agent/        the co-reader panel and its parts
+    social/       discover, publishing, profiles
+    settings/     settings, shortcuts, connected agents
+    landing/      the marketing page
+    docs/         the docs source and layout
+    data/         how the app reads and writes the server
+    local/        the browser database: IndexedDB, outbox, sync
+```
+
+- A component lives in the domain it serves. A leaf several domains need is
+  imported, not copied: `Markdown`, `Loading` and `ReaderAvatar` live where they
+  are most central.
+- A component never calls `fetch`. Server access goes through `data/`; nothing
+  but `local/` opens IndexedDB.
+- `data/` is one file per concern, not one big client: `api.ts` the calls,
+  `queries.ts` the query hooks, `agent.ts` the agent's stream and its parsing.
+- `@/` for a cross-domain import, relative only within one domain.
+- Past roughly 300 lines, split by the jobs inside.
+
+### The component
+
+The app is React, so components carry most of the conventions.
+
+**One component per file, named after it.** `ReaderPane.tsx` exports
+`ReaderPane`. Named exports only; Next.js `page` and `layout` are the sole
+default exports.
+
+**`"use client"` is a boundary, not a default.** A component is a server
+component unless it has state, an effect, an event handler or a browser API. Add
+the directive for that reason, not by habit.
+
+**A component renders; it does not fetch.** Data is a prop, or a hook from `data/`
+or `local/`. No `fetch`, no IndexedDB, no direct API call.
+
+**Type the props once, above the component.** A named type when there is more
+than one prop: `ReaderPaneProps`. Not an inline object at the call site.
+
+**The name says the kind.** `onClose` is a callback prop and `handleClose` the
+local function; `isOpen` and `hasItems` are booleans; a type is the noun
+(`Plugin`), never `PluginType`.
+
+**A helper is private until a second file needs it.** A sub-component only the
+parent renders lives in the same file, unexported. A hook is `useX`, and lives in
+the domain that owns the behaviour.
+
+### Names
+
+**A component is named for what it shows, in one to three words.** Not for where
+it sits (`RightPane`), not for the block it lives in (`ListPane`), not with the
+product's name (`CurioChat`). If a name only makes sense with the file path
+beside it, it is wrong.
+
+**Nothing is a "Pane".** Say what it holds: `Conversations`, `Highlights`,
+`LibraryList`, `Reader`, `Discover`, `DocumentPanel`.
+
+**The file carries the component's name.** `Conversations.tsx` exports
+`Conversations`. When the two disagree, one of them is wrong.
+
+**A value two domains need is its own module.** Not an export from a component
+file.
 
 ## The API (`apps/api`)
 

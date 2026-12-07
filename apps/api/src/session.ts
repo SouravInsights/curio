@@ -1,10 +1,10 @@
 import { fromNodeHeaders } from "better-auth/node";
 import type { FastifyRequest } from "fastify";
 import { auth } from "@curio/core/auth/index";
-import { ensureLibraryForUser } from "@curio/core/harness/scope";
-import { resolveKey } from "@curio/core/services/keys";
-import { userIdentity } from "@curio/core/services/users";
-import type { Scope } from "@curio/core/services/scope";
+import { ensureLibraryForUser } from "@curio/core/account/resolve-scope";
+import { resolveKey } from "@curio/core/account/keys";
+import { userIdentity } from "@curio/core/account/users";
+import type { Scope } from "@curio/core/account/scope";
 
 /**
  * Request → library. Two credentials land here, and they are not the same kind

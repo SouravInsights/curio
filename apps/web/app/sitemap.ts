@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import type { DiscoverList, ReaderCard } from "@curio/api-client";
-import { fetchPublic } from "@/lib/public-api";
+import { fetchPublic } from "@/data/public-api";
 
 /**
  * The sitemap: the app root, then every published list and reader profile.

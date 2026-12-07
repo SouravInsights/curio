@@ -1,15 +1,10 @@
 import type { FastifyPluginAsyncTypebox } from "@fastify/type-provider-typebox";
 import { Type } from "@sinclair/typebox";
 import { useLogger } from "evlog/fastify";
-import {
-  buildPlan,
-  deliverPlan,
-  getPlan,
-  getPlanSettings,
-  recipientFor,
-  savePlanSettings,
-} from "@curio/core/services/plan";
-import { env } from "@curio/core/config";
+import { buildPlan, getPlan } from "@curio/core/plan/plan";
+import { deliverPlan } from "@curio/core/plan/deliver";
+import { getPlanSettings, recipientFor, savePlanSettings } from "@curio/core/plan/settings";
+import { env } from "@curio/core/platform/config";
 import { authOf } from "../../../plugins/auth";
 import { commonErrors } from "../../../schemas/response";
 

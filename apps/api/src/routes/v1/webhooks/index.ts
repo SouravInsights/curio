@@ -2,13 +2,13 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import type { FastifyPluginAsyncTypebox } from "@fastify/type-provider-typebox";
 import { Type } from "@sinclair/typebox";
 import { useLogger } from "evlog/fastify";
-import { env } from "@curio/core/config";
+import { env } from "@curio/core/platform/config";
 import {
   handleReaderMail,
   isReaderMail,
   readerAddresses,
-} from "@curio/core/services/inbox";
-import { resolveScope } from "@curio/core/harness/scope";
+} from "@curio/core/inbox";
+import { resolveScope } from "@curio/core/account/resolve-scope";
 import { commonErrors } from "../../../schemas/response";
 
 /**

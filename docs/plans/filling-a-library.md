@@ -332,7 +332,7 @@ What shipped, and the two places it moved from the plan above.
   the in-context way in; the composer keeps its own picker, so neither path is a
   prerequisite for the other.
 - **The title and description write themselves.** A topic-derived title appears
-  with the first pick, then a quiet model call (`services/list-copy.ts`) reads the
+  with the first pick, then a quiet model call (`lists/copy.ts`) reads the
   pieces' own titles, topics and summaries and writes a better pair — a short,
   plain, reading-list title and a one-line first-person description. It fills
   only the fields the reader has not typed in, never blocks publishing, and

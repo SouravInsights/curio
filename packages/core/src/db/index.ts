@@ -1,6 +1,6 @@
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { env, required } from "@curio/core/config";
+import { env, required } from "@curio/core/platform/config";
 import * as schema from "./schema";
 
 /**

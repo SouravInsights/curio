@@ -8,7 +8,7 @@
     "./*": "./src/*.ts"
   },
   "bin": {
-    "curio": "./src/harness/cli.ts"
+    "curio": "./src/surfaces/cli.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

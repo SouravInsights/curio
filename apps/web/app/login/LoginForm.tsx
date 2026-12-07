@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { SignIn } from "@/components/SignIn";
+import { SignIn } from "@/shell/SignIn";
 
 /**
  * The OAuth login route.

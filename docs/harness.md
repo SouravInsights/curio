@@ -2,9 +2,8 @@
 
 The same library the app reads, exposed so **your other agents** — pi, Codex,
 Claude Code, Cursor — can read it and write to it mid-task. One set of tools,
-two transports: MCP and a CLI. Both call the operations in
-`packages/core/src/services/`, the same code `agent/tools.ts` wraps for the
-in-app agent, so there is one retrieval path.
+two transports: MCP and a CLI. Both call the same domains the app does, and the same code `agent/tools.ts`
+wraps for the in-app agent, so there is one retrieval path.
 
 ## Tools
 

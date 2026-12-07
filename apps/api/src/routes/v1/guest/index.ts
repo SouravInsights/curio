@@ -4,8 +4,8 @@ import type { FastifyPluginAsyncTypebox } from "@fastify/type-provider-typebox";
 import { Type } from "@sinclair/typebox";
 import { createError } from "evlog";
 import { useLogger } from "evlog/fastify";
-import { getPage, isHtml } from "@curio/core/kb/get";
-import { readPage } from "@curio/core/kb/read";
+import { getPage, isHtml } from "@curio/core/ingest/get";
+import { readPage } from "@curio/core/ingest/read";
 import { commonErrors } from "../../../schemas/response";
 
 interface GuestReadData {
