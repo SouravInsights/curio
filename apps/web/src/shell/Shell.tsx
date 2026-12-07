@@ -53,7 +53,7 @@ import {
   type MyList,
   saveList as addListToLibrary,
 } from "@/data/api";
-import type { AgentSource } from "@/data/api";
+import type { AgentSource } from "@/data/agent";
 import { ListPane } from "@/library/ListPane";
 import { NavRail } from "./NavRail";
 import { MobileReaderHeader, ReaderPane, ReaderToolbar } from "@/reader/ReaderPane";

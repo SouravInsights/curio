@@ -15,7 +15,7 @@ import {
   type AgentAction,
   type AgentSource,
   type AgentStep,
-} from "@/data/api";
+} from "@/data/agent";
 import { patchItem } from "@/local/items";
 import { dismissUndo, recordUndo } from "@/reader/undo";
 import { useLocal } from "@/local/provider";

@@ -26,7 +26,7 @@ import {
   CollapsibleTrigger,
 } from "@curio/ui/components/ui/collapsible";
 import { cn } from "@curio/ui/lib/utils";
-import type { AgentAction, AgentSource, AgentStep } from "@/data/api";
+import type { AgentAction, AgentSource, AgentStep } from "@/data/agent";
 import { StreamingAnswer } from "./StreamingAnswer";
 
 export interface CurioTurn {

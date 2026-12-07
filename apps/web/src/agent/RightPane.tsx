@@ -31,7 +31,7 @@ import {
   type AgentAction,
   type AgentSource,
   type AgentStep,
-} from "@/data/api";
+} from "@/data/agent";
 import { CurioComposer } from "./CurioComposer";
 import { ConversationScroll } from "./ConversationScroll";
 import { StreamingAnswer } from "./StreamingAnswer";

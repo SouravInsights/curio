@@ -10,7 +10,7 @@ import {
 import { Button } from "@curio/ui/components/button";
 import { Curio } from "@curio/ui/components/curio/mascot";
 import type { ReadingPlan, ReadingPlanRead, ReadingPlanRemember } from "@curio/api-client";
-import type { AgentSource } from "@/data/api";
+import type { AgentSource } from "@/data/agent";
 
 /**
  * The plan: the agent's note, then what it is asking of you.

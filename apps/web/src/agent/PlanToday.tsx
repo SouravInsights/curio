@@ -4,7 +4,7 @@ import { Compass, Plus } from "@phosphor-icons/react";
 import { Button } from "@curio/ui/components/button";
 import { Curio } from "@curio/ui/components/curio/mascot";
 import { usePlan, useRefreshPlan } from "@/data/queries";
-import type { AgentSource } from "@/data/api";
+import type { AgentSource } from "@/data/agent";
 import { PlanCard } from "./PlanCard";
 
 /**

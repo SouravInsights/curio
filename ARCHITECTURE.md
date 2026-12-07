@@ -348,6 +348,8 @@ apps/web/
   are most central.
 - A component never calls `fetch`. Server access goes through `data/`; nothing
   but `local/` opens IndexedDB.
+- `data/` is one file per concern, not one big client: `api.ts` the calls,
+  `queries.ts` the query hooks, `agent.ts` the agent's stream and its parsing.
 - `@/` for a cross-domain import, relative only within one domain.
 - Past roughly 300 lines, split by the jobs inside.
 
