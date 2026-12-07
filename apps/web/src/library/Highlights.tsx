@@ -42,7 +42,7 @@ const SCOPES: { id: MarkScope; label: string }[] = [
  * default view, the same as the reading list — the filter is how you ask for
  * them.
  */
-export function HighlightsPane({
+export function Highlights({
   onOpen,
 }: {
   /** Open the document and jump to the mark. */

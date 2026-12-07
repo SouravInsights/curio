@@ -17,7 +17,7 @@ import type { ListItemInput } from "@/data/api";
  * one shows the matching documents in place rather than throwing you back to the
  * library with a filter you did not ask for.
  */
-export function TopicsPane({
+export function Topics({
   topic,
   onBrowse,
   onOpen,

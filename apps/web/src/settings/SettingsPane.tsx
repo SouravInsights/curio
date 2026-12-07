@@ -29,7 +29,7 @@ import {
 } from "@/data/queries";
 import { TextSizeStepper } from "@/reader/TextSizeStepper";
 import { ProfileSettings } from "@/social/ProfileSettings";
-import { ROW } from "@/library/ListPane";
+import { ROW } from "@/library/LibraryList";
 import type { Appearance } from "@/reader/ReaderAppearance";
 import type { ApiKey, Me } from "@/data/api";
 import { deleteAccount, exportLibrary } from "@/data/api";

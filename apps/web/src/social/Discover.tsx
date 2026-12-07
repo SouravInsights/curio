@@ -63,7 +63,7 @@ const SEGMENTS: { value: DiscoverSegment; label: string }[] = [
 ];
 
 /** The list pane: segments in the header, then the rows for the segment. */
-export function DiscoverPane({
+export function Discover({
   segment,
   feed,
   onSegment,

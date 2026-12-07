@@ -379,6 +379,22 @@ local function; `isOpen` and `hasItems` are booleans; a type is the noun
 parent renders lives in the same file, unexported. A hook is `useX`, and lives in
 the domain that owns the behaviour.
 
+### Names
+
+**A component is named for what it shows, in one to three words.** Not for where
+it sits (`RightPane`), not for the block it lives in (`ListPane`), not with the
+product's name (`CurioChat`). If a name only makes sense with the file path
+beside it, it is wrong.
+
+**Nothing is a "Pane".** Say what it holds: `Conversations`, `Highlights`,
+`LibraryList`, `Reader`, `Discover`, `DocumentPanel`.
+
+**The file carries the component's name.** `Conversations.tsx` exports
+`Conversations`. When the two disagree, one of them is wrong.
+
+**A value two domains need is its own module.** Not an export from a component
+file.
+
 ## The API (`apps/api`)
 
 A Fastify 5 server, structured the way the rest of the stack is: one concern per

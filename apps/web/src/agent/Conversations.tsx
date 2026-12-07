@@ -11,7 +11,7 @@ import { Skeleton, SkeletonGroup } from "@/shell/Loading";
  * the agent's destination: pick one up, or start a new one. The title is the
  * first question, so the list is scannable without opening anything.
  */
-export function ChatsPane({
+export function Conversations({
   selectedId,
   onSelect,
   onNew,

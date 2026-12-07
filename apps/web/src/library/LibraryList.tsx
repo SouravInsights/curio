@@ -194,7 +194,7 @@ const FILTERS: { id: string | undefined; label: string; key: keyof LibraryCounts
 ];
 
 /** The middle pane: the reading list, its filter, and the way in. */
-export function ListPane({
+export function LibraryList({
   title,
   items,
   counts,

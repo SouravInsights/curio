@@ -54,18 +54,18 @@ import {
   saveList as addListToLibrary,
 } from "@/data/api";
 import type { AgentSource } from "@/data/agent";
-import { ListPane } from "@/library/ListPane";
+import { LibraryList } from "@/library/LibraryList";
 import { NavRail } from "./NavRail";
-import { MobileReaderHeader, ReaderPane, ReaderToolbar } from "@/reader/ReaderPane";
-import { RightPane } from "@/agent/RightPane";
-import { HighlightsPane } from "@/library/HighlightsPane";
-import { ReviewPane } from "@/library/ReviewPane";
-import { ChatsPane } from "@/agent/ChatsPane";
+import { MobileReaderHeader, Reader, ReaderToolbar } from "@/reader/Reader";
+import { DocumentPanel } from "@/agent/DocumentPanel";
+import { Highlights } from "@/library/Highlights";
+import { Reviews } from "@/library/Reviews";
+import { Conversations } from "@/agent/Conversations";
 import { CurioChat } from "@/agent/CurioChat";
 import { PlanToday } from "@/agent/PlanToday";
-import { TopicsPane } from "@/library/TopicsPane";
+import { Topics } from "@/library/Topics";
 import { SettingsIndex, SettingsRoom, type SettingsPaneId } from "@/settings/SettingsPane";
-import { DiscoverDetail, DiscoverPane, type DiscoverSelection } from "@/social/DiscoverPane";
+import { DiscoverDetail, Discover, type DiscoverSelection } from "@/social/Discover";
 import { useDiscoverFeed, type DiscoverSegment } from "@/data/queries";
 import { PublishListDialog } from "@/social/PublishListDialog";
 import { ShortcutsView } from "@/settings/ShortcutsView";
@@ -1160,7 +1160,7 @@ export function Shell() {
     guest ? (
       <GuestAgentPanel onSignIn={() => openAccount()} />
     ) : (
-      <RightPane
+      <DocumentPanel
         doc={doc}
         annotations={marks}
         onClose={onClose}
@@ -1181,15 +1181,15 @@ export function Shell() {
     view === "settings" ? (
       settingsIndex
     ) : view === "highlights" ? (
-      <HighlightsPane onOpen={openMark} />
+      <Highlights onOpen={openMark} />
     ) : view === "review" ? (
       guest ? (
         gate("review")
       ) : (
-        <ReviewPane onOpen={openMark} />
+        <Reviews onOpen={openMark} />
       )
     ) : view === "discover" ? (
-      <DiscoverPane
+      <Discover
         segment={discoverSegment}
         feed={discoverFeed}
         onSegment={(next) => {
@@ -1203,13 +1203,13 @@ export function Shell() {
         onSignIn={() => openAccount("follow")}
       />
     ) : view === "curio" && !guest ? (
-      <ChatsPane
+      <Conversations
         selectedId={curioThreadId}
         onSelect={setCurioThreadId}
         onNew={() => setCurioThreadId(null)}
       />
     ) : view === "topics" ? (
-      <TopicsPane
+      <Topics
         topic={browse.topic}
         onBrowse={setBrowse}
         onOpen={(id) => setSelectedId(id)}
@@ -1219,7 +1219,7 @@ export function Shell() {
     ) : guest && view === "search" ? (
       gate("search")
     ) : (
-      <ListPane
+      <LibraryList
         title={
           query.trim()
             ? `Search · ${searching ? "…" : items.length}`
@@ -1463,7 +1463,7 @@ export function Shell() {
                   onUndoRow={handleUndoRow}
                 />
                 <div className="min-h-0 flex-1">
-                  <ReaderPane
+                  <Reader
                     doc={doc}
                     annotations={marks}
                     onCreate={handleCreate}
@@ -1691,7 +1691,7 @@ export function Shell() {
                 Your conversations with Curio, newest first.
               </DrawerDescription>
               <div className="min-h-0 flex-1">
-                <ChatsPane
+                <Conversations
                   selectedId={curioThreadId}
                   onSelect={(id) => {
                     setCurioThreadId(id);
@@ -1920,7 +1920,7 @@ export function Shell() {
                     onOpenPiece={openPieceFromList}
                   />
                 ) : (
-                  <ReaderPane
+                  <Reader
                     doc={doc}
                     annotations={marks}
                     onCreate={handleCreate}

@@ -25,7 +25,7 @@ const GRADES: { grade: ReviewGrade; label: string }[] = [
  * grade shows the interval it sets, so the choice is informed rather than a
  * guess at what "Good" means today.
  */
-export function ReviewPane({
+export function Reviews({
   onOpen,
 }: {
   /** Open the document and jump to the mark. */

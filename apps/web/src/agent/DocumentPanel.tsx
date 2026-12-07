@@ -110,7 +110,7 @@ function groupSources(sources: AgentSource[]) {
  * document, so the answer you got yesterday is still here today, and the agent
  * reads the whole exchange back on the next turn.
  */
-export function RightPane({
+export function DocumentPanel({
   doc,
   annotations,
   onClose,

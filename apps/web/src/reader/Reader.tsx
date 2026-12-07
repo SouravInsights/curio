@@ -47,7 +47,7 @@ function toolbarButton(active = false) {
  * the element it scans and never inside it, so the engine's own live region
  * does not end up in the paragraph list.
  */
-export function ReaderPane({
+export function Reader({
   doc,
   bodyLoading = false,
   bodyError = false,
