@@ -32,10 +32,10 @@ import {
   type AgentSource,
   type AgentStep,
 } from "@/lib/api";
-import { CurioComposer } from "./curio/CurioComposer";
-import { ConversationScroll } from "./curio/ConversationScroll";
-import { StreamingAnswer } from "./curio/StreamingAnswer";
-import { AgentActionStrip, AgentActivity } from "./curio/CurioConversation";
+import { CurioComposer } from "./CurioComposer";
+import { ConversationScroll } from "./ConversationScroll";
+import { StreamingAnswer } from "./StreamingAnswer";
+import { AgentActionStrip, AgentActivity } from "./CurioConversation";
 import type { LocalAnnotation } from "@/lib/local/db";
 import { patchItem, type ReaderDoc } from "@/lib/local/items";
 import { useLocal } from "@/lib/local/provider";

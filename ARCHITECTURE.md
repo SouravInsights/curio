@@ -289,7 +289,7 @@ A Turborepo. The engine is one package; the two runtimes that use it are apps.
 
 ```
 apps/
-  web/                 Next 16 — the reader UI (app/, components/, lib/)
+  web/                 Next 16 — the reader UI (app/ + src/, see below)
   api/                 Fastify — the API, the agent host, MCP over HTTP
 packages/
   core/                the framework-agnostic engine
@@ -310,6 +310,46 @@ deploy/cloudrun/      secrets, image, revision, scheduler
 
 Nothing in `packages/core` imports a host or a vendor. `apps/api` and
 `deploy/cloudrun/` are where the environment shows up.
+
+## The app (`apps/web`)
+
+A Next.js app. `app/` is the framework's: a route folder holds its `page.tsx`
+and any component only that route uses. Everything else is ours, under `src/`.
+
+Two rules hold the whole layout:
+
+**A directory is a domain. One word, lowercase.** `shell`, `reader`, `library`,
+`agent`, `social`, `settings`, `data`, `local`.
+
+**A file is named after what it exports.** `ReaderPane.tsx` exports
+`ReaderPane`; `read-passage.ts` exports `readPassage`. Components are
+`PascalCase.tsx`, everything else is `kebab-case.ts`.
+
+Everything else follows from those:
+
+```
+apps/web/
+  app/            routes (Next.js). Route-only components sit with the route.
+  src/
+    shell/        the frame: nav, command palette, theme, boot, gates, PWA
+    reader/       the reading surface: pane, appearance, markdown, undo
+    library/      the list, topics, and the reading side panels
+    agent/        the co-reader panel and its parts
+    social/       discover, publishing, profiles
+    settings/     settings, shortcuts, connected agents
+    landing/      the marketing page
+    docs/         the docs source and layout
+    data/         how the app reads and writes the server
+    local/        the browser database: IndexedDB, outbox, sync
+```
+
+- A component lives in the domain it serves. A leaf several domains need is
+  imported, not copied: `Markdown`, `Loading` and `ReaderAvatar` live where they
+  are most central.
+- A component never calls `fetch`. Server access goes through `data/`; nothing
+  but `local/` opens IndexedDB.
+- `@/` for a cross-domain import, relative only within one domain.
+- Past roughly 300 lines, split by the jobs inside.
 
 ## The API (`apps/api`)
 

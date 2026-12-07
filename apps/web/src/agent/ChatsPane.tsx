@@ -4,7 +4,7 @@ import { Plus } from "@phosphor-icons/react";
 import { Button } from "@curio/ui/components/ui/button";
 import { cn } from "@curio/ui/lib/utils";
 import { useThreads } from "@/lib/queries";
-import { Skeleton, SkeletonGroup } from "../Loading";
+import { Skeleton, SkeletonGroup } from "@/components/Loading";
 
 /**
  * The reader's conversations with Curio, newest activity first. The left pane of
