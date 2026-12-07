@@ -3,18 +3,15 @@ import { Type } from "@sinclair/typebox";
 import { createError } from "evlog";
 import { useLogger } from "evlog/fastify";
 import {
-  discoverLists,
-  discoverReaders,
-  followingLists,
   getPublicList,
   getPublicProfile,
   myListWithItems,
   myLists,
   publishList,
   saveList,
-  setFollow,
   unpublishList,
 } from "@curio/core/lists/lists";
+import { discoverLists, discoverReaders, followingLists, setFollow } from "@curio/core/lists/discover";
 import { suggestListCopy } from "@curio/core/lists/copy";
 import { authOf } from "../../../plugins/auth";
 import { commonErrors } from "../../../schemas/response";

@@ -4,7 +4,7 @@ import { db } from "@curio/core/db/index";
 import { documents, libraries, passages, type ReadingPlan } from "@curio/core/db/schema";
 import { generateObject } from "@curio/core/platform/observability";
 import { pipelineModel } from "@curio/core/adapters/model";
-import { getProfile } from "@curio/core/account/profile";
+import { getProfile } from "@curio/core/account/persona";
 import { reviewQueue } from "@curio/core/reviews";
 import type { Scope } from "@curio/core/account/scope";
 

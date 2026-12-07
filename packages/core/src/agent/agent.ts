@@ -9,7 +9,7 @@ import {
 import { chatModel, chatProviderOptions } from "@curio/core/adapters/model";
 import { curioTools, MAX_STEPS } from "./tools";
 import { SYSTEM_PROMPT, withProfile } from "./prompt";
-import { getProfile } from "@curio/core/account/profile";
+import { getProfile } from "@curio/core/account/persona";
 import type { Scope } from "@curio/core/account/scope";
 
 /**

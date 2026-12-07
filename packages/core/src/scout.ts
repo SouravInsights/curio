@@ -3,7 +3,7 @@ import { and, desc, eq, inArray, isNull, ne } from "drizzle-orm";
 import { db } from "@curio/core/db/index";
 import { documents } from "@curio/core/db/schema";
 import { webExternalId } from "@curio/core/platform/identity";
-import { getProfile } from "@curio/core/account/profile";
+import { getProfile } from "@curio/core/account/persona";
 import { listTopics } from "@curio/core/documents/library";
 import type { Scope } from "@curio/core/account/scope";
 

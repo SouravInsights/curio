@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { db } from "@curio/core/db/index";
-import { user } from "@curio/core/db/schema";
+import { libraries, user } from "@curio/core/db/schema";
+import type { Scope } from "@curio/core/account/scope";
 
 /**
  * The identity behind a request.
@@ -17,4 +18,14 @@ export async function userIdentity(
     .where(eq(user.id, userId))
     .limit(1);
   return row ?? null;
+}
+
+/** The user behind a library. Null when the library is unknown. */
+export async function userIdOf(scope: Scope): Promise<string | null> {
+  const [row] = await db
+    .select({ userId: libraries.userId })
+    .from(libraries)
+    .where(eq(libraries.id, scope.libraryId))
+    .limit(1);
+  return row?.userId ?? null;
 }

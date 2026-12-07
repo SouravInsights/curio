@@ -1,7 +1,7 @@
 import type { FastifyPluginAsyncTypebox } from "@fastify/type-provider-typebox";
 import { Type } from "@sinclair/typebox";
 import { useLogger } from "evlog/fastify";
-import { getProfileForLibrary, updatePublicProfile } from "@curio/core/lists/lists";
+import { getProfileForLibrary, updatePublicProfile } from "@curio/core/lists/profile";
 import { getShareHighlights, setShareHighlights } from "@curio/core/annotations/reader-highlights";
 import { exportLibrary } from "@curio/core/documents/export";
 import { authOf } from "../../../plugins/auth";
