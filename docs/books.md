@@ -2,6 +2,27 @@
 
 How Curio reads books. Read this before touching anything book-related.
 
+## Implementation principles
+
+How the code for this system is written. They apply to every module we add.
+
+1. **Simple over clever.** The smallest design that works. Someone should follow
+   a module once, without a diagram.
+2. **One module, one job.** A file does one thing, and its name says what.
+3. **Name the seam for the job, not the vendor.** `convert.ts`, not `anydoc.ts`;
+   `toChapters()`, not `toAnyDoc()`. The vendor name appears only inside its
+   module.
+4. **Depend inward.** Core code imports no host, no framework, no vendor.
+   External services are adapters at the edge.
+5. **Swap at one function.** A replaceable service is reached through a single
+   function, so replacing it touches that function only.
+6. **No seam without a swap in sight.** Build an abstraction only when we expect
+   to replace the thing. Otherwise call it directly.
+7. **Cheap path by default.** Local before hosted, free before paid. A paid call
+   is opt-in, never on the critical path.
+8. **Typed, contained failures.** An outside call returns a result, not a throw
+   that unwinds the request. One bad file never stops the run.
+
 ## Two systems
 
 | | Getting the book on the page | Helping you read it |
