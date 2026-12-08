@@ -35,6 +35,18 @@ flushes and shuts down on termination. A short CLI command does both in its
 on shutdown would otherwise land in a CLI's stdout, where a script may be
 reading JSON.
 
+Cloud Run reads the key from Secret Manager. `deploy/cloudrun/deploy-only.sh`
+binds it with `--set-secrets`; it is not in `env.yaml`.
+
+## Session and end user
+
+`withIdentity()` binds Neatlogs context for one AI call. The ask route sets the
+thread id as the session, the reader as the end user, and the feature and route
+(`ask`, `POST /api/v1/ask`). Every turn in a conversation therefore shares one
+session, and the dashboard can attribute runs to the reader. A plan, suggestion
+or list-copy run is standalone: it gets the reader but no session id, which
+would wrongly fold unrelated runs together.
+
 ## Environment
 
 | Variable | Read by | Purpose |
@@ -92,6 +104,7 @@ Captured on 2026-12-08 against project `f8bf43ae-7f6c-43b7-9f02-42ac10eb8566`
 | Case | Trace | Evidence |
 | :--- | :--- | :--- |
 | API ask, stream + tool | `1b9846c5e4300a2b2a52995b611e4407` | 10 spans: WORKFLOW → CHAIN agent → steps → LLM + TOOL `search_library` → `ai.embedMany` → EMBEDDING. Root, LLM input/output and tool input/output payloads present, untruncated |
+| API ask, production (revision `curio-api-00040-ctv`) | `c957e566e4070f79cec0178aa99bd215` | 7 spans, 2 LLM, 1 tool, 8572 tokens, `sessionId: thread_26`; answered `POST https://api.heycurio.app/api/v1/ask` |
 | CLI ask, one answer | `2fed958051f1c1c2e23788d0ad6996c8` | 7 spans, one tool call, 2 LLM calls |
 | Describe a document | `2cbaeb96e3ac20f79e1aed1341a6223d` | WORKFLOW → CHAIN → LLM, structured output |
 | Embeddings | `277feed90f0c49375b4e09b9fafa4792` | CHAIN → EMBEDDING, token usage |
@@ -108,6 +121,11 @@ Captured on 2026-12-08 against project `f8bf43ae-7f6c-43b7-9f02-42ac10eb8566`
 The stream error was produced through the API bootstrap with an invalid model;
 it is not an HTTP-route run. The topic and embedding-error cases are fixtures.
 All other successes above are real application entry points.
+
+Supporting evidence, not a substitute for the table above: the authenticated SDK
+probe (`neatlogs doctor --probe`) passed locally against this project and read
+back its own trace `4e3fd90f2659296d5e65866cbb8fd387`, confirming ingest,
+finalization and the Public API read path.
 
 ## Adding a model call
 
