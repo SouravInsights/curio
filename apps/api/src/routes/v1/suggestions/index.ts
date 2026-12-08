@@ -2,6 +2,7 @@ import type { FastifyPluginAsyncTypebox } from "@fastify/type-provider-typebox";
 import { Type } from "@sinclair/typebox";
 import { useLogger } from "evlog/fastify";
 import { suggestions } from "@curio/core/documents/suggestions";
+import { withIdentity } from "@curio/core/platform/observability";
 import { authOf } from "../../../plugins/auth";
 import { commonErrors } from "../../../schemas/response";
 
@@ -24,8 +25,16 @@ const suggestionsRoute: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request) => {
-      const { scope } = authOf(request);
-      const chips = await suggestions(scope);
+      const { scope, user } = authOf(request);
+      const chips = await withIdentity(
+        {
+          endUserId: user.id,
+          sessionFeatureName: "suggestions",
+          sessionEntryPoint: "GET /api/v1/suggestions",
+          endUserMetadata: { libraryId: scope.libraryId },
+        },
+        () => suggestions(scope),
+      );
       useLogger().set({ suggestions: chips.length });
       return { data: chips };
     },

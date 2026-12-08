@@ -1,5 +1,6 @@
 import {
   convertToModelMessages,
+  createAITelemetry,
   generateText,
   stepCountIs,
   streamText,
@@ -79,6 +80,7 @@ function traceOf(event: unknown): AgentTraceStep[] {
 export async function askOnce(query: string, scope: Scope): Promise<string> {
   const { text } = await generateText({
     model: chatModel(),
+    telemetry: createAITelemetry({ functionId: "curio.agent.once" }),
     providerOptions: chatProviderOptions,
     instructions: withProfile(SYSTEM_PROMPT, await getProfile(scope)),
     prompt: query,
@@ -91,6 +93,7 @@ export async function askOnce(query: string, scope: Scope): Promise<string> {
 export async function runAgent(messages: UIMessage[], scope: Scope, hooks: AgentHooks = {}) {
   return streamText({
     model: chatModel(),
+    telemetry: createAITelemetry({ functionId: "curio.agent.ask" }),
     providerOptions: chatProviderOptions,
     // The AI SDK's tracing drops a prompt passed as `system`. As `instructions`
     // it appears in the trace.

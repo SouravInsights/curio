@@ -133,6 +133,7 @@ stored in Secret Manager, and passed with `--set-secrets`.
 | `AGENTMAIL_API_KEY` | secret | The agent's inbox, in and out. |
 | `AGENTMAIL_WEBHOOK_SECRET` | secret | Svix signing secret for instant replies. |
 | `FIRECRAWL_API_KEY` | secret | The scout's web search. |
+| `NEATLOGS_API_KEY` | secret | Traces every AI call. Unset is a no-op. |
 | `API_PUBLIC_URL` | var | The API's own public origin. |
 | `API_CORS_ORIGINS` | var | The web origin, for direct browser calls. |
 | `BETTER_AUTH_URL` | var | The web origin — the app that serves auth. |

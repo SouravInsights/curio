@@ -1,4 +1,4 @@
-import { embedMany } from "@curio/core/platform/observability";
+import { createAITelemetry, embedMany } from "@curio/core/platform/observability";
 import { embeddingModel } from "@curio/core/adapters/model";
 
 /**
@@ -23,6 +23,7 @@ async function embedBatch(values: string[]): Promise<number[][]> {
     try {
       const { embeddings } = await embedMany({
         model: embeddingModel(),
+        telemetry: createAITelemetry({ functionId: "curio.ingest.embed" }),
         values,
         abortSignal: AbortSignal.timeout(60_000),
       });

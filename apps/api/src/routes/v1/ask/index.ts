@@ -3,7 +3,7 @@ import { Type } from "@sinclair/typebox";
 import { createError } from "evlog";
 import { useLogger } from "evlog/fastify";
 import { runAgent } from "@curio/core/agent/agent";
-import type { UIMessage } from "@curio/core/platform/observability";
+import { withIdentity, type UIMessage } from "@curio/core/platform/observability";
 import { getDocument } from "@curio/core/documents/library";
 import {
   appendMessage,
@@ -102,18 +102,31 @@ const ask: FastifyPluginAsyncTypebox = async (fastify) => {
       if (question) await titleThread(scope, threadId, question);
       const thread = await threadById(scope, threadId);
 
-      const result = await runAgent((thread?.messages ?? []) as UIMessage[], scope, {
-        onFinish: async (text, _tokens, trace) => {
-          if (!text.trim() && trace.length === 0) return;
-          const parts: unknown[] = [];
-          if (text.trim()) parts.push({ type: "text", text });
-          // The tool trace rides beside the text as a data part. The model does
-          // not see it again; the transcript uses it to rebuild citations, the
-          // activity list and the undo buttons on reload.
-          if (trace.length) parts.push({ type: "data-curio-trace", data: { trace } });
-          await appendMessage(scope, threadId, "assistant", parts);
+      // One conversation is one Neatlogs session, so every turn in a thread
+      // sits together and points at the reader. The model call runs inside this
+      // context; the root span picks it up.
+      const result = await withIdentity(
+        {
+          sessionId: `thread_${threadId}`,
+          endUserId: user.id,
+          sessionFeatureName: "ask",
+          sessionEntryPoint: "POST /api/v1/ask",
+          endUserMetadata: { libraryId: scope.libraryId, threadId, documentId: documentId ?? null },
         },
-      });
+        () =>
+          runAgent((thread?.messages ?? []) as UIMessage[], scope, {
+            onFinish: async (text, _tokens, trace) => {
+              if (!text.trim() && trace.length === 0) return;
+              const parts: unknown[] = [];
+              if (text.trim()) parts.push({ type: "text", text });
+              // The tool trace rides beside the text as a data part. The model does
+              // not see it again; the transcript uses it to rebuild citations, the
+              // activity list and the undo buttons on reload.
+              if (trace.length) parts.push({ type: "data-curio-trace", data: { trace } });
+              await appendMessage(scope, threadId, "assistant", parts);
+            },
+          }),
+      );
       const response = result.toUIMessageStreamResponse();
 
       reply.hijack();

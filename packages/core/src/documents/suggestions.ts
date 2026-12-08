@@ -2,7 +2,7 @@ import { and, asc, cosineDistance, desc, eq, isNull, ne, sql } from "drizzle-orm
 import { z } from "zod";
 import { db } from "@curio/core/db/index";
 import { documents, libraries, passages } from "@curio/core/db/schema";
-import { generateObject } from "@curio/core/platform/observability";
+import { createAITelemetry, generateObject } from "@curio/core/platform/observability";
 import { embedTexts } from "@curio/core/ingest/embed";
 import { pipelineModel } from "@curio/core/adapters/model";
 import { readingSkills } from "@curio/core/agent/skills";
@@ -204,6 +204,7 @@ async function generate(scope: Scope): Promise<string[]> {
 
   const { object } = await generateObject({
     model: pipelineModel(),
+    telemetry: createAITelemetry({ functionId: "curio.suggestions.questions" }),
     schema: z.object({ questions: z.array(z.string()) }),
     prompt: `${SYSTEM}\n\nWrite ${ASKED} questions for this library.\n\n${map}`,
   });
@@ -253,6 +254,7 @@ async function truthCheck(
     const batch = candidates.slice(start, start + CHECK_BATCH);
     const { object } = await generateObject({
       model: pipelineModel(),
+      telemetry: createAITelemetry({ functionId: "curio.suggestions.check" }),
       schema: CheckSchema,
       system: CHECK_SYSTEM,
       prompt: batch

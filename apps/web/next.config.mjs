@@ -17,7 +17,7 @@ const nextConfig = {
   // the package, no prebuilt artifacts to keep in sync.
   transpilePackages: ["@curio/core", "@curio/ui"],
   // Server-only packages that must not be bundled.
-  serverExternalPackages: ["jsdom", "defuddle", "postgres", "puppeteer-core"],
+  serverExternalPackages: ["jsdom", "defuddle", "postgres", "puppeteer-core", "neatlogs"],
   // The app talks to the API at same-origin `/api/v1/*`; Next forwards it.
   // Same-origin keeps the better-auth session cookie working — cross-origin
   // cookies would need SameSite=None and a CORS dance for no benefit.

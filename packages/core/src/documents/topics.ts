@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { generateText, Output, type LanguageModel } from "@curio/core/platform/observability";
+import {
+  createAITelemetry,
+  generateText,
+  Output,
+  type LanguageModel,
+} from "@curio/core/platform/observability";
 
 /**
  * topics.ts — the rules for what may become a topic.
@@ -166,6 +171,7 @@ export async function buildTopicVocabulary(
     try {
       const { output } = await generateText({
         model,
+        telemetry: createAITelemetry({ functionId: "curio.topics.group" }),
         abortSignal: AbortSignal.timeout(360_000),
         output: Output.object({ schema: z.object({ groups: z.array(z.array(z.string())) }) }),
         prompt: [

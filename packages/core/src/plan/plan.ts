@@ -2,7 +2,7 @@ import { and, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@curio/core/db/index";
 import { documents, libraries, passages, type ReadingPlan } from "@curio/core/db/schema";
-import { generateObject } from "@curio/core/platform/observability";
+import { createAITelemetry, generateObject } from "@curio/core/platform/observability";
 import { pipelineModel } from "@curio/core/adapters/model";
 import { getProfile } from "@curio/core/account/persona";
 import { reviewQueue } from "@curio/core/reviews";
@@ -131,6 +131,7 @@ const PlanSchema = z.object({
 async function generatePlan(prompt: string) {
   const { object } = await generateObject({
     model: pipelineModel(),
+    telemetry: createAITelemetry({ functionId: "curio.plan.write" }),
     schema: PlanSchema,
     system: SYSTEM,
     prompt,

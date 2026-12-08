@@ -77,6 +77,15 @@ What changed for a reading harness:
   citation and the source text are the same span.
 - **Hybrid retrieval.** Vectors alone miss rare proper nouns. See below.
 
+## AI tracing
+
+Model calls only: this is tracing for the AI SDK, not the app's logs or metrics. Every model call goes through `packages/core/src/platform/observability.ts`, not
+`"ai"` directly. There Neatlogs wraps the AI SDK once, so a call site keeps its
+shape and also records the run: workflow, model, messages, tool calls, usage and
+errors. The API and CLI start the tracer in their bootstraps; the web makes no
+model calls. `docs/ai-tracing.md` has the lifecycle, the per-capability
+labels, the readback commands and the verified traces.
+
 ## Retrieval
 
 `documents/search.ts` runs four ranked lists and fuses them with Reciprocal Rank Fusion.

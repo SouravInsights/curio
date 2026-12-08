@@ -13,6 +13,7 @@ import {
 } from "@curio/core/lists/lists";
 import { discoverLists, discoverReaders, followingLists, setFollow } from "@curio/core/lists/discover";
 import { suggestListCopy } from "@curio/core/lists/copy";
+import { withIdentity } from "@curio/core/platform/observability";
 import { authOf } from "../../../plugins/auth";
 import { commonErrors } from "../../../schemas/response";
 
@@ -139,8 +140,16 @@ const lists: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request) => {
-      const { scope } = authOf(request);
-      const data = await suggestListCopy(scope, request.body.documentIds);
+      const { scope, user } = authOf(request);
+      const data = await withIdentity(
+        {
+          endUserId: user.id,
+          sessionFeatureName: "list-copy",
+          sessionEntryPoint: "POST /api/v1/lists/suggest",
+          endUserMetadata: { libraryId: scope.libraryId },
+        },
+        () => suggestListCopy(scope, request.body.documentIds),
+      );
       useLogger().set({
         list_copy: {
           pieces: request.body.documentIds.length,

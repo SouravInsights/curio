@@ -12,6 +12,7 @@ import { documents } from "@curio/core/db/schema";
 import { eq, sql } from "drizzle-orm";
 import { serveStdio } from "@curio/core/surfaces/mcp";
 import { installMcp } from "@curio/core/surfaces/install";
+import { shutdownTraces } from "@curio/core/platform/observability";
 import { buildPlan } from "@curio/core/plan/plan";
 import { deliverPlan, renderPlan, runScheduledPlans } from "@curio/core/plan/deliver";
 import { recipientFor } from "@curio/core/plan/settings";
@@ -340,8 +341,13 @@ async function main(): Promise<void> {
   }
 }
 
-main().catch(async (error) => {
-  console.error(error instanceof Error ? error.message : error);
-  await closeDb().catch(() => undefined);
-  process.exit(1);
-});
+main()
+  .catch(async (error) => {
+    console.error(error instanceof Error ? error.message : error);
+    await closeDb().catch(() => undefined);
+    process.exitCode = 1;
+  })
+  .finally(async () => {
+    // A command that walks out without this loses the spans still in the batch.
+    await shutdownTraces();
+  });

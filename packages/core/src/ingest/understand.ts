@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { generateText, Output, type LanguageModel } from "@curio/core/platform/observability";
+import {
+  createAITelemetry,
+  generateText,
+  Output,
+  type LanguageModel,
+} from "@curio/core/platform/observability";
 import { pipelineModel } from "@curio/core/adapters/model";
 import { cleanTopics } from "@curio/core/documents/topics";
 import { PROMPT_VERSION, DESCRIBE_INSTRUCTION, describePrompt } from "./prompts";
@@ -53,6 +58,7 @@ const cap = (markdown: string) =>
 export async function describePage(model: LanguageModel, input: UnderstandInput) {
   const { output } = await generateText({
     model,
+    telemetry: createAITelemetry({ functionId: "curio.ingest.understand" }),
     abortSignal: AbortSignal.timeout(120_000),
     output: Output.object({ schema: describeSchema }),
     prompt: describePrompt({

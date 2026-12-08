@@ -1,6 +1,7 @@
 // First, so the environment is loaded before any module reads it.
 import "./bootstrap";
 import closeWithGrace from "close-with-grace";
+import { shutdownTraces } from "@curio/core/platform/observability";
 import { buildApp } from "./app";
 
 /**
@@ -11,10 +12,13 @@ import { buildApp } from "./app";
 const app = await buildApp();
 
 // Stop accepting work, let in-flight requests finish, then exit. `delay` is the
-// hard ceiling before the process is killed anyway.
+// hard ceiling before the process is killed anyway. The trace buffer is drained
+// on the way out; Cloud Run throttles CPU once the last request closes, so a
+// span still waiting would be lost.
 closeWithGrace({ delay: 10_000, logger: false }, async ({ err }) => {
   if (err) app.log.error({ err }, "server closing after an error");
   await app.close();
+  await shutdownTraces();
 });
 
 try {

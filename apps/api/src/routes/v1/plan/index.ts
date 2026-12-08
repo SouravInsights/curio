@@ -5,6 +5,7 @@ import { buildPlan, getPlan } from "@curio/core/plan/plan";
 import { deliverPlan } from "@curio/core/plan/deliver";
 import { getPlanSettings, recipientFor, savePlanSettings } from "@curio/core/plan/settings";
 import { env } from "@curio/core/platform/config";
+import { withIdentity } from "@curio/core/platform/observability";
 import { authOf } from "../../../plugins/auth";
 import { commonErrors } from "../../../schemas/response";
 
@@ -66,10 +67,18 @@ const planRoute: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request) => {
-      const { scope } = authOf(request);
+      const { scope, user } = authOf(request);
       const { deliver } = request.body as { deliver?: boolean };
       const [plan, settings] = await Promise.all([
-        buildPlan(scope, { force: true }),
+        withIdentity(
+          {
+            endUserId: user.id,
+            sessionFeatureName: "plan",
+            sessionEntryPoint: "POST /api/v1/plan",
+            endUserMetadata: { libraryId: scope.libraryId },
+          },
+          () => buildPlan(scope, { force: true }),
+        ),
         getPlanSettings(scope),
       ]);
       // Sending is a separate act from writing. A reader who taps refresh is

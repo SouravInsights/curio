@@ -2,7 +2,7 @@ import { z } from "zod";
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@curio/core/db/index";
 import { documents } from "@curio/core/db/schema";
-import { generateText, Output } from "@curio/core/platform/observability";
+import { createAITelemetry, generateText, Output } from "@curio/core/platform/observability";
 import { pipelineModel } from "@curio/core/adapters/model";
 import type { Scope } from "@curio/core/account/scope";
 
@@ -181,6 +181,7 @@ export async function suggestListCopy(
     for (let attempt = 0; attempt < 2; attempt++) {
       const { output } = await generateText({
         model: pipelineModel(),
+        telemetry: createAITelemetry({ functionId: "curio.lists.copy" }),
         abortSignal: AbortSignal.timeout(60_000),
         output: Output.object({ schema: copySchema }),
         prompt: `${SYSTEM}\n\nPieces, in reading order:\n\n${body}`,
