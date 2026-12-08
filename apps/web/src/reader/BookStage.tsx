@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { MutableRefObject } from "react";
 import { motion } from "motion/react";
 import { CaretLeft, CaretRight, ListBullets } from "@phosphor-icons/react";
 import {
@@ -31,6 +32,13 @@ import { appearanceStyle, type Appearance } from "./ReaderAppearance";
  * which chapter a page is in.
  */
 
+/**
+ * How much a page shrinks when the chrome is revealed. At this scale the pages
+ * either side peek past the current one, which is the filmstrip: you see where
+ * you have been and where you are going without leaving the page you are on.
+ */
+const FILMSTRIP_SCALE = 0.74;
+
 /** The page's side margins, as a share of the page's own width. */
 const MARGINS: Record<Appearance["margin"], number> = {
   narrow: 0.05,
@@ -54,6 +62,11 @@ export function BookStage({
   onProgress,
   focus = false,
   peek = false,
+  mobile = false,
+  chrome = false,
+  onToggleChrome,
+  onChapterChange,
+  seekRef,
 }: {
   doc: ReaderDoc;
   sections: BookSection[];
@@ -72,6 +85,15 @@ export function BookStage({
   focus?: boolean;
   /** The pointer is at the top, asking for the chrome back. */
   peek?: boolean;
+  /** A phone: the page fills the screen and its chrome rides over it. */
+  mobile?: boolean;
+  /** Whether that chrome is on screen. */
+  chrome?: boolean;
+  onToggleChrome?: () => void;
+  /** Reports the chapter the page is in, for the phone's chrome. */
+  onChapterChange?: (index: number) => void;
+  /** Filled with the way to open a chapter from outside the page. */
+  seekRef?: MutableRefObject<((index: number) => void) | null>;
 }) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -106,7 +128,14 @@ export function BookStage({
     // columns when there is room for two; and a single column no wider than a
     // comfortable line. The column is the page, so a turn moves by exactly one.
     const panel = viewport.clientWidth;
-    const margin = Math.round(panel * (MARGINS[appearance.margin] ?? MARGINS.medium));
+    // A phone has less width to spare, so the margin is capped: a reading column
+    // with an inch of air on each side at 390px is a column with a thumb's width
+    // taken out of it. The setting still moves below the cap.
+    const share =
+      viewport.clientWidth < 768
+        ? Math.min(MARGINS[appearance.margin] ?? MARGINS.medium, 0.06)
+        : (MARGINS[appearance.margin] ?? MARGINS.medium);
+    const margin = Math.round(panel * share);
     const inner = panel - margin * 2;
     if (inner <= 0) return;
     const fontSize = Number.parseFloat(getComputedStyle(flow).fontSize) || 17;
@@ -173,13 +202,49 @@ export function BookStage({
     [pages],
   );
 
+  // A pan that turned the page must not also read as a tap when the finger
+  // lifts; the click arrives after the pan ends.
+  const lastPan = useRef(0);
+
+  /**
+   * A tap on the page on a phone, in three zones: the edges turn the page, the
+   * middle brings the chrome. That is the native reader gesture — you never have
+   * to reach for a small control to move forward.
+   */
+  function onSurfaceTap(event: React.MouseEvent) {
+    if (!mobile || !onToggleChrome) return;
+    if (Date.now() - lastPan.current < 350) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest("a, button, input, textarea, select, [contenteditable='true'], [data-hl]")) return;
+    const selection = window.getSelection();
+    if (selection && !selection.isCollapsed) return;
+    const rect = viewportRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const x = (event.clientX - rect.left) / rect.width;
+    if (x < 0.32) turn(-1);
+    else if (x > 0.68) turn(1);
+    else onToggleChrome();
+  }
+
   // The page is a scroll position, not a transform of the whole book. Turning a
   // page is instant on purpose: it is the most repeated action in a book, and a
   // page that slides is a page that makes the reader wait for it. The change of
-  // page is its own feedback.
-  useEffect(() => {
+  // page is its own feedback. Layout, not effect: with the filmstrip's origin on
+  // the page's centre, the scroll and the origin have to land in one commit or
+  // the page jumps for a frame.
+  useLayoutEffect(() => {
     scrollRef.current?.scrollTo({ left: page * (width + gap) });
   }, [page, width, gap]);
+
+  // The phone's contents opens a chapter through this, so the sheet does not
+  // need the page state it is asking the page to move.
+  useEffect(() => {
+    if (!seekRef) return;
+    seekRef.current = (index: number) => setPage(starts[index] ?? 0);
+    return () => {
+      seekRef.current = null;
+    };
+  }, [seekRef, starts]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -226,6 +291,11 @@ export function BookStage({
     return at;
   }, [starts, page]);
 
+  // The chapter the page landed in, told to the phone's chrome.
+  useEffect(() => {
+    onChapterChange?.(chapter);
+  }, [chapter, onChapterChange]);
+
   const current = sections[chapter];
   const minutes = current?.wordCount ? Math.max(1, Math.round(current.wordCount / WORDS_PER_MINUTE)) : null;
   const percent = pages > 1 ? Math.round((page / (pages - 1)) * 100) : 100;
@@ -251,9 +321,12 @@ export function BookStage({
 
   return (
     <div
-      className="book-page flex min-h-0 flex-1 flex-col"
+      className="book-page relative flex min-h-0 flex-1 flex-col"
       data-theme={appearance.theme === "system" ? undefined : appearance.theme}
     >
+      {/* The desktop's title bar. On a phone the book's name is in the chrome
+          that slides over the page, and the page is just the page. */}
+      {mobile ? null : (
       <header className="relative flex shrink-0 items-center justify-end gap-3 border-b border-border/60 px-4 py-2 sm:justify-center sm:px-16 sm:py-3">
         {/* The book's title, set on the page the way a book sets one. On a desk
             the app's own header has no title, so this is it. On a phone that
@@ -302,6 +375,7 @@ export function BookStage({
           </Sheet>
         </div>
       </header>
+      )}
 
       <motion.div
         ref={viewportRef}
@@ -311,9 +385,13 @@ export function BookStage({
         // `pan-y` leaves the vertical scroll to the browser and keeps a
         // sideways drag for the page, so one gesture never means both.
         style={{ paddingInline: pad, touchAction: "pan-y" }}
+        onClick={onSurfaceTap}
         onPanEnd={(_event, info) => {
           const { x, y } = info.offset;
-          if (Math.abs(x) > 60 && Math.abs(x) > Math.abs(y) * 1.5) turn(x < 0 ? 1 : -1);
+          if (Math.abs(x) > 60 && Math.abs(x) > Math.abs(y) * 1.5) {
+            lastPan.current = Date.now();
+            turn(x < 0 ? 1 : -1);
+          }
         }}
       >
         <div ref={scrollRef} className="book-viewport h-full">
@@ -321,7 +399,16 @@ export function BookStage({
             ref={containerRef}
             className="book-flow reader-prose prose prose-neutral"
             data-book=""
-            style={appearanceStyle(appearance)}
+            // The filmstrip: with the chrome in, the page keeps its place and
+            // the pages either side peek past it. The origin is the page's own
+            // centre, so scaling never drags the page you are reading aside.
+            style={{
+              ...appearanceStyle(appearance),
+              transform: mobile && chrome ? `scale(${FILMSTRIP_SCALE})` : undefined,
+              transformOrigin:
+                mobile && chrome ? `${page * (width + gap) + width / 2}px 50%` : undefined,
+              transition: "transform 220ms ease-out",
+            }}
           >
             <div data-reader>{content}</div>
           </div>
@@ -341,26 +428,55 @@ export function BookStage({
         />
       </motion.div>
 
-      <div className="flex shrink-0 items-center gap-4 px-6 py-3">
-        <span className="hidden shrink-0 type-caption tabular-nums text-faint-foreground sm:block">
-          {chapterLeft != null ? `${timeLeft(chapterLeft)} left in chapter` : ""}
-        </span>
-        <input
-          type="range"
-          min={0}
-          max={Math.max(pages - 1, 0)}
-          value={page}
-          onChange={(event) => setPage(Number(event.target.value))}
-          aria-label="Page"
-          className="book-slider h-1 flex-1 cursor-pointer appearance-none rounded-full bg-border"
-        />
-        <span className="shrink-0 type-caption tabular-nums text-faint-foreground">
-          Page {page + 1} of {pages} · {percent}%
-        </span>
-        <span className="hidden shrink-0 type-caption tabular-nums text-faint-foreground sm:block">
-          {bookLeft != null ? `${timeLeft(bookLeft)} left in book` : ""}
-        </span>
-      </div>
+      {mobile ? (
+        <div
+          className={cn(
+            "absolute inset-x-0 bottom-0 z-30 border-t border-border/60 bg-background/95 backdrop-blur transition-[transform,opacity] duration-200 ease-out",
+            chrome ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-full opacity-0",
+          )}
+        >
+          <div className="px-4 pt-2.5">
+            <p className="truncate text-center type-caption text-muted-foreground">
+              {current?.title || doc.title || doc.externalId}
+            </p>
+            <p className="text-center type-caption tabular-nums text-faint-foreground">
+              Page {page + 1} of {pages} · {percent}%
+            </p>
+          </div>
+          <div className="px-4 pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)] pt-2">
+            <input
+              type="range"
+              min={0}
+              max={Math.max(pages - 1, 0)}
+              value={page}
+              onChange={(event) => setPage(Number(event.target.value))}
+              aria-label="Page"
+              className="book-slider h-1 w-full cursor-pointer appearance-none rounded-full bg-border"
+            />
+          </div>
+        </div>
+      ) : (
+        <div className="flex shrink-0 items-center gap-4 px-6 py-3">
+          <span className="hidden shrink-0 type-caption tabular-nums text-faint-foreground sm:block">
+            {chapterLeft != null ? `${timeLeft(chapterLeft)} left in chapter` : ""}
+          </span>
+          <input
+            type="range"
+            min={0}
+            max={Math.max(pages - 1, 0)}
+            value={page}
+            onChange={(event) => setPage(Number(event.target.value))}
+            aria-label="Page"
+            className="book-slider h-1 flex-1 cursor-pointer appearance-none rounded-full bg-border"
+          />
+          <span className="shrink-0 type-caption tabular-nums text-faint-foreground">
+            Page {page + 1} of {pages} · {percent}%
+          </span>
+          <span className="hidden shrink-0 type-caption tabular-nums text-faint-foreground sm:block">
+            {bookLeft != null ? `${timeLeft(bookLeft)} left in book` : ""}
+          </span>
+        </div>
+      )}
 
       <Highlight
         key={`${appearance.font}:${appearance.scale}:${appearance.columns}:${appearance.margin}`}

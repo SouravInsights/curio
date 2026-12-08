@@ -80,6 +80,12 @@ export function Reader({
   onProgress,
   focus = false,
   peek = false,
+  mobile = false,
+  chrome = false,
+  onToggleChrome,
+  onAsk,
+  undoEntries,
+  onUndoRow,
 }: {
   doc: ReaderDoc | null;
   /** The body is being read from cache or fetched; the header can render first. */
@@ -121,12 +127,29 @@ export function Reader({
   focus?: boolean;
   /** The pointer is at the top, asking for the chrome back. */
   peek?: boolean;
+  /** A phone: the reader fills the screen and draws its own tap-to-reveal chrome. */
+  mobile?: boolean;
+  /** Whether that chrome is on screen. Immersive is the default. */
+  chrome?: boolean;
+  /** Toggle the chrome: a tap in the reading surface. */
+  onToggleChrome?: () => void;
+  /** Mobile only: open the co-reader for this document. */
+  onAsk?: () => void;
+  /** Mobile only: the undo ledger, shown in the chrome. */
+  undoEntries?: UndoRow[];
+  onUndoRow?: (row: UndoRow) => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const progressRef = useRef<HTMLDivElement>(null);
   const restoredFor = useRef<number | null>(null);
   const [contentsOpen, setContentsOpen] = useState(false);
+  // The chapter the phone's chrome is showing, and the way it asks the book to
+  // open another. The page is the book's, so the chrome borrows its seek.
+  const [mobileChapter, setMobileChapter] = useState(0);
+  const seekChapterRef = useRef<((index: number) => void) | null>(null);
+  const footerProgressRef = useRef<HTMLDivElement>(null);
+  const footerPercentRef = useRef<HTMLSpanElement>(null);
 
   // Session ids for the reader layer. They never leave this component, so a
   // position in the list is identity enough.
@@ -208,7 +231,22 @@ export function Reader({
     const fraction = Math.min(1, Math.max(0, overall));
     // The bar is written straight to the DOM: a scroll is not a React render.
     if (progressRef.current) progressRef.current.style.transform = `scaleX(${fraction})`;
+    if (footerProgressRef.current) footerProgressRef.current.style.transform = `scaleX(${fraction})`;
+    if (footerPercentRef.current) footerPercentRef.current.textContent = `${Math.round(fraction * 100)}%`;
     if (onProgress) onProgress(Math.round(fraction * 100));
+  }
+
+  /**
+   * A tap on an article on a phone. Tapping the text is the way to the chrome,
+   * the way a native reader works; a tap on a control or a live selection is not.
+   */
+  function handleSurfaceTap(event: React.MouseEvent) {
+    if (!mobile || !onToggleChrome) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest("a, button, input, textarea, select, [contenteditable='true'], [data-hl]")) return;
+    const selection = window.getSelection();
+    if (selection && !selection.isCollapsed) return;
+    onToggleChrome();
   }
 
   if (pendingUrl) return <ReaderLoading label={`Reading ${hostOf(pendingUrl)}…`} title={pendingUrl} />;
@@ -265,10 +303,36 @@ export function Reader({
   // a header that says where you are, and a page under it.
   if (bookReady) {
     return (
-      <section className="relative flex h-full min-w-0 flex-col bg-background">
-        {/* On a phone the controls float over the page; on the desk the shell's
-            header holds them, and `renderToolbar` is false. */}
-        {renderToolbar ? (
+      <section
+        className={cn(
+          "relative flex h-full min-w-0 flex-col bg-background",
+          mobile && "pt-[env(safe-area-inset-top)]",
+        )}
+      >
+        {/* On a phone the chrome rides over the page and hides until tapped, so
+            the book is the screen. On the desk the shell's header holds the
+            controls and `renderToolbar` is false. */}
+        {mobile ? (
+          <MobileTopChrome visible={chrome === true}>
+            <MobileReaderHeader
+              doc={doc}
+              book
+              onBack={onBack}
+              onArchive={onArchive}
+              onUnarchive={onUnarchive}
+              onMarkRead={onMarkRead}
+              onToggleFavorite={onToggleFavorite}
+              onAsk={onAsk}
+              appearance={look}
+              onAppearance={onAppearance}
+              readerHighlights={readerMarks.length > 0}
+              onToggleReaderHighlights={onToggleReaderHighlights}
+              undoEntries={undoEntries}
+              onUndoRow={onUndoRow}
+              onContents={() => setContentsOpen(true)}
+            />
+          </MobileTopChrome>
+        ) : renderToolbar ? (
           <div className="absolute right-4 top-4 z-20 flex items-center gap-1 rounded-[var(--radius-card)] border border-border/60 bg-background/85 p-1 backdrop-blur">
             <ReaderToolbar
               doc={doc}
@@ -299,13 +363,50 @@ export function Reader({
           onProgress={onProgress}
           focus={focus}
           peek={peek}
+          mobile={mobile}
+          chrome={chrome}
+          onToggleChrome={onToggleChrome}
+          onChapterChange={setMobileChapter}
+          seekRef={seekChapterRef}
         />
+
+        {/* The phone's contents, opened from the chrome. */}
+        {mobile ? (
+          <Sheet open={contentsOpen} onOpenChange={setContentsOpen}>
+            <SheetContent
+              side="left"
+              className="flex w-[min(22rem,88vw)] flex-col gap-0 p-0 sm:max-w-[22rem]"
+            >
+              <header className="flex shrink-0 flex-col gap-0.5 border-b border-border px-5 py-4 pr-12">
+                <p className="type-heading min-w-0 truncate">{doc.title || doc.externalId}</p>
+                <p className="type-caption text-faint-foreground">
+                  Chapter {mobileChapter + 1} of {sections.length}
+                </p>
+              </header>
+              <div className="min-h-0 flex-1 overflow-y-auto p-2">
+                <BookContents
+                  sections={sections}
+                  current={mobileChapter}
+                  onPick={(index) => {
+                    seekChapterRef.current?.(index);
+                    setContentsOpen(false);
+                  }}
+                />
+              </div>
+            </SheetContent>
+          </Sheet>
+        ) : null}
       </section>
     );
   }
 
   return (
-    <section className="relative flex h-full min-w-0 flex-col bg-background">
+    <section
+      className={cn(
+        "relative flex h-full min-w-0 flex-col bg-background",
+        mobile && "pt-[env(safe-area-inset-top)]",
+      )}
+    >
       {/* Reading progress: 3px, no layout of its own, written on scroll. */}
       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[3px]">
         <div
@@ -313,7 +414,25 @@ export function Reader({
           className="h-full origin-left scale-x-0 bg-foreground/25 transition-transform duration-100 ease-out"
         />
       </div>
-      {renderToolbar ? (
+      {mobile ? (
+        <MobileTopChrome visible={chrome === true}>
+          <MobileReaderHeader
+            doc={doc}
+            onBack={onBack}
+            onArchive={onArchive}
+            onUnarchive={onUnarchive}
+            onMarkRead={onMarkRead}
+            onToggleFavorite={onToggleFavorite}
+            onAsk={onAsk}
+            appearance={appearance}
+            onAppearance={onAppearance}
+            readerHighlights={readerMarks.length > 0}
+            onToggleReaderHighlights={onToggleReaderHighlights}
+            undoEntries={undoEntries}
+            onUndoRow={onUndoRow}
+          />
+        </MobileTopChrome>
+      ) : renderToolbar ? (
         <div className="absolute right-4 top-4 z-10 flex items-center gap-1 rounded-[var(--radius-card)] border border-border/60 bg-background/85 p-1 backdrop-blur">
           <ReaderToolbar
             doc={doc}
@@ -331,11 +450,12 @@ export function Reader({
       <div
         ref={scrollerRef}
         onScroll={handleScroll}
+        onClick={mobile ? handleSurfaceTap : undefined}
         className="scroll-contain min-h-0 flex-1 overflow-y-auto"
       >
         <article
           data-book={bookReady ? "" : undefined}
-          className="reader-prose prose prose-neutral mx-auto px-6 py-20 dark:prose-invert"
+          className="reader-prose prose prose-neutral mx-auto px-5 py-10 dark:prose-invert sm:px-6 sm:py-20"
           style={{
             // The measure is the text column, so the cap carries the horizontal
             // padding (`px-6`) on top of it. Without this the column is 48px
@@ -477,6 +597,30 @@ export function Reader({
         </article>
       </div>
 
+      {/* The phone's bottom chrome: how far through the piece you are. It is a
+          read-out, not a control — the scroll is the control. */}
+      {mobile ? (
+        <MobileBottomChrome visible={chrome === true}>
+          <div className="flex items-center gap-3 px-4 pt-2.5 pb-[calc(env(safe-area-inset-bottom,0px)+0.625rem)]">
+            <span className="type-meta shrink-0 tabular-nums text-faint-foreground">
+              {readMinutes ? `${readMinutes} min read` : "Read"}
+            </span>
+            <div className="h-1 flex-1 overflow-hidden rounded-full bg-border">
+              <div
+                ref={footerProgressRef}
+                className="h-full origin-left scale-x-0 bg-foreground/40"
+              />
+            </div>
+            <span
+              ref={footerPercentRef}
+              className="type-meta shrink-0 tabular-nums text-faint-foreground"
+            >
+              0%
+            </span>
+          </div>
+        </MobileBottomChrome>
+      ) : null}
+
       {/* The engine registers the article's paragraphs once, on mount, and
           holds them forever — so it waits for the body, and one mounted engine
           belongs to exactly one article: the key remounts it per piece, or the
@@ -533,6 +677,8 @@ export interface ReaderToolbarProps {
   /** Mobile only: the undo ledger, shown in the header. */
   undoEntries?: UndoRow[];
   onUndoRow?: (row: UndoRow) => void;
+  /** Mobile book only: open the table of contents. */
+  onContents?: () => void;
 }
 
 /**
@@ -786,13 +932,14 @@ export function MobileReaderHeader({
   onToggleReaderHighlights,
   undoEntries,
   onUndoRow,
+  onContents,
 }: ReaderToolbarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   if (!doc) return null;
   const archived = doc.readState === "archived";
 
   return (
-    <header className="header-bar flex shrink-0 items-center gap-1 border-b border-border bg-sidebar px-2">
+    <header className="header-bar flex shrink-0 items-center gap-1 border-b border-border bg-background/95 px-2 backdrop-blur">
       <Button
         variant="ghost"
         size="icon"
@@ -804,6 +951,18 @@ export function MobileReaderHeader({
       </Button>
 
       <h1 className="type-heading min-w-0 flex-1 truncate px-1">{doc.title || doc.externalId}</h1>
+
+      {onContents ? (
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Contents"
+          onClick={onContents}
+          className={toolbarButton()}
+        >
+          <ListBullets />
+        </Button>
+      ) : null}
 
       {onAsk ? (
         <Button
@@ -878,6 +1037,37 @@ export function MobileReaderHeader({
         </PopoverContent>
       </Popover>
     </header>
+  );
+}
+
+/**
+ * The phone's chrome, hidden until tapped. Immersive is the default: the reader
+ * is the screen, and a tap brings the controls over it. The transform is the
+ * whole gesture — the bars slide off the edge they belong to.
+ */
+function MobileTopChrome({ visible, children }: { visible: boolean; children: React.ReactNode }) {
+  return (
+    <div
+      className={cn(
+        "absolute inset-x-0 top-0 z-30 transition-[transform,opacity] duration-200 ease-out",
+        visible ? "translate-y-0 opacity-100" : "pointer-events-none -translate-y-full opacity-0",
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
+function MobileBottomChrome({ visible, children }: { visible: boolean; children: React.ReactNode }) {
+  return (
+    <div
+      className={cn(
+        "absolute inset-x-0 bottom-0 z-30 border-t border-border/60 bg-background/95 backdrop-blur transition-[transform,opacity] duration-200 ease-out",
+        visible ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-full opacity-0",
+      )}
+    >
+      {children}
+    </div>
   );
 }
 

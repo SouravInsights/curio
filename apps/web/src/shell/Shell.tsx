@@ -56,7 +56,7 @@ import {
 import type { AgentSource } from "@/data/agent";
 import { LibraryList } from "@/library/LibraryList";
 import { NavRail } from "./NavRail";
-import { MobileReaderHeader, Reader, ReaderToolbar } from "@/reader/Reader";
+import { Reader, ReaderToolbar } from "@/reader/Reader";
 import { DocumentPanel } from "@/agent/DocumentPanel";
 import { Highlights } from "@/library/Highlights";
 import { Reviews } from "@/library/Reviews";
@@ -233,6 +233,9 @@ export function Shell() {
   // Focus mode puts nothing on screen; the pointer reaching the top brings the
   // chrome back, and leaving it takes the chrome away.
   const [peek, setPeek] = useState(false);
+  // On a phone the reading surface is immersive by default: the top and bottom
+  // chrome are hidden until a tap brings them in, the way a native reader works.
+  const [readerChrome, setReaderChrome] = useState(false);
 
   const client = useQueryClient();
   /** The sign-in screen, opened from the rail or a guest's invitation. */
@@ -843,6 +846,12 @@ export function Shell() {
     window.addEventListener("mousemove", onMove);
     return () => window.removeEventListener("mousemove", onMove);
   }, [focus]);
+
+  // A new piece opens immersive: the last one's revealed chrome does not carry
+  // over, the way a fresh page has no bars on it.
+  useEffect(() => {
+    setReaderChrome(false);
+  }, [selectedId]);
 
   async function handleAddLink(url: string) {
     if (!db) return;
@@ -1507,51 +1516,38 @@ export function Shell() {
                 destination
               )
             ) : reading ? (
-              <div className="flex h-full min-h-0 flex-col">
-                <MobileReaderHeader
-                  doc={doc}
-                  book={doc?.kind === "book"}
-                  onBack={() => window.history.back()}
-                  onArchive={handleArchive}
-                  onUnarchive={handleUnarchive}
-                  onMarkRead={handleMarkRead}
-                  onToggleFavorite={handleToggleFavorite}
-                  onAsk={() => setAskOpen(true)}
-                  appearance={appearance}
-                  onAppearance={setAppearance}
-                  readerHighlights={readerHighlightsOn}
-                  onToggleReaderHighlights={toggleReaderHighlights}
-                  undoEntries={undoHistory}
-                  onUndoRow={handleUndoRow}
-                />
-                <div className="min-h-0 flex-1">
-                  <Reader
-                    doc={doc}
-                    annotations={marks}
-                    onCreate={handleCreate}
-                    onRecolor={handleRecolor}
-                    onDelete={handleDelete}
-                    onShareQuote={setShare}
-                    onArchive={handleArchive}
-                    onUnarchive={handleUnarchive}
-                    onMarkRead={handleMarkRead}
-                    onToggleFavorite={handleToggleFavorite}
-                    appearance={appearance}
-                    onAppearance={setAppearance}
-                    renderToolbar={false}
-                    readerHighlights={readerHighlights}
-                    onToggleReaderHighlights={toggleReaderHighlights}
-                    loading={readerLoading}
-                    bodyLoading={bodyLoading}
-                    bodyError={bodyError}
-                    pendingUrl={pendingUrl && !doc ? pendingUrl : null}
-                    loadingTitle={selectedItem?.title ?? selectedItem?.url ?? null}
-                    onProgress={handleProgress}
-                    focus={focus}
-                    peek={peek}
-                  />
-                </div>
-              </div>
+              <Reader
+                doc={doc}
+                mobile
+                chrome={readerChrome}
+                onToggleChrome={() => setReaderChrome((visible) => !visible)}
+                annotations={marks}
+                onCreate={handleCreate}
+                onRecolor={handleRecolor}
+                onDelete={handleDelete}
+                onShareQuote={setShare}
+                onArchive={handleArchive}
+                onUnarchive={handleUnarchive}
+                onMarkRead={handleMarkRead}
+                onToggleFavorite={handleToggleFavorite}
+                appearance={appearance}
+                onAppearance={setAppearance}
+                renderToolbar={false}
+                readerHighlights={readerHighlights}
+                onToggleReaderHighlights={toggleReaderHighlights}
+                loading={readerLoading}
+                bodyLoading={bodyLoading}
+                bodyError={bodyError}
+                pendingUrl={pendingUrl && !doc ? pendingUrl : null}
+                loadingTitle={selectedItem?.title ?? selectedItem?.url ?? null}
+                onProgress={handleProgress}
+                focus={focus}
+                peek={peek}
+                onBack={() => window.history.back()}
+                onAsk={() => setAskOpen(true)}
+                undoEntries={undoHistory}
+                onUndoRow={handleUndoRow}
+              />
             ) : (
               destination
             )}
@@ -1563,9 +1559,17 @@ export function Shell() {
               open daily keep the bar; the rest are one tap away in the panel. */}
           {/* The note rides above the tab bar on a phone, in the same margin as
               the desk's list column, a sibling of the content, so it never
-              covers the last row. It stays put; it is not tied to the reader. */}
-          <GuestNote context={guestContext} onSignIn={() => openAccount()} />
+              covers the last row. It stays put; it is not tied to the reader.
+              While a piece is open the reader owns the edges, so the note
+              stands down with the tab bar. */}
+          {reading ? null : (
+            <GuestNote context={guestContext} onSignIn={() => openAccount()} />
+          )}
 
+          {/* The app's tab bar belongs to browsing, not to a book. While a piece
+              is open the reader owns the edges: immersive by default, and its
+              own chrome on tap. */}
+          {reading ? null : (
           <nav className="flex h-[var(--tabbar-space)] shrink-0 items-stretch border-t border-border bg-sidebar pb-[env(safe-area-inset-bottom,0px)]">
             {guest ? null : (
               <MobileTab
@@ -1630,6 +1634,7 @@ export function Shell() {
               onClick={() => setMoreOpen((open) => !open)}
             />
           </nav>
+          )}
 
           {/* The More menu, as a vaul drawer so it drags. It pads by the tab
               bar's height: the card rides above the bar and slides up from

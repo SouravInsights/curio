@@ -908,6 +908,44 @@ mark.hl {
   /* The page's own top and bottom margins: text never touches the edge. */
   padding-block: 2.75rem;
 }
+
+/*
+ * A phone's page. The chrome rides over the book, so the page owns the whole
+ * height; a desk's generous margins are air a phone does not have. The safe
+ * areas are handled by the shell, not here.
+ */
+@media (max-width: 767px) {
+  .book-flow {
+    padding-block: 1.25rem;
+  }
+}
+
+/*
+ * The page scrubber. A native range input on a phone is a small grey dot; this
+ * is a finger-sized disc on a thin track, the way a reader's progress control
+ * is drawn on the platform. The track is the element itself.
+ */
+.book-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 18px;
+  width: 18px;
+  border-radius: 999px;
+  background: hsl(var(--foreground));
+  border: 3px solid hsl(var(--background));
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.28);
+  cursor: pointer;
+}
+.book-slider::-moz-range-thumb {
+  height: 18px;
+  width: 18px;
+  border-radius: 999px;
+  background: hsl(var(--foreground));
+  border: 3px solid hsl(var(--background));
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.28);
+  cursor: pointer;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .book-flow {
     transition: none;

@@ -167,6 +167,28 @@ the agent as a sheet. The palette tightens — `--cmdk-row` 52 → 48px,
 `--cmdk-inset` 28 → 20px, `--cmdk-gap` 14 → 12px — and the shortcut chips go: a
 key hint is only a hint if there is a keyboard.
 
+### The phone reader
+
+A phone is not a narrow desk. The reading surface is immersive by default: no
+top bar, no page controls, the text owning the display. The chrome is the same
+bars, off the screen until asked for.
+
+- **Tap to reveal.** The middle of the page brings the chrome in; the left and
+  right thirds turn the page. The edges stay for turning, the middle is the
+  chrome, the way a native reader works. A tap on a link, a mark or a live
+  selection is none of those.
+- **The tab bar leaves.** The app's tab bar belongs to browsing. While a piece is
+  open the reader owns the edges.
+- **The filmstrip.** When the chrome is in, a book's page scales to 74% and the
+  pages either side peek past it — where you have been and where you are going,
+  without leaving the page. The scale's origin is the page's own centre, so it
+  never drags the page off to one side.
+- **The scrubber.** The bottom bar carries the chapter, the page count and the
+  slider for a book; for an article it is a read-out of how far down the piece
+  the reader is. The scroll is the article's control.
+- **Less air.** A phone caps a book's margins at 6% a side and drops the page's
+  top and bottom padding, so the text gets the width the display has.
+
 ## Primitives
 
 Radix owns the behaviour — focus traps, escape handling, collision-aware
