@@ -320,17 +320,25 @@ export function BookStage({
    * `velocityX` is the finger's own, in px/s: a throw leaves the page at the
    * speed it was thrown; a slow drag settles without overshoot. Opening the
    * filmstrip or pressing back-to passes zero. A spring can be caught, so a
-   * new grab mid-settle takes over from wherever the page is. Only `x` carries
-   * the finger's velocity; the zoom and the step up are chrome, not a throw.
+   * new grab mid-settle takes over from wherever the page is.
+   *
+   * The spring runs on one progress value, 0 to 1, and the translate and the
+   * zoom are both derived from it. Springing them as separate values does not
+   * work: the scale is a fraction and the translate is hundreds of pixels, so a
+   * shared `restDelta` snaps the small one instantly while the big one is still
+   * moving. That is the jumped frame where the filmstrip closes by sliding the
+   * page sideways. One progress keeps the page's centre fixed for the whole
+   * move, which is what makes it settle in place.
    */
   const settle = useCallback(
     (toX: number, toY: number, toScale: number, velocityX = 0) => {
       cancelAnimation();
+      const from = { x: tx.current, y: ty.current, s: scale.current };
+      const dx = toX - from.x;
+      const dy = toY - from.y;
+      const ds = toScale - from.s;
       const still =
-        Math.abs(toX - tx.current) < 0.5 &&
-        Math.abs(toY - ty.current) < 0.5 &&
-        Math.abs(toScale - scale.current) < 0.001 &&
-        Math.abs(velocityX) < 1;
+        Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && Math.abs(ds) < 0.001 && Math.abs(velocityX) < 1;
       if (still || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
         tx.current = toX;
         ty.current = toY;
@@ -338,32 +346,29 @@ export function BookStage({
         paint();
         return;
       }
-      const state = { x: tx.current, y: ty.current, s: scale.current };
-      animation.current = animate(
-        state,
-        velocityX !== 0 ? { x: toX } : { x: toX, y: toY, s: toScale },
-        {
-          type: "spring",
-          // A hair under critical: it lands with one quiet settle, never a
-          // wobble. The finger's velocity is what makes a flick feel thrown.
-          stiffness: 420,
-          damping: 38,
-          mass: 1,
-          velocity: velocityX,
-          restDelta: 0.4,
-          // Motion reports one value at a time for an object target, so read
-          // the object it mutates, not the callback's argument.
-          onUpdate: () => {
-            tx.current = state.x;
-            ty.current = state.y;
-            scale.current = state.s;
-            paint();
-          },
-          onComplete: () => {
-            animation.current = null;
-          },
+      const state = { p: 0 };
+      animation.current = animate(state, { p: 1 }, {
+        type: "spring",
+        // A hair under critical: it lands with one quiet settle, never a
+        // wobble. The finger's velocity is what makes a flick feel thrown.
+        stiffness: 420,
+        damping: 38,
+        mass: 1,
+        // The finger's speed is in page pixels; the spring is in progress. Cap
+        // it so a short snap-back cannot turn a small fling into a ricochet.
+        velocity: Math.abs(dx) > 1 ? Math.min(Math.max(velocityX / dx, -8), 8) : 0,
+        restDelta: 0.001,
+        restSpeed: 0.01,
+        onUpdate: () => {
+          tx.current = from.x + dx * state.p;
+          ty.current = from.y + dy * state.p;
+          scale.current = from.s + ds * state.p;
+          paint();
         },
-      );
+        onComplete: () => {
+          animation.current = null;
+        },
+      });
     },
     [cancelAnimation, paint],
   );
