@@ -26,9 +26,10 @@ flowchart LR
 `NEATLOGS_API_KEY` unset is a no-op: the API and CLI run without an account.
 Tracing failures are caught and never change an answer.
 
-`flushTraces()` is called after an agent response. Cloud Run throttles CPU once
-the last request closes, so a span still in the batch would be lost. The API also
-flushes and shuts down on termination. A short CLI command does both in its
+`flushTraces()` starts after an agent response and is deliberately not awaited:
+a slow exporter must never delay the stream's finish event after the last token.
+The SDK also batches on its own timer, and the process drains on shutdown. The
+API flushes and shuts down on termination; a short CLI command does both in its
 `finally`, so its last span is exported before the process exits.
 
 `NEATLOGS_LOG_LEVEL` defaults to `warn` inside `initTraces`. The SDK's info line

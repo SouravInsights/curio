@@ -109,7 +109,9 @@ export async function runAgent(messages: UIMessage[], scope: Scope, hooks: Agent
       };
       const total = finished.totalUsage?.totalTokens ?? finished.usage?.totalTokens ?? 0;
       await hooks.onFinish?.(finished.text ?? "", total, traceOf(event));
-      await flushTraces();
+      // Never hold the answer open for the exporter. The SDK batches on its own
+      // timer and the process drains on shutdown; this only starts the send.
+      void flushTraces();
     },
   });
 }
