@@ -907,6 +907,10 @@ mark.hl {
   column-gap: var(--page-gap);
   /* The page's own top and bottom margins: text never touches the edge. */
   padding-block: 2.75rem;
+  /* The pager writes a translate and a scale from JavaScript and folds the
+     page's centre into the translate. A fixed origin is what makes that math
+     work; a percentage origin would move the page under the filmstrip. */
+  transform-origin: 0 0;
 }
 
 /*

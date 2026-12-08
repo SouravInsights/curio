@@ -207,100 +207,148 @@ export function BookStage({
   const lastPan = useRef(0);
 
   /*
-   * Turning the page with a finger.
+   * Turning the page.
    *
-   * A page is paper under the finger: the drag moves it 1:1, the ends pull
-   * against a rubber band, and the release settles it to the page it was headed
-   * for. The scroll position is the single number; React state changes once, on
-   * release.
+   * The book is placed with a transform, not a scroll: `tx` is the translate and
+   * `scale` the filmstrip zoom. The origin is fixed at the flow's top-left, and
+   * the page's centre is folded into `tx`, so there is no per-page origin for the
+   * filmstrip to jump between — the page settles where the finger left it instead
+   * of sliding in from a corner, and a scrub does not shift under a changing
+   * origin.
+   *
+   * React state changes once, on release. The drag writes the refs and repaints.
    */
-  const dragFrom = useRef<number | null>(null);
-  const settle = useRef<number | null>(null);
-  // A page turn that came from a drag settles; one from a key, an arrow or the
-  // scrubber lands at once.
-  const animateNext = useRef(false);
+  const tx = useRef(0);
+  const scale = useRef(1);
+  const dragX = useRef(0);
+  const dragActive = useRef(false);
+  const animation = useRef<number | null>(null);
+  // A turn that came from a drag settles itself on release, so the sync effect
+  // must stand down for that one commit.
+  const settling = useRef(false);
+  // `paint` runs outside a render, so what it reads lives in refs.
+  const boxWidth = useRef(0);
+  boxWidth.current = width;
+  const step = useRef(0);
+  step.current = width + gap;
+  const currentPage = useRef(0);
+  currentPage.current = page;
 
-  const cancelSettle = useCallback(() => {
-    if (settle.current != null) {
-      cancelAnimationFrame(settle.current);
-      settle.current = null;
+  /** The translate that centres page `p` at scale `s`. */
+  const centre = useCallback((p: number, s: number) => {
+    const half = boxWidth.current / 2;
+    return half - s * (p * step.current + half);
+  }, []);
+
+  const cancelAnimation = useCallback(() => {
+    if (animation.current != null) {
+      cancelAnimationFrame(animation.current);
+      animation.current = null;
     }
   }, []);
 
-  const animateScrollTo = useCallback(
-    (to: number) => {
-      const scroller = scrollRef.current;
-      if (!scroller) return;
-      cancelSettle();
-      const max = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
-      const target = Math.min(Math.max(to, 0), max);
-      const from = scroller.scrollLeft;
-      const distance = target - from;
-      if (Math.abs(distance) < 0.5 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        scroller.scrollLeft = target;
+  const paint = useCallback(() => {
+    const flow = containerRef.current;
+    if (!flow) return;
+    flow.style.transform = `translate3d(${tx.current}px, 0, 0) scale(${scale.current})`;
+  }, []);
+
+  const glide = useCallback(
+    (toX: number, toScale: number, duration: number) => {
+      cancelAnimation();
+      const fromX = tx.current;
+      const fromScale = scale.current;
+      const still = Math.abs(toX - fromX) < 0.5 && Math.abs(toScale - fromScale) < 0.001;
+      if (duration <= 0 || still || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        tx.current = toX;
+        scale.current = toScale;
+        paint();
         return;
       }
       // Decelerating, not linear: the page keeps the speed of the throw and comes
       // to rest, the way a platform scroll does.
-      const duration = 260;
       const started = performance.now();
       const ease = (t: number) => 1 - (1 - t) ** 3;
       const tick = (now: number) => {
         const t = Math.min(1, (now - started) / duration);
-        scroller.scrollLeft = from + distance * ease(t);
-        settle.current = t < 1 ? requestAnimationFrame(tick) : null;
+        const e = ease(t);
+        tx.current = fromX + (toX - fromX) * e;
+        scale.current = fromScale + (toScale - fromScale) * e;
+        paint();
+        animation.current = t < 1 ? requestAnimationFrame(tick) : null;
       };
-      settle.current = requestAnimationFrame(tick);
+      animation.current = requestAnimationFrame(tick);
     },
-    [cancelSettle],
+    [cancelAnimation, paint],
   );
+
+  const scaleTarget = mobile && chrome ? FILMSTRIP_SCALE : 1;
+
+  // The page moves at once: the most repeated action in a book should not make
+  // the reader wait. A drag settles itself on release, so this stands down for
+  // that commit.
+  useLayoutEffect(() => {
+    if (settling.current) {
+      settling.current = false;
+      return;
+    }
+    glide(centre(page, scale.current), scale.current, 0);
+  }, [page, width, gap, glide, centre]);
+
+  // The filmstrip opens and closes in place: the scale changes, the page stays
+  // centred, and the neighbours come in from the edges rather than a corner.
+  useLayoutEffect(() => {
+    glide(centre(currentPage.current, scaleTarget), scaleTarget, 220);
+  }, [scaleTarget, glide, centre]);
 
   function beginDrag() {
     if (!mobile) return;
-    cancelSettle();
-    dragFrom.current = scrollRef.current?.scrollLeft ?? 0;
+    cancelAnimation();
+    dragX.current = tx.current;
+    dragActive.current = true;
   }
 
   function moveDrag(offsetX: number) {
-    if (!mobile || dragFrom.current == null) return;
+    if (!mobile || !dragActive.current) return;
     // A selection drag is not a page drag. Once the reader is selecting text the
     // page stops and leaves the gesture to the selection.
     const selection = window.getSelection();
     if (selection && !selection.isCollapsed) return;
-    const scroller = scrollRef.current;
-    if (!scroller) return;
-    const max = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
-    let next = dragFrom.current - offsetX;
-    // The first and last page pull against a rubber band, so the edge says "no
-    // more" without a hard stop.
-    if (next < 0) next *= 0.35;
-    else if (next > max) next = max + (next - max) * 0.35;
-    scroller.scrollLeft = next;
+    const s = scale.current;
+    const first = centre(0, s);
+    const last = centre(pages - 1, s);
+    // `first` is the largest translate, `last` the smallest; the ends pull
+    // against a rubber band so the edge says "no more" without a hard stop.
+    let next = dragX.current + offsetX;
+    if (next > first) next = first + (next - first) * 0.35;
+    else if (next < last) next = last + (next - last) * 0.35;
+    tx.current = next;
+    paint();
   }
 
   function endDrag(offsetX: number, velocityX: number) {
-    if (!mobile || dragFrom.current == null) return;
-    dragFrom.current = null;
+    if (!mobile || !dragActive.current) return;
+    dragActive.current = false;
     // A drag is not a tap; the click that follows must not toggle the chrome.
     lastPan.current = Date.now();
-    const step = width + gap;
     const selection = window.getSelection();
     // A drag that was selecting text settles back to the page it started on.
     if (selection && !selection.isCollapsed) {
-      animateScrollTo(page * step);
+      glide(centre(page, scale.current), scale.current, 200);
       return;
     }
     const fast = Math.abs(velocityX) > 420;
-    const far = Math.abs(offsetX) > step * 0.3;
+    const far = Math.abs(offsetX) > step.current * 0.3;
     let target = page;
     if (fast || far) {
       target = offsetX < 0 ? Math.min(page + 1, pages - 1) : Math.max(page - 1, 0);
     }
     if (target === page) {
-      animateScrollTo(page * step);
+      glide(centre(page, scale.current), scale.current, 220);
     } else {
-      animateNext.current = true;
+      settling.current = true;
       setPage(target);
+      glide(centre(target, scale.current), scale.current, 260);
     }
   }
 
@@ -323,25 +371,6 @@ export function BookStage({
     else if (x > 0.68) turn(1);
     else onToggleChrome();
   }
-
-  // The page is a scroll position, not a transform of the whole book. A turn
-  // from a key, an arrow or the scrubber lands at once — it is the most repeated
-  // action in a book, and a page that makes the reader wait is worse than one
-  // that is already there. A turn from a drag settles, because the finger left
-  // the page in motion. Layout, not effect: with the filmstrip's origin on the
-  // page's centre, the scroll and the origin have to land in one commit or the
-  // page jumps for a frame.
-  useLayoutEffect(() => {
-    const scroller = scrollRef.current;
-    if (!scroller) return;
-    const target = page * (width + gap);
-    if (animateNext.current) {
-      animateNext.current = false;
-      animateScrollTo(target);
-    } else {
-      scroller.scrollLeft = target;
-    }
-  }, [page, width, gap, animateScrollTo]);
 
   // The phone's contents opens a chapter through this, so the sheet does not
   // need the page state it is asking the page to move.
@@ -502,15 +531,11 @@ export function BookStage({
             ref={containerRef}
             className="book-flow reader-prose prose prose-neutral"
             data-book=""
-            // The filmstrip: with the chrome in, the page keeps its place and
-            // the pages either side peek past it. The origin is the page's own
-            // centre, so scaling never drags the page you are reading aside.
+            // The placement (translate and scale) is written by `paint`, not by
+            // React, so a drag repaints without a render.
             style={{
               ...appearanceStyle(appearance),
-              transform: mobile && chrome ? `scale(${FILMSTRIP_SCALE})` : undefined,
-              transformOrigin:
-                mobile && chrome ? `${page * (width + gap) + width / 2}px 50%` : undefined,
-              transition: "transform 220ms ease-out",
+              willChange: "transform",
             }}
           >
             <div data-reader>{content}</div>
