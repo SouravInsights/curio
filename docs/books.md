@@ -79,8 +79,19 @@ If chapter boundaries from the markdown do not match the EPUB spine, swap the
 module to `@lingo-reader/epub-parser`, which reads the spine directly. Nothing
 outside the module changes.
 
-Test a handful of real books early. Some EPUBs put the whole book in one file, or
-split by page, and both change how chapters come out.
+Tried on six real books (five Project Gutenberg, one bought). The chapters are
+at `#` in some and `##` in others, and a converted book prints its own title two
+or three times — the cover, the title page, and often truncated the second time.
+So the level is not assumed: it is the shallowest level that repeats once the
+level that is only the book's name is set aside. Before that rule, five of the
+six collapsed to two chapters.
+
+The reader still shows whatever front and back matter the file carries. A
+Project Gutenberg file has its title page and its licence as chapters, and a
+bought book has a title page. Dropping those means guessing which short
+headings are not chapters, which risks dropping a real one; the rule today only
+drops a contents page, a part divider, or a short opening that repeats the
+book's own title.
 
 ### What ships first
 

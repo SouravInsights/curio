@@ -6,12 +6,17 @@ import type { Heading, Root } from "mdast";
 /**
  * A book's markdown into its chapters.
  *
- * A chapter is a top-level heading and everything under it. The split follows a
- * markdown parse, so a `#` inside a code block is not mistaken for a chapter.
+ * A chapter is a heading and everything under it. The split follows a markdown
+ * parse, so a `#` inside a code block is not mistaken for a chapter.
  *
- * Some books put their chapters at a different heading level, or have no usable
- * headings at all. That is why the converter is one file: the EPUB spine is the
- * fallback.
+ * Which heading level holds the chapters varies by how the book was made. A
+ * converted EPUB usually opens with the title at `#` and puts the chapters at
+ * `##`; some books put the chapters at `#` and nothing above them. Hardcoding
+ * one level turns every book made the other way into a single chapter, so the
+ * level is found rather than assumed.
+ *
+ * Some books have no usable headings at all. That is why the converter is one
+ * file: the EPUB spine is the fallback.
  */
 
 export interface Chapter {
@@ -41,24 +46,86 @@ function chapterOf(markdown: string, start: number, end: number, title: string):
   };
 }
 
+/** Letters and digits only, so a title is the same title however it is set. */
+function bare(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+/**
+ * Whether a level is the book printing its own name, not a set of chapters.
+ *
+ * A converted book says its title more than once — the cover, the title page,
+ * the running head — and one of them is often cut short ("Frankenstein;" above
+ * "Frankenstein; or, The modern Prometheus"). Set beside real chapter headings
+ * they read as two chapters; read together they are one title said twice.
+ */
+function isRepeatedTitle(headings: string[]): boolean {
+  if (headings.length < 2) return false;
+  const title = bare(headings[0]!);
+  if (!title) return false;
+  return headings.slice(1).every((heading) => {
+    const other = bare(heading);
+    if (!other) return false;
+    return other === title || other.startsWith(title) || title.startsWith(other);
+  });
+}
+
+/**
+ * The heading level a book's chapters sit at, or null when it has none.
+ *
+ * A chapter is a thing there are several of, so the chapters are at the
+ * shallowest level that repeats — once the level that is only the book's own
+ * name is set aside. Taking the level with the most headings instead fails the
+ * common shape of a title at `#` and subheadings at `##`, where the subheadings
+ * outnumber the chapters and the book becomes its own table of contents.
+ *
+ * A book whose headings never repeat has one chapter, and it is that heading.
+ */
+function chapterDepth(root: Root): number | null {
+  const byLevel = new Map<number, string[]>();
+  for (const node of root.children) {
+    if (node.type !== "heading") continue;
+    const list = byLevel.get(node.depth);
+    if (list) list.push(toString(node));
+    else byLevel.set(node.depth, [toString(node)]);
+  }
+  const depths = [...byLevel.keys()].sort((a, b) => a - b);
+  for (const depth of depths) {
+    const headings = byLevel.get(depth)!;
+    if (headings.length >= 2 && !isRepeatedTitle(headings)) return depth;
+  }
+  return depths[0] ?? null;
+}
+
 /**
  * The chapters of a book's markdown, in order.
  *
- * Text before the first heading becomes a chapter with no title, so a preface is
- * not lost. When there is no heading at all, the whole text is one chapter.
+ * Text before the first chapter heading becomes a chapter with no title, so a
+ * preface is not lost. When there is no heading at all, the whole text is one
+ * chapter.
  */
 export function chaptersFromMarkdown(markdown: string): Chapter[] {
   const root: Root = fromMarkdown(markdown);
-  const heads = root.children.filter(
-    (node): node is Heading => node.type === "heading" && node.depth === 1,
-  );
+  const depth = chapterDepth(root);
 
-  if (heads.length === 0) {
+  if (depth === null) {
     const only = chapterOf(markdown, 0, markdown.length, "");
     return only ? [only] : [];
   }
 
+  const heads = root.children.filter(
+    (node): node is Heading => node.type === "heading" && node.depth === depth,
+  );
+
   const chapters: Chapter[] = [];
+  const first = heads[0]?.position?.start.offset ?? 0;
+  if (first > 0) {
+    const lead = chapterOf(markdown, 0, first, "");
+    if (lead) chapters.push(lead);
+  }
   for (let i = 0; i < heads.length; i++) {
     const start = heads[i]!.position?.start.offset ?? 0;
     const end = heads[i + 1]?.position?.start.offset ?? markdown.length;
