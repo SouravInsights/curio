@@ -65,6 +65,9 @@ const ask: FastifyPluginAsyncTypebox = async (fastify) => {
       // One of three doors onto a thread: an existing conversation, the
       // co-reader for a document, or a fresh library conversation.
       let threadId: number;
+      // The co-reader must know what "this piece" means. The thread is scoped to
+      // a document, but the model only sees the instructions and the messages.
+      let openDocument: { id: number; title: string; kind: string } | null = null;
       if (requested) {
         const thread = await threadById(scope, requested);
         if (!thread) {
@@ -86,6 +89,7 @@ const ask: FastifyPluginAsyncTypebox = async (fastify) => {
             fix: "Open a document from the library, then ask.",
           });
         }
+        openDocument = { id: document.id, title: document.title, kind: document.kind };
         threadId = await getOrCreateThread(scope, documentId);
       } else {
         threadId = await createThread(scope, null);
@@ -114,18 +118,25 @@ const ask: FastifyPluginAsyncTypebox = async (fastify) => {
           endUserMetadata: { libraryId: scope.libraryId, threadId, documentId: documentId ?? null },
         },
         () =>
-          runAgent((thread?.messages ?? []) as UIMessage[], scope, {
-            onFinish: async (text, _tokens, trace) => {
-              if (!text.trim() && trace.length === 0) return;
-              const parts: unknown[] = [];
-              if (text.trim()) parts.push({ type: "text", text });
-              // The tool trace rides beside the text as a data part. The model does
-              // not see it again; the transcript uses it to rebuild citations, the
-              // activity list and the undo buttons on reload.
-              if (trace.length) parts.push({ type: "data-curio-trace", data: { trace } });
-              await appendMessage(scope, threadId, "assistant", parts);
+          runAgent(
+            (thread?.messages ?? []) as UIMessage[],
+            scope,
+            {
+              onFinish: async (text, _tokens, trace) => {
+                if (!text.trim() && trace.length === 0) return;
+                const parts: unknown[] = [];
+                if (text.trim()) parts.push({ type: "text", text });
+                // The tool trace rides beside the text as a data part. The model does
+                // not see it again; the transcript uses it to rebuild citations, the
+                // activity list and the undo buttons on reload.
+                if (trace.length) parts.push({ type: "data-curio-trace", data: { trace } });
+                await appendMessage(scope, threadId, "assistant", parts);
+              },
             },
-          }),
+            openDocument
+              ? `The reader has this document open in the reader: [${openDocument.id}] "${openDocument.title}" (${openDocument.kind}). Questions like "the key claims", "this piece" or "the author" mean this document. Read it before answering.`
+              : undefined,
+          ),
       );
       const response = result.toUIMessageStreamResponse();
 

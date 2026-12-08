@@ -90,14 +90,22 @@ export async function askOnce(query: string, scope: Scope): Promise<string> {
   return text;
 }
 
-export async function runAgent(messages: UIMessage[], scope: Scope, hooks: AgentHooks = {}) {
+export async function runAgent(
+  messages: UIMessage[],
+  scope: Scope,
+  hooks: AgentHooks = {},
+  context?: string,
+) {
+  const instructions = [withProfile(SYSTEM_PROMPT, await getProfile(scope)), context]
+    .filter(Boolean)
+    .join("\n\n");
   return streamText({
     model: chatModel(),
     telemetry: createAITelemetry({ functionId: "curio.agent.ask" }),
     providerOptions: chatProviderOptions,
     // The AI SDK's tracing drops a prompt passed as `system`. As `instructions`
     // it appears in the trace.
-    instructions: withProfile(SYSTEM_PROMPT, await getProfile(scope)),
+    instructions,
     messages: await convertToModelMessages(messages),
     tools: curioTools(scope),
     stopWhen: stepCountIs(MAX_STEPS),
