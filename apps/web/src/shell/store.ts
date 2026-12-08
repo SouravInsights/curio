@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
+import { isPhone } from "@curio/ui/hooks/use-mobile";
 import { APPEARANCE_DEFAULT, type Appearance } from "@/reader/ReaderAppearance";
 
 /**
@@ -65,8 +66,14 @@ function storedAppearance(): Appearance {
  * The document that was open last. A reload should land on the article you were
  * reading — the query cache already has its body. The shell only renders after
  * the cache restores, so reading this on the client cannot desync server HTML.
+ *
+ * A phone does not restore it. The reader there is a screen you push by opening
+ * a piece, on top of the tab you opened it from; restoring would put a reader
+ * under a root tab, which is not a screen anyone opened. The phone opens on its
+ * tab. A `?doc=` deep link is a real open, and is handled where the URL is read.
  */
 function storedDocument(): number | null {
+  if (isPhone()) return null;
   try {
     const raw = localStorage.getItem(LAST_DOC_KEY);
     const id = raw ? Number(raw) : Number.NaN;

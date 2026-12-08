@@ -862,7 +862,7 @@ export function Shell() {
       if (guest) {
         const created = await guestAddLink(db, url);
         setSelectedId(created.id);
-        chooseView("library");
+        if (!isMobile) chooseView("library");
         return;
       }
       const created = await addLink.mutateAsync(url);
@@ -895,7 +895,7 @@ export function Shell() {
     try {
       const book = await importBook.mutateAsync(file);
       setSelectedId(book.id);
-      chooseView("library");
+      if (!isMobile) chooseView("library");
       void sync?.run();
     } catch (error) {
       toast.error(
@@ -920,13 +920,13 @@ export function Shell() {
       if (!db) return;
       const id = await guestOpenPiece(db, url);
       setSelectedId(id);
-      chooseView("library");
+      if (!isMobile) chooseView("library");
       return;
     }
     // Clear first, so the reader shows the piece being read rather than the last
     // one opened. `handleAddLink` reads it, and a failure is its own toast.
     setSelectedId(null);
-    chooseView("library");
+    if (!isMobile) chooseView("library");
     await handleAddLink(url);
   }
 
@@ -1027,13 +1027,15 @@ export function Shell() {
 
   /** A citation in the full-width Curio chat: leave the chat, open the reader. */
   function openFromChat(source: AgentSource) {
-    setView("library");
+    // The desk shows the library list beside the reader, so it moves there. A
+    // phone pushes the reader on top of Ask; back returns to Ask.
+    if (!isMobile) setView("library");
     openSource(source);
   }
 
   /** A pick on the Today view: the briefing did its job, so open the piece. */
   function openFromPlan(source: AgentSource) {
-    setView("library");
+    if (!isMobile) setView("library");
     openSource(source);
   }
 
@@ -1068,16 +1070,15 @@ export function Shell() {
     // The blocked-action intent is about the moment it happened. Once the reader
     // moves on, the note goes back to describing where they are.
     setGuestIntent(null);
-    setView(next);
-    // Leaving a destination clears the browse selection so Topics opens on the
-    // index, not on whatever was open last time.
-    if (next !== "topics") setBrowse({});
-    // Discover keeps its index in the list pane, like every other destination.
-    // Leaving it forgets the segment and the open item, so it opens fresh.
-    if (next !== "discover") {
-      setDiscover(null);
-      setDiscoverSegment("lists");
+    // A tab remembers where you were. Leaving a tab keeps whatever is open on
+    // it, and coming back returns there — the way a native tab bar works.
+    // Picking the tab you are already on goes back to its root, so a second tap
+    // on Discover from a list returns to the index.
+    if (next === view) {
+      if (next === "discover") setDiscover(null);
+      if (next === "topics") setBrowse({});
     }
+    setView(next);
     // Picking belongs to the library. Leaving it ends the mode rather than
     // leaving a hidden selection behind.
     if (next !== "library") exitSelect();
@@ -1437,12 +1438,59 @@ export function Shell() {
    * panes in 390px is not a layout.
    */
   if (isMobile) {
-    const reading = doc !== null && view !== "settings";
+    /**
+     * The tab bar hides for exactly one screen: the reader.
+     *
+     * The bar is the phone's whole navigation, so it is on screen for every
+     * destination — Today, Library and Search, the Discover index and its lists
+     * and profiles, Ask, the More screens, and a Settings room. Those details
+     * keep a back control to their index, and the bar stays, so navigation is
+     * never lost.
+     *
+     * The reader is the one immersive screen. It owns all four edges, reveals
+     * its own chrome on a tap, and its back (or the system back gesture) returns
+     * to the tab it was opened from. Its presence is exactly `selectedId`: a
+     * document open is a reader on screen.
+     */
+    const readerPushed = selectedId !== null;
     return (
       <TooltipProvider delayDuration={250}>
         <div className="flex h-[100dvh] flex-col overflow-hidden bg-background text-foreground">
           <div className="relative min-h-0 flex-1">
-            {view === "settings" && guest ? (
+            {readerPushed ? (
+              <Reader
+                doc={doc}
+                mobile
+                chrome={readerChrome}
+                onToggleChrome={() => setReaderChrome((visible) => !visible)}
+                annotations={marks}
+                onCreate={handleCreate}
+                onRecolor={handleRecolor}
+                onDelete={handleDelete}
+                onShareQuote={setShare}
+                onArchive={handleArchive}
+                onUnarchive={handleUnarchive}
+                onMarkRead={handleMarkRead}
+                onToggleFavorite={handleToggleFavorite}
+                appearance={appearance}
+                onAppearance={setAppearance}
+                renderToolbar={false}
+                readerHighlights={readerHighlights}
+                onToggleReaderHighlights={toggleReaderHighlights}
+                loading={readerLoading}
+                bodyLoading={bodyLoading}
+                bodyError={bodyError}
+                pendingUrl={pendingUrl && !doc ? pendingUrl : null}
+                loadingTitle={selectedItem?.title ?? selectedItem?.url ?? null}
+                onProgress={handleProgress}
+                focus={focus}
+                peek={peek}
+                onBack={() => window.history.back()}
+                onAsk={() => setAskOpen(true)}
+                undoEntries={undoHistory}
+                onUndoRow={handleUndoRow}
+              />
+            ) : view === "settings" && guest ? (
               gate("settings")
             ) : view === "settings" ? (
               settings
@@ -1515,39 +1563,6 @@ export function Shell() {
               ) : (
                 destination
               )
-            ) : reading ? (
-              <Reader
-                doc={doc}
-                mobile
-                chrome={readerChrome}
-                onToggleChrome={() => setReaderChrome((visible) => !visible)}
-                annotations={marks}
-                onCreate={handleCreate}
-                onRecolor={handleRecolor}
-                onDelete={handleDelete}
-                onShareQuote={setShare}
-                onArchive={handleArchive}
-                onUnarchive={handleUnarchive}
-                onMarkRead={handleMarkRead}
-                onToggleFavorite={handleToggleFavorite}
-                appearance={appearance}
-                onAppearance={setAppearance}
-                renderToolbar={false}
-                readerHighlights={readerHighlights}
-                onToggleReaderHighlights={toggleReaderHighlights}
-                loading={readerLoading}
-                bodyLoading={bodyLoading}
-                bodyError={bodyError}
-                pendingUrl={pendingUrl && !doc ? pendingUrl : null}
-                loadingTitle={selectedItem?.title ?? selectedItem?.url ?? null}
-                onProgress={handleProgress}
-                focus={focus}
-                peek={peek}
-                onBack={() => window.history.back()}
-                onAsk={() => setAskOpen(true)}
-                undoEntries={undoHistory}
-                onUndoRow={handleUndoRow}
-              />
             ) : (
               destination
             )}
@@ -1562,20 +1577,19 @@ export function Shell() {
               covers the last row. It stays put; it is not tied to the reader.
               While a piece is open the reader owns the edges, so the note
               stands down with the tab bar. */}
-          {reading ? null : (
+          {readerPushed ? null : (
             <GuestNote context={guestContext} onSignIn={() => openAccount()} />
           )}
 
-          {/* The app's tab bar belongs to browsing, not to a book. While a piece
-              is open the reader owns the edges: immersive by default, and its
-              own chrome on tap. */}
-          {reading ? null : (
+          {/* The tab bar is navigation, so it stands on every destination. The
+              reader is the one screen that covers it. */}
+          {readerPushed ? null : (
           <nav className="flex h-[var(--tabbar-space)] shrink-0 items-stretch border-t border-border bg-sidebar pb-[env(safe-area-inset-bottom,0px)]">
             {guest ? null : (
               <MobileTab
                 Icon={SunHorizon}
                 label="Today"
-                active={!reading && view === "today"}
+                active={view === "today"}
                 onClick={() => {
                   setSelectedId(null);
                   chooseView("today");
@@ -1589,7 +1603,7 @@ export function Shell() {
               <MobileTab
                 Icon={Compass}
                 label="Discover"
-                active={!reading && view === "discover"}
+                active={view === "discover"}
                 onClick={() => {
                   setSelectedId(null);
                   chooseView("discover");
@@ -1599,7 +1613,7 @@ export function Shell() {
             <MobileTab
               Icon={Books}
               label="Library"
-              active={!reading && view === "library"}
+              active={view === "library"}
               onClick={() => {
                 setSelectedId(null);
                 chooseView("library");
@@ -1609,7 +1623,7 @@ export function Shell() {
               <MobileTab
                 Icon={Compass}
                 label="Discover"
-                active={!reading && view === "discover"}
+                active={view === "discover"}
                 onClick={() => {
                   setSelectedId(null);
                   chooseView("discover");
@@ -1630,7 +1644,7 @@ export function Shell() {
             <MobileTab
               Icon={DotsThreeOutline}
               label="More"
-              active={moreOpen || (!reading && moreItems.some((item) => item.id === view))}
+              active={moreOpen || moreItems.some((item) => item.id === view)}
               onClick={() => setMoreOpen((open) => !open)}
             />
           </nav>

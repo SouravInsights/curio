@@ -169,6 +169,9 @@ key hint is only a hint if there is a keyboard.
 
 ### The phone reader
 
+The screens, the tab bar and the back rules are in [`mobile.md`](mobile.md).
+This is the reader's own look and motion.
+
 A phone is not a narrow desk. The reading surface is immersive by default: no
 top bar, no page controls, the text owning the display. The chrome is the same
 bars, off the screen until asked for.
@@ -177,8 +180,6 @@ bars, off the screen until asked for.
   right thirds turn the page. The edges stay for turning, the middle is the
   chrome, the way a native reader works. A tap on a link, a mark or a live
   selection is none of those.
-- **The tab bar leaves.** The app's tab bar belongs to browsing. While a piece is
-  open the reader owns the edges.
 - **The filmstrip.** When the chrome is in, a book's page scales to 74% and the
   pages either side peek past it — where you have been and where you are going,
   without leaving the page. The scale's origin is the page's own centre, so it
