@@ -33,11 +33,12 @@ import { appearanceStyle, type Appearance } from "./ReaderAppearance";
  */
 
 /**
- * How much a page shrinks when the chrome is revealed. At this scale the pages
- * either side peek past the current one, which is the filmstrip: you see where
- * you have been and where you are going without leaving the page you are on.
+ * How much a page shrinks when the chrome is revealed. Just enough that the
+ * pages either side peek past the current one, which is the filmstrip: you see
+ * where you have been and where you are going without leaving the page you are
+ * on. A deeper zoom makes the text work to read and is not what browsing needs.
  */
-const FILMSTRIP_SCALE = 0.74;
+const FILMSTRIP_SCALE = 0.82;
 
 /** The page's side margins, as a share of the page's own width. */
 const MARGINS: Record<Appearance["margin"], number> = {
@@ -105,6 +106,9 @@ export function BookStage({
   const [pad, setPad] = useState(0);
   const [starts, setStarts] = useState<number[]>([]);
   const [contentsOpen, setContentsOpen] = useState(false);
+  // Where the reader was when the filmstrip opened. The pages either side are for
+  // browsing; this is the page you were actually on, and the way back to it.
+  const [filmAnchor, setFilmAnchor] = useState(0);
 
   // The kept chapters, one after another: the book as it is read.
   const text = useMemo(
@@ -301,6 +305,21 @@ export function BookStage({
     glide(centre(currentPage.current, scaleTarget), scaleTarget, 220);
   }, [scaleTarget, glide, centre]);
 
+  // The page the reader was on when the filmstrip opened. Only on the open, not
+  // on every page while it is open.
+  useEffect(() => {
+    if (mobile && chrome) setFilmAnchor(currentPage.current);
+  }, [chrome, mobile]);
+
+  function backToAnchor() {
+    // The state has to move as well as the page, or the footer and the scrubber
+    // would still name the page we just left. `settling` lets the glide own the
+    // motion instead of the sync effect snapping there.
+    settling.current = true;
+    setPage(filmAnchor);
+    glide(centre(filmAnchor, scale.current), scale.current, 260);
+  }
+
   function beginDrag() {
     if (!mobile) return;
     cancelAnimation();
@@ -459,6 +478,7 @@ export function BookStage({
     <div
       className="book-page relative flex min-h-0 flex-1 flex-col"
       data-theme={appearance.theme === "system" ? undefined : appearance.theme}
+      data-filmstrip={mobile && chrome ? "" : undefined}
     >
       {/* The desktop's title bar. On a phone the book's name is in the chrome
           that slides over the page, and the page is just the page. */}
@@ -532,11 +552,17 @@ export function BookStage({
             className="book-flow reader-prose prose prose-neutral"
             data-book=""
             // The placement (translate and scale) is written by `paint`, not by
-            // React, so a drag repaints without a render.
-            style={{
-              ...appearanceStyle(appearance),
-              willChange: "transform",
-            }}
+            // React, so a drag repaints without a render. The stripe variables
+            // let the filmstrip paint a page behind every column.
+            style={
+              {
+                ...appearanceStyle(appearance),
+                willChange: "transform",
+                "--page-column": `${width}px`,
+                "--page-step": `${width + gap}px`,
+                "--strip-width": `${pages * (width + gap)}px`,
+              } as React.CSSProperties
+            }
           >
             <div data-reader>{content}</div>
           </div>
@@ -556,6 +582,28 @@ export function BookStage({
         />
       </motion.div>
 
+      {/* Browsing the pages either side is not a move. Once the reader has
+          scrubbed away from where they were, this puts the page back — the way
+          Kindle's "Back to" thumbnail does. */}
+      {mobile && chrome && page !== filmAnchor ? (
+        <button
+          type="button"
+          onClick={backToAnchor}
+          aria-label={`Back to page ${filmAnchor + 1}`}
+          className="absolute bottom-[calc(env(safe-area-inset-bottom,0px)+6.75rem)] left-3 z-30 flex w-20 flex-col overflow-hidden rounded-[var(--radius-control)] border border-border bg-background text-left shadow-popover"
+        >
+          <span aria-hidden className="flex flex-col gap-[3px] border-b border-border/60 p-2">
+            <span className="h-px w-full rounded-full bg-foreground/15" />
+            <span className="h-px w-4/5 rounded-full bg-foreground/15" />
+            <span className="h-px w-full rounded-full bg-foreground/15" />
+            <span className="h-px w-3/5 rounded-full bg-foreground/15" />
+          </span>
+          <span className="px-2 py-1.5 text-center type-caption font-medium text-foreground">
+            Back to {filmAnchor + 1}
+          </span>
+        </button>
+      ) : null}
+
       {mobile ? (
         <div
           className={cn(
@@ -571,7 +619,7 @@ export function BookStage({
               Page {page + 1} of {pages} · {percent}%
             </p>
           </div>
-          <div className="px-4 pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)] pt-2">
+          <div className="relative px-4 pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)] pt-2">
             <input
               type="range"
               min={0}
@@ -581,6 +629,17 @@ export function BookStage({
               aria-label="Page"
               className="book-slider h-1 w-full cursor-pointer appearance-none rounded-full bg-border"
             />
+            {/* One dot per chapter, so the scrubber shows where the chapters
+                are, not just how far the page is. */}
+            <span aria-hidden className="pointer-events-none absolute inset-x-4 top-2 h-1">
+              {starts.map((start, index) => (
+                <span
+                  key={`${start}-${index}`}
+                  className="absolute top-1/2 h-[3px] w-[3px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground/30"
+                  style={{ left: `${pages > 1 ? (start / (pages - 1)) * 100 : 0}%` }}
+                />
+              ))}
+            </span>
           </div>
         </div>
       ) : (

@@ -864,6 +864,9 @@ mark.hl {
 .book-page {
   background: hsl(var(--background));
   color: hsl(var(--foreground));
+  /* The surface a page sits on in the filmstrip. A step away from the paper, so
+     a page reads as a card on a canvas rather than as the whole screen. */
+  --canvas: var(--muted);
 }
 
 /* The book's paper is the app's own tokens, so the prose follows with no rule
@@ -874,6 +877,7 @@ mark.hl {
   --muted-foreground: 0 0% 42%;
   --faint-foreground: 0 0% 58%;
   --border: 0 0% 88%;
+  --canvas: 0 0% 86%;
 }
 .book-page[data-theme="sepia"] {
   --background: 39 48% 89%;
@@ -881,6 +885,7 @@ mark.hl {
   --muted-foreground: 32 18% 38%;
   --faint-foreground: 32 14% 52%;
   --border: 34 24% 78%;
+  --canvas: 28 16% 13%;
 }
 .book-page[data-theme="dark"] {
   --background: 0 0% 9%;
@@ -888,6 +893,7 @@ mark.hl {
   --muted-foreground: 40 8% 60%;
   --faint-foreground: 40 8% 48%;
   --border: 40 8% 22%;
+  --canvas: 0 0% 4%;
 }
 
 .book-page {
@@ -908,9 +914,44 @@ mark.hl {
   /* The page's own top and bottom margins: text never touches the edge. */
   padding-block: 2.75rem;
   /* The pager writes a translate and a scale from JavaScript and folds the
-     page's centre into the translate. A fixed origin is what makes that math
-     work; a percentage origin would move the page under the filmstrip. */
-  transform-origin: 0 0;
+     page's centre into the translate. A fixed origin on the page's left and
+     centre is what makes that math work; a percentage origin would move the
+     page under the filmstrip. */
+  transform-origin: 0 50%;
+}
+
+/*
+ * The filmstrip.
+ *
+ * The pages keep their paper; the surface behind them is a step away, so a page
+ * reads as a card on a canvas rather than as the whole screen. A book flow is
+ * one box, so its own background covers only the page it is on — the striped
+ * layer paints a page behind every column, so the pages either side keep their
+ * paper too and only the gaps show the canvas.
+ */
+.book-page[data-filmstrip] {
+  background: hsl(var(--canvas));
+}
+.book-page[data-filmstrip] .book-flow {
+  position: relative;
+  background: hsl(var(--background));
+}
+.book-page[data-filmstrip] .book-flow::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--strip-width, 0px);
+  z-index: -1;
+  pointer-events: none;
+  background-image: repeating-linear-gradient(
+    to right,
+    hsl(var(--background)) 0,
+    hsl(var(--background)) var(--page-column, 0px),
+    transparent var(--page-column, 0px),
+    transparent var(--page-step, 0px)
+  );
 }
 
 /*

@@ -168,6 +168,10 @@ export function Reader({
   // A book is read chapter by chapter: one chapter's text at a time, with its
   // own contents and the way to the chapters either side.
   const isBook = doc?.kind === "book";
+  // The document's identity, not the object. A scroll patches progress, which
+  // hands back a new `doc` on every write; an effect keyed to the object would
+  // run then and pull the article back to the top.
+  const docId = doc?.id ?? null;
   const { data: sections = [], isPending: sectionsPending } = useBookSections(
     doc?.id ?? null,
     isBook === true,
@@ -213,8 +217,8 @@ export function Reader({
   // own resume; the book's is its page.
   useEffect(() => {
     if (bookReady) return;
-    if (doc) scrollerRef.current?.scrollTo({ top: 0 });
-  }, [book.index, bookReady, doc]);
+    if (docId != null) scrollerRef.current?.scrollTo({ top: 0 });
+  }, [book.index, bookReady, docId]);
 
   function handleScroll() {
     const scroller = scrollerRef.current;
