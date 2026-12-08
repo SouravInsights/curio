@@ -206,6 +206,104 @@ export function BookStage({
   // lifts; the click arrives after the pan ends.
   const lastPan = useRef(0);
 
+  /*
+   * Turning the page with a finger.
+   *
+   * A page is paper under the finger: the drag moves it 1:1, the ends pull
+   * against a rubber band, and the release settles it to the page it was headed
+   * for. The scroll position is the single number; React state changes once, on
+   * release.
+   */
+  const dragFrom = useRef<number | null>(null);
+  const settle = useRef<number | null>(null);
+  // A page turn that came from a drag settles; one from a key, an arrow or the
+  // scrubber lands at once.
+  const animateNext = useRef(false);
+
+  const cancelSettle = useCallback(() => {
+    if (settle.current != null) {
+      cancelAnimationFrame(settle.current);
+      settle.current = null;
+    }
+  }, []);
+
+  const animateScrollTo = useCallback(
+    (to: number) => {
+      const scroller = scrollRef.current;
+      if (!scroller) return;
+      cancelSettle();
+      const max = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
+      const target = Math.min(Math.max(to, 0), max);
+      const from = scroller.scrollLeft;
+      const distance = target - from;
+      if (Math.abs(distance) < 0.5 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        scroller.scrollLeft = target;
+        return;
+      }
+      // Decelerating, not linear: the page keeps the speed of the throw and comes
+      // to rest, the way a platform scroll does.
+      const duration = 260;
+      const started = performance.now();
+      const ease = (t: number) => 1 - (1 - t) ** 3;
+      const tick = (now: number) => {
+        const t = Math.min(1, (now - started) / duration);
+        scroller.scrollLeft = from + distance * ease(t);
+        settle.current = t < 1 ? requestAnimationFrame(tick) : null;
+      };
+      settle.current = requestAnimationFrame(tick);
+    },
+    [cancelSettle],
+  );
+
+  function beginDrag() {
+    if (!mobile) return;
+    cancelSettle();
+    dragFrom.current = scrollRef.current?.scrollLeft ?? 0;
+  }
+
+  function moveDrag(offsetX: number) {
+    if (!mobile || dragFrom.current == null) return;
+    // A selection drag is not a page drag. Once the reader is selecting text the
+    // page stops and leaves the gesture to the selection.
+    const selection = window.getSelection();
+    if (selection && !selection.isCollapsed) return;
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+    const max = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
+    let next = dragFrom.current - offsetX;
+    // The first and last page pull against a rubber band, so the edge says "no
+    // more" without a hard stop.
+    if (next < 0) next *= 0.35;
+    else if (next > max) next = max + (next - max) * 0.35;
+    scroller.scrollLeft = next;
+  }
+
+  function endDrag(offsetX: number, velocityX: number) {
+    if (!mobile || dragFrom.current == null) return;
+    dragFrom.current = null;
+    // A drag is not a tap; the click that follows must not toggle the chrome.
+    lastPan.current = Date.now();
+    const step = width + gap;
+    const selection = window.getSelection();
+    // A drag that was selecting text settles back to the page it started on.
+    if (selection && !selection.isCollapsed) {
+      animateScrollTo(page * step);
+      return;
+    }
+    const fast = Math.abs(velocityX) > 420;
+    const far = Math.abs(offsetX) > step * 0.3;
+    let target = page;
+    if (fast || far) {
+      target = offsetX < 0 ? Math.min(page + 1, pages - 1) : Math.max(page - 1, 0);
+    }
+    if (target === page) {
+      animateScrollTo(page * step);
+    } else {
+      animateNext.current = true;
+      setPage(target);
+    }
+  }
+
   /**
    * A tap on the page on a phone, in three zones: the edges turn the page, the
    * middle brings the chrome. That is the native reader gesture — you never have
@@ -226,15 +324,24 @@ export function BookStage({
     else onToggleChrome();
   }
 
-  // The page is a scroll position, not a transform of the whole book. Turning a
-  // page is instant on purpose: it is the most repeated action in a book, and a
-  // page that slides is a page that makes the reader wait for it. The change of
-  // page is its own feedback. Layout, not effect: with the filmstrip's origin on
-  // the page's centre, the scroll and the origin have to land in one commit or
-  // the page jumps for a frame.
+  // The page is a scroll position, not a transform of the whole book. A turn
+  // from a key, an arrow or the scrubber lands at once — it is the most repeated
+  // action in a book, and a page that makes the reader wait is worse than one
+  // that is already there. A turn from a drag settles, because the finger left
+  // the page in motion. Layout, not effect: with the filmstrip's origin on the
+  // page's centre, the scroll and the origin have to land in one commit or the
+  // page jumps for a frame.
   useLayoutEffect(() => {
-    scrollRef.current?.scrollTo({ left: page * (width + gap) });
-  }, [page, width, gap]);
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+    const target = page * (width + gap);
+    if (animateNext.current) {
+      animateNext.current = false;
+      animateScrollTo(target);
+    } else {
+      scroller.scrollLeft = target;
+    }
+  }, [page, width, gap, animateScrollTo]);
 
   // The phone's contents opens a chapter through this, so the sheet does not
   // need the page state it is asking the page to move.
@@ -380,19 +487,15 @@ export function BookStage({
       <motion.div
         ref={viewportRef}
         className="relative min-h-0 flex-1"
-        // A finger on paper moves the page, not the words on it, so the pan is
-        // read and the page turns once on release; nothing follows the finger.
-        // `pan-y` leaves the vertical scroll to the browser and keeps a
-        // sideways drag for the page, so one gesture never means both.
+        // The page is paper under the finger: the pan moves it 1:1, and the
+        // release settles it to the page it was headed for. `pan-y` leaves the
+        // vertical scroll to the browser and keeps the sideways drag for the
+        // page, so one gesture never means both.
         style={{ paddingInline: pad, touchAction: "pan-y" }}
         onClick={onSurfaceTap}
-        onPanEnd={(_event, info) => {
-          const { x, y } = info.offset;
-          if (Math.abs(x) > 60 && Math.abs(x) > Math.abs(y) * 1.5) {
-            lastPan.current = Date.now();
-            turn(x < 0 ? 1 : -1);
-          }
-        }}
+        onPanStart={() => beginDrag()}
+        onPan={(_event, info) => moveDrag(info.offset.x)}
+        onPanEnd={(_event, info) => endDrag(info.offset.x, info.velocity.x)}
       >
         <div ref={scrollRef} className="book-viewport h-full">
           <div
