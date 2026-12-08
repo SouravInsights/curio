@@ -106,6 +106,7 @@ Captured on 2026-12-08 against project `f8bf43ae-7f6c-43b7-9f02-42ac10eb8566`
 | :--- | :--- | :--- |
 | API ask, stream + tool | `1b9846c5e4300a2b2a52995b611e4407` | 10 spans: WORKFLOW → CHAIN agent → steps → LLM + TOOL `search_library` → `ai.embedMany` → EMBEDDING. Root, LLM input/output and tool input/output payloads present, untruncated |
 | API ask, production (revision `curio-api-00040-ctv`) | `c957e566e4070f79cec0178aa99bd215` | 7 spans, 2 LLM, 1 tool, 8572 tokens, `sessionId: thread_26`; answered `POST https://api.heycurio.app/api/v1/ask` |
+| API ask, production co-reader (revision `curio-api-00044-h8r`) | `f364b61094f4d14796c23d7aacc97f6a` | 11 spans, 2 tools, `sessionId: thread_31`; answered through `https://heycurio.app/api/v1/ask` with `documentId: 135`, and the answer named the open article |
 | CLI ask, one answer | `2fed958051f1c1c2e23788d0ad6996c8` | 7 spans, one tool call, 2 LLM calls |
 | Describe a document | `2cbaeb96e3ac20f79e1aed1341a6223d` | WORKFLOW → CHAIN → LLM, structured output |
 | Embeddings | `277feed90f0c49375b4e09b9fafa4792` | CHAIN → EMBEDDING, token usage |
