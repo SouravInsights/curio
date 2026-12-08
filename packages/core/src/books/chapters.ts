@@ -136,6 +136,29 @@ export function chaptersFromMarkdown(markdown: string): Chapter[] {
 }
 
 /**
+ * Whether a chapter carries anything to read at all.
+ *
+ * A title page is a heading and nothing else: the book's own name, a by-line,
+ * an edition note, a rule. The heading rules above cannot see it, because the
+ * front matter is usually untitled — the title is what the first heading is,
+ * not what the first chapter is called.
+ */
+function hasProse(chapter: Chapter): boolean {
+  const body = chapter.markdown
+    .split("\n")
+    .filter((line) => {
+      const text = line.trim();
+      if (!text) return false;
+      if (/^#{1,6}\s/.test(text)) return false;
+      if (/^([-*_]\s*){3,}$/.test(text)) return false;
+      return true;
+    })
+    .join(" ")
+    .trim();
+  return body.length > 0;
+}
+
+/**
  * A book's chapters, with the parts that are not chapters left out.
  *
  * A converted book carries front matter: its title page, its own table of
@@ -157,6 +180,9 @@ export function cleanChapters(chapters: Chapter[], bookTitle: string): Chapter[]
     }
     // The title page, when the book opens on its own title and almost nothing.
     if (index === 0 && title && words < 120 && heading.toLowerCase() === title) return false;
+    // A page with nothing to read on it is a title page however it is titled:
+    // no heading rule catches an untitled one, and no rule should try.
+    if (!hasProse(chapter)) return false;
     return true;
   });
 }

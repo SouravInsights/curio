@@ -86,12 +86,12 @@ So the level is not assumed: it is the shallowest level that repeats once the
 level that is only the book's name is set aside. Before that rule, five of the
 six collapsed to two chapters.
 
-The reader still shows whatever front and back matter the file carries. A
-Project Gutenberg file has its title page and its licence as chapters, and a
-bought book has a title page. Dropping those means guessing which short
-headings are not chapters, which risks dropping a real one; the rule today only
-drops a contents page, a part divider, or a short opening that repeats the
-book's own title.
+The reader still shows whatever front and back matter the file carries. A page
+with no prose on it — a title page, a by-line, an edition note — is dropped,
+since nothing is read on it however it is titled. What stays is whatever is
+written out in full: a Project Gutenberg file keeps its own terms page at the
+front and its licence at the back. Both are prose, so telling them apart from a
+chapter means guessing, and that guess can throw away a real one.
 
 ### What ships first
 
