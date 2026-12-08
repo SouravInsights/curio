@@ -27,7 +27,7 @@ export function TextSizeStepper({
   };
 
   return (
-    <div className="flex items-center gap-0.5 rounded-[var(--radius-row)] border border-border bg-background p-0.5">
+    <div className="inline-flex items-center gap-0.5 rounded-[var(--radius-row)] border border-border bg-background p-0.5">
       <button
         type="button"
         aria-label="Smaller text"

@@ -2,20 +2,22 @@ import { TextAa } from "@phosphor-icons/react";
 import { Popover, PopoverContent, PopoverTrigger } from "@curio/ui/components/ui/popover";
 import { Button } from "@curio/ui/components/button";
 import { SegmentedControl } from "@curio/ui/components/ui/segmented-control";
-import { cn } from "@curio/ui/lib/utils";
 import { TextSizeStepper } from "./TextSizeStepper";
 import { TOOLBAR_BUTTON } from "./toolbar";
 
 /**
  * The reader's Appearance panel.
  *
+ * A row per setting: the label at the left, the control at the right. Every
+ * control is as wide as its own content and shares one right edge, so the panel
+ * reads as a column of settings rather than a stack of stretched bars. The
+ * panel is as wide as its widest control — three margins opposite a label —
+ * and no wider.
+ *
  * An article changes in three ways: the face, the size, the line length. A book
  * changes in more, because it is a page rather than a column: the colour of the
- * paper, whether it reads as one column or a spread, and how wide the margins
- * are. Those three are offered only while a book is open.
- *
- * It lives in the reader's header rather than in a settings page, because the
- * thing being changed is on screen. The choices stick across documents.
+ * paper, one column or a spread, and the margins. Those three appear only while
+ * a book is open, under a divider.
  */
 
 export interface Appearance {
@@ -63,21 +65,26 @@ export function appearanceStyle(value: Appearance): React.CSSProperties {
   };
 }
 
-/** The colours of a book's page. `system` takes the app's own paper. */
-export const BOOK_THEMES: Record<Appearance["theme"], { label: string; swatch: string }> = {
-  system: {
-    label: "Follow the app",
-    swatch: "linear-gradient(135deg, #ffffff 0 50%, #1a1a1a 50% 100%)",
-  },
-  light: { label: "Light", swatch: "#ffffff" },
-  sepia: { label: "Sepia", swatch: "#f6ecd6" },
-  dark: { label: "Dark", swatch: "#1a1a1a" },
-};
+/**
+ * The papers a book can be set on, as one choice.
+ *
+ * Four options in one control, the way a theme picker is normally built: Auto
+ * follows the app, and the other three are colours. Auto is a word, not a
+ * colour, so it cannot be a swatch — and it is not a second step either, or
+ * choosing a colour and then overriding it becomes a two-part decision.
+ */
+export const BOOK_THEMES: { value: Appearance["theme"]; label: string }[] = [
+  { value: "system", label: "Auto" },
+  { value: "light", label: "Light" },
+  { value: "sepia", label: "Sepia" },
+  { value: "dark", label: "Dark" },
+];
 
+/** One setting: the label at the left, the control at the right. */
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex h-9 items-center justify-between gap-3">
-      <span className="text-[13px] text-muted-foreground">{label}</span>
+      <span className="text-[13px] leading-none text-muted-foreground">{label}</span>
       {children}
     </div>
   );
@@ -109,8 +116,10 @@ export function ReaderAppearance({
           <TextAa />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-64 p-3">
-        <h2 className="mb-1.5 text-[13px] font-semibold text-foreground">Appearance</h2>
+      <PopoverContent align="end" sideOffset={8} className="w-[18rem] p-3">
+        <h2 className="mb-1 px-0.5 text-[13px] font-semibold leading-none text-foreground">
+          Appearance
+        </h2>
 
         <Row label="Font">
           <SegmentedControl<Appearance["font"]>
@@ -133,26 +142,15 @@ export function ReaderAppearance({
 
         {book ? (
           <>
+            <div className="my-1.5 h-px bg-border" />
+
             <Row label="Page">
-              <div className="flex items-center gap-1.5" role="radiogroup" aria-label="Page colour">
-                {(Object.keys(BOOK_THEMES) as Appearance["theme"][]).map((theme) => (
-                  <button
-                    key={theme}
-                    type="button"
-                    role="radio"
-                    aria-checked={value.theme === theme}
-                    aria-label={BOOK_THEMES[theme].label}
-                    onClick={() => onChange({ ...value, theme })}
-                    style={{ background: BOOK_THEMES[theme].swatch }}
-                    className={cn(
-                      "h-6 w-6 rounded-full border transition-shadow",
-                      value.theme === theme
-                        ? "border-foreground ring-2 ring-foreground/30 ring-offset-1 ring-offset-popover"
-                        : "border-black/20 hover:ring-2 hover:ring-foreground/15 hover:ring-offset-1 hover:ring-offset-popover dark:border-white/25",
-                    )}
-                  />
-                ))}
-              </div>
+              <SegmentedControl<Appearance["theme"]>
+                label="Page colour"
+                value={value.theme}
+                onChange={(theme) => onChange({ ...value, theme })}
+                options={BOOK_THEMES}
+              />
             </Row>
 
             <Row label="Columns">
