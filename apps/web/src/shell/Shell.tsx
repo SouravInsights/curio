@@ -1510,6 +1510,7 @@ export function Shell() {
               <div className="flex h-full min-h-0 flex-col">
                 <MobileReaderHeader
                   doc={doc}
+                  book={doc?.kind === "book"}
                   onBack={() => window.history.back()}
                   onArchive={handleArchive}
                   onUnarchive={handleUnarchive}

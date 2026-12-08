@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { motion } from "motion/react";
 import { CaretLeft, CaretRight, ListBullets } from "@phosphor-icons/react";
 import {
   Highlight,
@@ -197,7 +198,7 @@ export function BookStage({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [turn]);
 
-  const touch = useRef<{ x: number; y: number } | null>(null);
+
 
   // In focus mode even the page-turn arrows are off the page, and the edge they
   // live on is what brings one back. Reach for the left and the left arrow is
@@ -253,15 +254,20 @@ export function BookStage({
       className="book-page flex min-h-0 flex-1 flex-col"
       data-theme={appearance.theme === "system" ? undefined : appearance.theme}
     >
-      <header className="relative flex shrink-0 items-center justify-center border-b border-border/60 px-16 py-3">
-        <h1 className="min-w-0 truncate text-[15px] font-medium uppercase tracking-[0.12em] text-foreground">
+      <header className="relative flex shrink-0 items-center justify-end gap-3 border-b border-border/60 px-4 py-2 sm:justify-center sm:px-16 sm:py-3">
+        {/* The book's title, set on the page the way a book sets one. On a desk
+            the app's own header has no title, so this is it. On a phone that
+            header already says the book's name; repeating it, or putting the
+            chapter here in the same dress, is one title too many and does not
+            fit in the width a phone has. So the phone gets the control only. */}
+        <h1 className="hidden min-w-0 truncate text-[15px] font-medium uppercase tracking-[0.12em] text-foreground sm:block">
           {doc.title || doc.externalId}
         </h1>
         {/* The title stays on the page even in focus mode, the way a book's does;
             only the control beside it is chrome, and chrome hides. */}
         <div
           className={cn(
-            "absolute right-3 top-1/2 flex -translate-y-1/2 items-center gap-1 transition-opacity duration-150",
+            "flex shrink-0 items-center gap-1 transition-opacity duration-150 sm:absolute sm:right-3 sm:top-1/2 sm:-translate-y-1/2",
             focus && !peek && "pointer-events-none opacity-0",
           )}
         >
@@ -297,22 +303,17 @@ export function BookStage({
         </div>
       </header>
 
-      <div
+      <motion.div
         ref={viewportRef}
         className="relative min-h-0 flex-1"
-        style={{ paddingInline: pad }}
-        onTouchStart={(event) => {
-          const t = event.touches[0];
-          touch.current = t ? { x: t.clientX, y: t.clientY } : null;
-        }}
-        onTouchEnd={(event) => {
-          const from = touch.current;
-          touch.current = null;
-          const t = event.changedTouches[0];
-          if (!from || !t) return;
-          const dx = t.clientX - from.x;
-          const dy = t.clientY - from.y;
-          if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) turn(dx < 0 ? 1 : -1);
+        // A finger on paper moves the page, not the words on it, so the pan is
+        // read and the page turns once on release; nothing follows the finger.
+        // `pan-y` leaves the vertical scroll to the browser and keeps a
+        // sideways drag for the page, so one gesture never means both.
+        style={{ paddingInline: pad, touchAction: "pan-y" }}
+        onPanEnd={(_event, info) => {
+          const { x, y } = info.offset;
+          if (Math.abs(x) > 60 && Math.abs(x) > Math.abs(y) * 1.5) turn(x < 0 ? 1 : -1);
         }}
       >
         <div ref={scrollRef} className="book-viewport h-full">
@@ -338,7 +339,7 @@ export function BookStage({
           hidden={focus && edge !== "right"}
           onClick={() => turn(1)}
         />
-      </div>
+      </motion.div>
 
       <div className="flex shrink-0 items-center gap-4 px-6 py-3">
         <span className="hidden shrink-0 type-caption tabular-nums text-faint-foreground sm:block">
