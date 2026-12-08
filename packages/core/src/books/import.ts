@@ -31,7 +31,9 @@ export async function importBook(
   const converted = await convertToMarkdown(input.bytes);
   if (!converted.ok) return converted;
 
-  const { markdown } = converted;
+  // A converted EPUB keeps empty anchors where the book linked to itself; they
+  // are not text, and the reader escapes raw HTML so they print as garbage.
+  const markdown = converted.markdown.replace(/<a\s+id="[^"]*"\s*>\s*<\/a>/gi, "");
   const found = chaptersFromMarkdown(markdown);
   const title = found[0]?.title || input.title || "Book";
   const chapters = cleanChapters(found, title);

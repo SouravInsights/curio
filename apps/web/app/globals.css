@@ -905,7 +905,8 @@ mark.hl {
   height: 100%;
   column-fill: auto;
   column-gap: var(--page-gap);
-  transition: transform 180ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  /* The page's own top and bottom margins: text never touches the edge. */
+  padding-block: 2.75rem;
 }
 @media (prefers-reduced-motion: reduce) {
   .book-flow {

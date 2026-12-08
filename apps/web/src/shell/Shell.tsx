@@ -230,6 +230,10 @@ export function Shell() {
     setReaderHighlights,
   } = useUiState();
 
+  // Focus mode puts nothing on screen; the pointer reaching the top brings the
+  // chrome back, and leaving it takes the chrome away.
+  const [peek, setPeek] = useState(false);
+
   const client = useQueryClient();
   /** The sign-in screen, opened from the rail or a guest's invitation. */
   const [signInOpen, setSignInOpen] = useState(false);
@@ -823,6 +827,23 @@ export function Shell() {
     };
   }, [selectedId, doc, items, focus, askOpen, selectMode, shortcutsOpen, view]);
 
+  // In focus mode there is no bar to find, so the top of the window is the way
+  // back to it. A band, not a thin strip: a reader moving the pointer to the top
+  // of the screen should find the chrome, not have to aim at twelve pixels.
+  useEffect(() => {
+    if (!focus) {
+      setPeek(false);
+      return;
+    }
+    const onMove = (event: MouseEvent) => {
+      // Both ways: the pointer at the top asks for the bar, and the pointer away
+      // from it takes the bar back. A one-way reveal leaves a bar stuck open.
+      setPeek(event.clientY <= 72);
+    };
+    window.addEventListener("mousemove", onMove);
+    return () => window.removeEventListener("mousemove", onMove);
+  }, [focus]);
+
   async function handleAddLink(url: string) {
     if (!db) return;
     setPendingUrl(url);
@@ -1153,9 +1174,6 @@ export function Shell() {
   const agentSize = Math.min(pct(400), 34);
   const libraryShown = !focus;
   const agentShown = askOpen && !isSettings && !isCurio && !focus;
-  // Focus mode puts nothing on screen; the header comes back when the pointer
-  // reaches the top for it, and goes when it leaves.
-  const [peek, setPeek] = useState(false);
   const readerSize = 100 - (libraryShown ? librarySize : 0) - (agentShown ? agentSize : 0);
 
   /* The side panels are driven imperatively: collapse/expand set the layout,
@@ -1805,16 +1823,6 @@ export function Shell() {
           />
         ) : null}
 
-        {/* Focus mode leaves nothing on screen. The top edge is the bar's door:
-            reach for it and the chrome comes back, leave and it goes. */}
-        {focus ? (
-          <div
-            aria-hidden
-            className="fixed inset-x-0 top-0 z-30 h-3"
-            onMouseEnter={() => setPeek(true)}
-          />
-        ) : null}
-
         {/* The panels resize, so the reading column keeps the width you give
             it. The two side panels never unmount: closing one is a layout set
             to width zero, and the group's flex-grow transition (globals.css:
@@ -1873,7 +1881,6 @@ export function Shell() {
                   shut — a control that hides itself with the thing it controls
                   cannot bring it back. */}
               <header
-                onMouseLeave={() => setPeek(false)}
                 className={cn(
                   "header-bar flex shrink-0 items-center justify-between gap-2 border-b border-border px-3",
                   focus &&

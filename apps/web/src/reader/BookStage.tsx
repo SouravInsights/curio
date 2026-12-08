@@ -30,14 +30,12 @@ import { appearanceStyle, type Appearance } from "./ReaderAppearance";
  * which chapter a page is in.
  */
 
-/** The page's side margins, in pixels, by the reader's choice. */
+/** The page's side margins, as a share of the page's own width. */
 const MARGINS: Record<Appearance["margin"], number> = {
-  narrow: 20,
-  medium: 48,
-  wide: 88,
+  narrow: 0.05,
+  medium: 0.1,
+  wide: 0.15,
 };
-
-const GAP = 56;
 const WORDS_PER_MINUTE = 220;
 
 export function BookStage({
@@ -80,10 +78,10 @@ export function BookStage({
   const [page, setPage] = useState(0);
   const [pages, setPages] = useState(1);
   const [width, setWidth] = useState(0);
+  const [gap, setGap] = useState(56);
+  const [pad, setPad] = useState(0);
   const [starts, setStarts] = useState<number[]>([]);
   const [contentsOpen, setContentsOpen] = useState(false);
-
-  const margin = MARGINS[appearance.margin] ?? MARGINS.medium;
 
   // The kept chapters, one after another: the book as it is read.
   const text = useMemo(
@@ -102,28 +100,37 @@ export function BookStage({
     const viewport = viewportRef.current;
     const flow = containerRef.current;
     if (!viewport || !flow) return;
-    const inner = viewport.clientWidth - margin * 2;
+    // A page that reads like a book: the margin is a share of the page, so a wide
+    // screen gets wide margins rather than a column stretched to the glass; two
+    // columns when there is room for two; and a single column no wider than a
+    // comfortable line. The column is the page, so a turn moves by exactly one.
+    const panel = viewport.clientWidth;
+    const margin = Math.round(panel * (MARGINS[appearance.margin] ?? MARGINS.medium));
+    const inner = panel - margin * 2;
     if (inner <= 0) return;
     const fontSize = Number.parseFloat(getComputedStyle(flow).fontSize) || 17;
     const twoUp = appearance.columns === "two" && inner >= fontSize * 34;
     const perPage = twoUp ? 2 : 1;
-    const pageWidth = twoUp ? inner : Math.min(inner, fontSize * 38);
-    const column = Math.floor((pageWidth - (perPage - 1) * GAP) / perPage);
+    const pageWidth = twoUp ? inner : Math.min(inner, fontSize * 34);
+    const gutter = Math.round(pageWidth * 0.07);
+    const column = Math.floor((pageWidth - (perPage - 1) * gutter) / perPage);
     flow.style.width = `${pageWidth}px`;
     flow.style.columnWidth = `${column}px`;
-    flow.style.columnGap = `${GAP}px`;
+    flow.style.columnGap = `${gutter}px`;
 
-    const columns = Math.max(1, Math.round((flow.scrollWidth + GAP) / (column + GAP)));
+    const columns = Math.max(1, Math.round((flow.scrollWidth + gutter) / (column + gutter)));
+    setPad(margin);
     setWidth(pageWidth);
+    setGap(gutter);
     setPages(Math.max(1, Math.ceil(columns / perPage)));
 
     // Where each chapter starts: the column its heading lands in.
     const headings = [...flow.querySelectorAll("h1")];
     const pageOf = (element: Element) =>
       Math.floor(Math.round(element.getBoundingClientRect().left - flow.getBoundingClientRect().left +
-        flow.scrollLeft) / (column + GAP) / perPage);
+        flow.scrollLeft) / (column + gutter) / perPage);
     setStarts(headings.map(pageOf));
-  }, [margin, appearance.columns]);
+  }, [appearance.columns, appearance.margin]);
 
   useLayoutEffect(() => {
     measure();
@@ -165,12 +172,13 @@ export function BookStage({
     [pages],
   );
 
-  // The page is a scroll position, not a transform of the whole book. Moving a
-  // page with `scrollTo` lets the browser composite only what is on screen;
-  // transforming a flow eighty pages wide repaints all of it on every frame.
+  // The page is a scroll position, not a transform of the whole book. Turning a
+  // page is instant on purpose: it is the most repeated action in a book, and a
+  // page that slides is a page that makes the reader wait for it. The change of
+  // page is its own feedback.
   useEffect(() => {
-    scrollRef.current?.scrollTo({ left: page * (width + GAP), behavior: "smooth" });
-  }, [page, width]);
+    scrollRef.current?.scrollTo({ left: page * (width + gap) });
+  }, [page, width, gap]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -190,6 +198,25 @@ export function BookStage({
   }, [turn]);
 
   const touch = useRef<{ x: number; y: number } | null>(null);
+
+  // In focus mode even the page-turn arrows are off the page, and the edge they
+  // live on is what brings one back. Reach for the left and the left arrow is
+  // there; reach for the right and it is the right one.
+  const [edge, setEdge] = useState<"left" | "right" | null>(null);
+  useEffect(() => {
+    if (!focus) {
+      setEdge(null);
+      return;
+    }
+    const onMove = (event: MouseEvent) => {
+      const near = 96;
+      if (event.clientX <= near) setEdge("left");
+      else if (event.clientX >= window.innerWidth - near) setEdge("right");
+      else setEdge(null);
+    };
+    window.addEventListener("mousemove", onMove);
+    return () => window.removeEventListener("mousemove", onMove);
+  }, [focus]);
 
   // Which chapter the page is in: the last one that begins at or before it.
   const chapter = useMemo(() => {
@@ -226,17 +253,18 @@ export function BookStage({
       className="book-page flex min-h-0 flex-1 flex-col"
       data-theme={appearance.theme === "system" ? undefined : appearance.theme}
     >
-      <header
-        className={cn(
-          "relative flex shrink-0 items-center justify-center border-b border-border/60 px-16 py-3",
-          focus && "transition-all duration-150",
-          focus && !peek && "pointer-events-none -translate-y-full opacity-0",
-        )}
-      >
-        <h1 className="type-caption min-w-0 truncate uppercase tracking-[0.08em] text-muted-foreground">
+      <header className="relative flex shrink-0 items-center justify-center border-b border-border/60 px-16 py-3">
+        <h1 className="min-w-0 truncate text-[15px] font-medium uppercase tracking-[0.12em] text-foreground">
           {doc.title || doc.externalId}
         </h1>
-        <div className="absolute right-3 top-1/2 flex -translate-y-1/2 items-center gap-1">
+        {/* The title stays on the page even in focus mode, the way a book's does;
+            only the control beside it is chrome, and chrome hides. */}
+        <div
+          className={cn(
+            "absolute right-3 top-1/2 flex -translate-y-1/2 items-center gap-1 transition-opacity duration-150",
+            focus && !peek && "pointer-events-none opacity-0",
+          )}
+        >
           <Sheet open={contentsOpen} onOpenChange={setContentsOpen}>
           <SheetTrigger asChild>
             <Button variant="ghost" size="sm" className="shrink-0 gap-1.5 type-caption">
@@ -272,7 +300,7 @@ export function BookStage({
       <div
         ref={viewportRef}
         className="relative min-h-0 flex-1"
-        style={{ paddingInline: margin }}
+        style={{ paddingInline: pad }}
         onTouchStart={(event) => {
           const t = event.touches[0];
           touch.current = t ? { x: t.clientX, y: t.clientY } : null;
@@ -298,8 +326,18 @@ export function BookStage({
           </div>
         </div>
 
-        <PageArrow side="left" disabled={page === 0} onClick={() => turn(-1)} />
-        <PageArrow side="right" disabled={page >= pages - 1} onClick={() => turn(1)} />
+        <PageArrow
+          side="left"
+          disabled={page === 0}
+          hidden={focus && edge !== "left"}
+          onClick={() => turn(-1)}
+        />
+        <PageArrow
+          side="right"
+          disabled={page >= pages - 1}
+          hidden={focus && edge !== "right"}
+          onClick={() => turn(1)}
+        />
       </div>
 
       <div className="flex shrink-0 items-center gap-4 px-6 py-3">
@@ -348,10 +386,12 @@ function timeLeft(minutes: number): string {
 function PageArrow({
   side,
   disabled,
+  hidden = false,
   onClick,
 }: {
   side: "left" | "right";
   disabled: boolean;
+  hidden?: boolean;
   onClick: () => void;
 }) {
   const Icon = side === "left" ? CaretLeft : CaretRight;
@@ -364,6 +404,7 @@ function PageArrow({
       className={cn(
         "absolute top-1/2 z-10 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-border/70 bg-background/70 text-muted-foreground backdrop-blur transition-opacity hover:text-foreground disabled:opacity-0 sm:flex",
         side === "left" ? "left-2" : "right-2",
+        hidden && "pointer-events-none opacity-0",
       )}
     >
       <Icon className="h-5 w-5" />
