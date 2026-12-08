@@ -33,12 +33,14 @@ import { appearanceStyle, type Appearance } from "./ReaderAppearance";
  */
 
 /**
- * How much a page shrinks when the chrome is revealed. Just enough that the
- * pages either side peek past the current one, which is the filmstrip: you see
- * where you have been and where you are going without leaving the page you are
- * on. A deeper zoom makes the text work to read and is not what browsing needs.
+ * How much a page shrinks when the chrome is revealed. The pages either side
+ * need to read as pages, not as slivers, so the zoom has to leave real room for
+ * them; the current page keeps the room in the middle.
  */
-const FILMSTRIP_SCALE = 0.82;
+const FILMSTRIP_SCALE = 0.68;
+
+/** The top chrome's own height, below the safe area: `header-bar` is 3rem. */
+const TOP_OVERLAY = 48;
 
 /** The page's side margins, as a share of the page's own width. */
 const MARGINS: Record<Appearance["margin"], number> = {
@@ -109,6 +111,10 @@ export function BookStage({
   // Where the reader was when the filmstrip opened. The pages either side are for
   // browsing; this is the page you were actually on, and the way back to it.
   const [filmAnchor, setFilmAnchor] = useState(0);
+  // The phone footer's height, so the filmstrip can centre the page in the room
+  // between the bars rather than in the whole screen.
+  const [footerHeight, setFooterHeight] = useState(0);
+  const footerRef = useRef<HTMLDivElement>(null);
 
   // The kept chapters, one after another: the book as it is read.
   const text = useMemo(
@@ -201,6 +207,17 @@ export function BookStage({
     };
   }, [measure]);
 
+  // The footer's height is what the filmstrip steps the page down by, and it is
+  // not known until it lays out.
+  useEffect(() => {
+    const footer = footerRef.current;
+    if (!footer) return;
+    const observer = new ResizeObserver(() => setFooterHeight(footer.offsetHeight));
+    observer.observe(footer);
+    setFooterHeight(footer.offsetHeight);
+    return () => observer.disconnect();
+  }, [mobile]);
+
   const turn = useCallback(
     (delta: 1 | -1) => setPage((current) => Math.min(Math.max(current + delta, 0), pages - 1)),
     [pages],
@@ -223,6 +240,7 @@ export function BookStage({
    * React state changes once, on release. The drag writes the refs and repaints.
    */
   const tx = useRef(0);
+  const ty = useRef(0);
   const scale = useRef(1);
   const dragX = useRef(0);
   const dragActive = useRef(false);
@@ -254,17 +272,22 @@ export function BookStage({
   const paint = useCallback(() => {
     const flow = containerRef.current;
     if (!flow) return;
-    flow.style.transform = `translate3d(${tx.current}px, 0, 0) scale(${scale.current})`;
+    flow.style.transform = `translate3d(${tx.current}px, ${ty.current}px, 0) scale(${scale.current})`;
   }, []);
 
   const glide = useCallback(
-    (toX: number, toScale: number, duration: number) => {
+    (toX: number, toY: number, toScale: number, duration: number) => {
       cancelAnimation();
       const fromX = tx.current;
+      const fromY = ty.current;
       const fromScale = scale.current;
-      const still = Math.abs(toX - fromX) < 0.5 && Math.abs(toScale - fromScale) < 0.001;
+      const still =
+        Math.abs(toX - fromX) < 0.5 &&
+        Math.abs(toY - fromY) < 0.5 &&
+        Math.abs(toScale - fromScale) < 0.001;
       if (duration <= 0 || still || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
         tx.current = toX;
+        ty.current = toY;
         scale.current = toScale;
         paint();
         return;
@@ -277,6 +300,7 @@ export function BookStage({
         const t = Math.min(1, (now - started) / duration);
         const e = ease(t);
         tx.current = fromX + (toX - fromX) * e;
+        ty.current = fromY + (toY - fromY) * e;
         scale.current = fromScale + (toScale - fromScale) * e;
         paint();
         animation.current = t < 1 ? requestAnimationFrame(tick) : null;
@@ -287,6 +311,11 @@ export function BookStage({
   );
 
   const scaleTarget = mobile && chrome ? FILMSTRIP_SCALE : 1;
+  // The page is centred in the room between the two bars, not in the whole
+  // screen: the top bar is 3rem and the footer is its own height, so the page
+  // steps down by half the difference. Without this the bottom of the page sits
+  // under the footer on a notched phone.
+  const filmShift = mobile && footerHeight > 0 ? (TOP_OVERLAY - footerHeight) / 2 : 0;
 
   // The page moves at once: the most repeated action in a book should not make
   // the reader wait. A drag settles itself on release, so this stands down for
@@ -296,14 +325,19 @@ export function BookStage({
       settling.current = false;
       return;
     }
-    glide(centre(page, scale.current), scale.current, 0);
+    glide(centre(page, scale.current), ty.current, scale.current, 0);
   }, [page, width, gap, glide, centre]);
 
-  // The filmstrip opens and closes in place: the scale changes, the page stays
-  // centred, and the neighbours come in from the edges rather than a corner.
+  // The filmstrip opens and closes in place: the scale and the step down change
+  // together, so the page settles between the bars rather than into one.
   useLayoutEffect(() => {
-    glide(centre(currentPage.current, scaleTarget), scaleTarget, 220);
-  }, [scaleTarget, glide, centre]);
+    glide(
+      centre(currentPage.current, scaleTarget),
+      scaleTarget === 1 ? 0 : filmShift,
+      scaleTarget,
+      220,
+    );
+  }, [scaleTarget, filmShift, glide, centre]);
 
   // The page the reader was on when the filmstrip opened. Only on the open, not
   // on every page while it is open.
@@ -317,7 +351,7 @@ export function BookStage({
     // motion instead of the sync effect snapping there.
     settling.current = true;
     setPage(filmAnchor);
-    glide(centre(filmAnchor, scale.current), scale.current, 260);
+    glide(centre(filmAnchor, scale.current), ty.current, scale.current, 260);
   }
 
   function beginDrag() {
@@ -353,7 +387,7 @@ export function BookStage({
     const selection = window.getSelection();
     // A drag that was selecting text settles back to the page it started on.
     if (selection && !selection.isCollapsed) {
-      glide(centre(page, scale.current), scale.current, 200);
+      glide(centre(page, scale.current), ty.current, scale.current, 200);
       return;
     }
     const fast = Math.abs(velocityX) > 420;
@@ -363,11 +397,11 @@ export function BookStage({
       target = offsetX < 0 ? Math.min(page + 1, pages - 1) : Math.max(page - 1, 0);
     }
     if (target === page) {
-      glide(centre(page, scale.current), scale.current, 220);
+      glide(centre(page, scale.current), ty.current, scale.current, 220);
     } else {
       settling.current = true;
       setPage(target);
-      glide(centre(target, scale.current), scale.current, 260);
+      glide(centre(target, scale.current), ty.current, scale.current, 260);
     }
   }
 
@@ -475,11 +509,7 @@ export function BookStage({
   }, [percent, onProgress]);
 
   return (
-    <div
-      className="book-page relative flex min-h-0 flex-1 flex-col"
-      data-theme={appearance.theme === "system" ? undefined : appearance.theme}
-      data-filmstrip={mobile && chrome ? "" : undefined}
-    >
+    <div className="relative flex min-h-0 flex-1 flex-col">
       {/* The desktop's title bar. On a phone the book's name is in the chrome
           that slides over the page, and the page is just the page. */}
       {mobile ? null : (
@@ -533,9 +563,14 @@ export function BookStage({
       </header>
       )}
 
+      {/* The page is the themed surface: its paper, its canvas, its filmstrip
+          stripes. The chrome above and below is the app's, so it never wears the
+          book's colour. */}
       <motion.div
         ref={viewportRef}
-        className="relative min-h-0 flex-1"
+        className="book-page relative min-h-0 flex-1"
+        data-theme={appearance.theme === "system" ? undefined : appearance.theme}
+        data-filmstrip={mobile && chrome ? "" : undefined}
         // The page is paper under the finger: the pan moves it 1:1, and the
         // release settles it to the page it was headed for. `pan-y` leaves the
         // vertical scroll to the browser and keeps the sideways drag for the
@@ -590,7 +625,7 @@ export function BookStage({
           type="button"
           onClick={backToAnchor}
           aria-label={`Back to page ${filmAnchor + 1}`}
-          className="absolute bottom-[calc(env(safe-area-inset-bottom,0px)+6.75rem)] left-3 z-30 flex w-20 flex-col overflow-hidden rounded-[var(--radius-control)] border border-border bg-background text-left shadow-popover"
+          className="absolute bottom-[calc(env(safe-area-inset-bottom,0px)+6.75rem)] left-3 z-30 flex w-20 flex-col overflow-hidden rounded-[var(--radius-control)] border border-border bg-popover text-left shadow-popover"
         >
           <span aria-hidden className="flex flex-col gap-[3px] border-b border-border/60 p-2">
             <span className="h-px w-full rounded-full bg-foreground/15" />
@@ -606,6 +641,7 @@ export function BookStage({
 
       {mobile ? (
         <div
+          ref={footerRef}
           className={cn(
             "absolute inset-x-0 bottom-0 z-30 border-t border-border/60 bg-background/95 backdrop-blur transition-[transform,opacity] duration-200 ease-out",
             chrome ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-full opacity-0",

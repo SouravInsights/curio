@@ -935,6 +935,11 @@ mark.hl {
 .book-page[data-filmstrip] .book-flow {
   position: relative;
   background: hsl(var(--background));
+  /* The page is a card on the canvas: a hairline edge and one soft shadow, the
+     same lift the design system gives anything that floats. */
+  box-shadow:
+    0 0 0 1px hsl(var(--border) / 0.7),
+    0 12px 32px -10px rgb(0 0 0 / 0.55);
 }
 .book-page[data-filmstrip] .book-flow::before {
   content: "";
