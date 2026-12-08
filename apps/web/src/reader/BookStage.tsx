@@ -33,11 +33,14 @@ import { appearanceStyle, type Appearance } from "./ReaderAppearance";
  */
 
 /**
- * How much a page shrinks when the chrome is revealed. The pages either side
- * need to read as pages, not as slivers, so the zoom has to leave real room for
- * them; the current page keeps the room in the middle.
+ * How much a page shrinks when the chrome is revealed. The page keeps its text
+ * size, so the scale is what fits three pages on the screen: the one you are on
+ * and a real strip of the ones either side, not two slivers.
  */
-const FILMSTRIP_SCALE = 0.68;
+const FILMSTRIP_SCALE = 0.6;
+
+/** The canvas between two pages in the filmstrip, in page pixels. */
+const PAGE_GAP = 12;
 
 /** The top chrome's own height, below the safe area: `header-bar` is 3rem. */
 const TOP_OVERLAY = 48;
@@ -106,6 +109,7 @@ export function BookStage({
   const [width, setWidth] = useState(0);
   const [gap, setGap] = useState(56);
   const [pad, setPad] = useState(0);
+  const [inset, setInset] = useState(0);
   const [starts, setStarts] = useState<number[]>([]);
   const [contentsOpen, setContentsOpen] = useState(false);
   // Where the reader was when the filmstrip opened. The pages either side are for
@@ -152,7 +156,13 @@ export function BookStage({
     const twoUp = appearance.columns === "two" && inner >= fontSize * 34;
     const perPage = twoUp ? 2 : 1;
     const pageWidth = twoUp ? inner : Math.min(inner, fontSize * 34);
-    const gutter = Math.round(pageWidth * 0.07);
+    // On a phone the page is a card, not the screen: the paper runs past the
+    // text column on both sides, so the type never touches the page's edge. The
+    // gutter then has to hold both insets plus the canvas between two pages, or
+    // the cards would overlap.
+    const pageInset = viewport.clientWidth < 768 ? margin : 0;
+    const gutter =
+      pageInset > 0 ? pageInset * 2 + PAGE_GAP : Math.round(pageWidth * 0.07);
     const column = Math.floor((pageWidth - (perPage - 1) * gutter) / perPage);
     flow.style.width = `${pageWidth}px`;
     flow.style.columnWidth = `${column}px`;
@@ -160,6 +170,7 @@ export function BookStage({
 
     const columns = Math.max(1, Math.round((flow.scrollWidth + gutter) / (column + gutter)));
     setPad(margin);
+    setInset(pageInset);
     setWidth(pageWidth);
     setGap(gutter);
     setPages(Math.max(1, Math.ceil(columns / perPage)));
@@ -574,8 +585,10 @@ export function BookStage({
         // The page is paper under the finger: the pan moves it 1:1, and the
         // release settles it to the page it was headed for. `pan-y` leaves the
         // vertical scroll to the browser and keeps the sideways drag for the
-        // page, so one gesture never means both.
-        style={{ paddingInline: pad, touchAction: "pan-y" }}
+        // page, so one gesture never means both. The margin lives on the flow,
+        // not here: this box has to reach the screen's edge for the pages
+        // either side to bleed past it in the filmstrip.
+        style={{ touchAction: "pan-y" }}
         onClick={onSurfaceTap}
         onPanStart={() => beginDrag()}
         onPan={(_event, info) => moveDrag(info.offset.x)}
@@ -593,9 +606,11 @@ export function BookStage({
               {
                 ...appearanceStyle(appearance),
                 willChange: "transform",
-                "--page-column": `${width}px`,
+                "--page-column": `${width + inset * 2}px`,
                 "--page-step": `${width + gap}px`,
                 "--strip-width": `${pages * (width + gap)}px`,
+                "--page-inset": `${inset}px`,
+                marginInline: pad,
               } as React.CSSProperties
             }
           >
@@ -615,29 +630,26 @@ export function BookStage({
           hidden={focus && edge !== "right"}
           onClick={() => turn(1)}
         />
-      </motion.div>
 
-      {/* Browsing the pages either side is not a move. Once the reader has
-          scrubbed away from where they were, this puts the page back — the way
-          Kindle's "Back to" thumbnail does. */}
-      {mobile && chrome && page !== filmAnchor ? (
-        <button
-          type="button"
-          onClick={backToAnchor}
-          aria-label={`Back to page ${filmAnchor + 1}`}
-          className="absolute bottom-[calc(env(safe-area-inset-bottom,0px)+6.75rem)] left-3 z-30 flex w-20 flex-col overflow-hidden rounded-[var(--radius-control)] border border-border bg-popover text-left shadow-popover"
-        >
-          <span aria-hidden className="flex flex-col gap-[3px] border-b border-border/60 p-2">
-            <span className="h-px w-full rounded-full bg-foreground/15" />
-            <span className="h-px w-4/5 rounded-full bg-foreground/15" />
-            <span className="h-px w-full rounded-full bg-foreground/15" />
-            <span className="h-px w-3/5 rounded-full bg-foreground/15" />
-          </span>
-          <span className="px-2 py-1.5 text-center type-caption font-medium text-foreground">
-            Back to {filmAnchor + 1}
-          </span>
-        </button>
-      ) : null}
+        {/* Browsing the pages either side is not a move. Once the reader has
+            scrubbed away from where they were, this puts the page back — the way
+            Kindle's "Back to" page is a little page you can press. It is set in
+            the book's own paper, so it belongs to the book rather than to the
+            chrome. */}
+        {chrome && page !== filmAnchor ? (
+          <button
+            type="button"
+            onClick={backToAnchor}
+            aria-label={`Back to page ${filmAnchor + 1}`}
+            className="absolute bottom-[calc(env(safe-area-inset-bottom,0px)+7.75rem)] left-3 z-30 flex h-[112px] w-[82px] flex-col items-center justify-center gap-1 overflow-hidden rounded-[3px] border border-border bg-background text-center shadow-float"
+          >
+            <span className="type-label tracking-[0.14em]">Back to</span>
+            <span className="font-reading text-[30px] leading-none tabular-nums text-foreground">
+              {filmAnchor + 1}
+            </span>
+          </button>
+        ) : null}
+      </motion.div>
 
       {mobile ? (
         <div
@@ -647,15 +659,17 @@ export function BookStage({
             chrome ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-full opacity-0",
           )}
         >
-          <div className="px-4 pt-2.5">
-            <p className="truncate text-center type-caption text-muted-foreground">
+          <div className="px-6 pt-3">
+            <p className="truncate text-center text-[12.5px] leading-tight text-muted-foreground">
               {current?.title || doc.title || doc.externalId}
             </p>
-            <p className="text-center type-caption tabular-nums text-faint-foreground">
-              Page {page + 1} of {pages} · {percent}%
+            <p className="mt-[3px] text-center text-[13.5px] leading-tight tabular-nums text-foreground">
+              Page {page + 1} of {pages}
+              <span className="px-1.5 text-faint-foreground">·</span>
+              {percent}%
             </p>
           </div>
-          <div className="relative px-4 pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)] pt-2">
+          <div className="relative px-4 pb-[calc(env(safe-area-inset-bottom,0px)+0.875rem)] pt-3.5">
             <input
               type="range"
               min={0}
@@ -665,13 +679,13 @@ export function BookStage({
               aria-label="Page"
               className="book-slider h-1 w-full cursor-pointer appearance-none rounded-full bg-border"
             />
-            {/* One dot per chapter, so the scrubber shows where the chapters
+            {/* One tick per chapter, so the scrubber shows where the chapters
                 are, not just how far the page is. */}
-            <span aria-hidden className="pointer-events-none absolute inset-x-4 top-2 h-1">
+            <span aria-hidden className="pointer-events-none absolute inset-x-4 top-3.5 h-1">
               {starts.map((start, index) => (
                 <span
                   key={`${start}-${index}`}
-                  className="absolute top-1/2 h-[3px] w-[3px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground/30"
+                  className="absolute top-1/2 h-[3px] w-[3px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground/25"
                   style={{ left: `${pages > 1 ? (start / (pages - 1)) * 100 : 0}%` }}
                 />
               ))}

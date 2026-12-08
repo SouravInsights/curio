@@ -180,15 +180,19 @@ bars, off the screen until asked for.
   right thirds turn the page. The edges stay for turning, the middle is the
   chrome, the way a native reader works. A tap on a link, a mark or a live
   selection is none of those.
-- **The filmstrip.** When the chrome is in, a book's page scales to 74% and the
-  pages either side peek past it — where you have been and where you are going,
-  without leaving the page. The scale's origin is the page's own centre, so it
-  never drags the page off to one side.
+- **The filmstrip.** When the chrome is in, a book's page scales to 60% and the
+  pages either side bleed past the screen's edges — where you have been and
+  where you are going, without leaving the page. The scale's origin is the
+  page's own centre, so it never drags the page off to one side. The surface
+  behind the pages is `--reader-canvas`: neutral, darker than any paper, and
+  never a shade of the book's theme.
 - **The scrubber.** The bottom bar carries the chapter, the page count and the
   slider for a book; for an article it is a read-out of how far down the piece
   the reader is. The scroll is the article's control.
-- **Less air.** A phone caps a book's margins at 6% a side and drops the page's
-  top and bottom padding, so the text gets the width the display has.
+- **The page is a page.** On a phone the paper runs past the text column by the
+  margin setting (capped at 6% a side) and keeps its own top and bottom air, so
+  type never touches the paper's edge. Two pages are separated by a gutter of
+  canvas, and their edges carry a hairline so each reads as a sheet.
 
 ## Primitives
 

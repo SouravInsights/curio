@@ -63,6 +63,10 @@
      accent: a coloured rule reads as a link, and this is a note in the margin.
      Half the foreground, so it holds on both themes. */
   --reader-highlight: #1c1c1e80;
+  /* The book's canvas: the surface a page rests on in the filmstrip. Neutral,
+     never a shade of the paper — the page is the only tinted thing on screen.
+     Light enough to separate a white page, dark enough to separate sepia. */
+  --reader-canvas: 240 4% 92%;
 }
 
 .dark {
@@ -106,6 +110,8 @@
   --danger: #ff6b6b;
   --brand: #5b8cff;
   --reader-highlight: #f2f2f780;
+  /* Darker than every paper, so a dark page still reads as a page. */
+  --reader-canvas: 240 4% 4%;
 }
 
 :root {

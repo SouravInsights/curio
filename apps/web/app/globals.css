@@ -866,7 +866,11 @@ mark.hl {
   color: hsl(var(--foreground));
   /* The surface a page sits on in the filmstrip. A step away from the paper, so
      a page reads as a card on a canvas rather than as the whole screen. */
-  --canvas: var(--muted);
+  --canvas: var(--reader-canvas);
+  /* How far the paper extends past the text column on each side. A page is a
+     page, not a text box: the type never touches its own edge. */
+  --page-inset: 0px;
+  --page-edge: rgb(0 0 0 / 0.16);
 }
 
 /* The book's paper is the app's own tokens, so the prose follows with no rule
@@ -877,7 +881,6 @@ mark.hl {
   --muted-foreground: 0 0% 42%;
   --faint-foreground: 0 0% 58%;
   --border: 0 0% 88%;
-  --canvas: 0 0% 86%;
 }
 .book-page[data-theme="sepia"] {
   --background: 39 48% 89%;
@@ -885,7 +888,6 @@ mark.hl {
   --muted-foreground: 32 18% 38%;
   --faint-foreground: 32 14% 52%;
   --border: 34 24% 78%;
-  --canvas: 28 16% 13%;
 }
 .book-page[data-theme="dark"] {
   --background: 0 0% 9%;
@@ -893,7 +895,6 @@ mark.hl {
   --muted-foreground: 40 8% 60%;
   --faint-foreground: 40 8% 48%;
   --border: 40 8% 22%;
-  --canvas: 0 0% 4%;
 }
 
 .book-page {
@@ -934,28 +935,28 @@ mark.hl {
 }
 .book-page[data-filmstrip] .book-flow {
   position: relative;
-  background: hsl(var(--background));
-  /* The page is a card on the canvas: a hairline edge and one soft shadow, the
-     same lift the design system gives anything that floats. */
-  box-shadow:
-    0 0 0 1px hsl(var(--border) / 0.7),
-    0 12px 32px -10px rgb(0 0 0 / 0.55);
+  background: transparent;
 }
+/* The paper is painted per page, so every page is a card — the one in the
+   middle and the two peeking past its edges. Each card is the text column plus
+   the page's inset on both sides, and bleeds past the screen edge the way a
+   real page in a stack does. The hairline is the paper's own edge; the canvas
+   between cards is the only gap. */
 .book-page[data-filmstrip] .book-flow::before {
   content: "";
   position: absolute;
   top: 0;
   bottom: 0;
-  left: 0;
-  width: var(--strip-width, 0px);
+  left: calc(-1 * var(--page-inset, 0px));
+  width: calc(var(--strip-width, 0px) + 2 * var(--page-inset, 0px));
   z-index: -1;
   pointer-events: none;
   background-image: repeating-linear-gradient(
     to right,
-    hsl(var(--background)) 0,
-    hsl(var(--background)) var(--page-column, 0px),
-    transparent var(--page-column, 0px),
-    transparent var(--page-step, 0px)
+    var(--page-edge) 0 1px,
+    hsl(var(--background)) 1px calc(var(--page-column, 0px) - 1px),
+    var(--page-edge) calc(var(--page-column, 0px) - 1px) var(--page-column, 0px),
+    transparent var(--page-column, 0px) var(--page-step, 0px)
   );
 }
 
@@ -966,7 +967,10 @@ mark.hl {
  */
 @media (max-width: 767px) {
   .book-flow {
-    padding-block: 1.25rem;
+    padding-block: 2.5rem;
+  }
+  .book-page {
+    --page-edge: rgb(0 0 0 / 0.22);
   }
 }
 
