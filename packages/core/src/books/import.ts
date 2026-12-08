@@ -37,12 +37,16 @@ export async function importBook(
   const found = chaptersFromMarkdown(markdown);
   const title = found[0]?.title || input.title || "Book";
   const chapters = cleanChapters(found, title);
+  // The book is the file, not the text we made of it. Hashing the markdown
+  // meant a converter or cleanup change rewrote every book's identity, so the
+  // same book arrived again as a second one. The bytes never move.
+  const file = createHash("sha256").update(input.bytes).digest("hex");
   const hash = createHash("sha256").update(markdown).digest("hex");
   const words = countWords(markdown);
 
   const { id, created } = await addDocument(libraryId, {
     kind: "book",
-    externalId: `book:${hash}`,
+    externalId: `book:${file}`,
     title,
     author: input.author,
     markdown,
