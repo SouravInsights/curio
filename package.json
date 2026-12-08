@@ -25,6 +25,7 @@
     "@changesets/cli": "^3.1.0",
     "@neon/config": "^1.14.8",
     "@neon/env": "^2.1.11",
+    "kill-port": "^2.0.1",
     "oxfmt": "^0.79.0",
     "oxlint": "^1.94.0",
     "tsx": "^4.19.3",

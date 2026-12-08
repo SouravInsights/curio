@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --port 3000",
+    "dev": "kill-port 3000 && next dev --port 3000",
     "build": "fumadocs-mdx && bun scripts/build.mjs",
     "start": "next start --port 3000",
     "postinstall": "fumadocs-mdx",

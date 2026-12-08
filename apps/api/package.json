@@ -5,7 +5,7 @@
   "type": "module",
   "description": "The Fastify server: agent, retrieval, MCP.",
   "scripts": {
-    "dev": "bun --watch src/server.ts",
+    "dev": "kill-port ${PORT:-8787} && bun --watch src/server.ts",
     "start": "tsx src/server.ts",
     "typecheck": "tsc --noEmit"
   },
