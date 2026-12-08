@@ -2,8 +2,9 @@ import type { FastifyPluginAsyncTypebox } from "@fastify/type-provider-typebox";
 import { Type } from "@sinclair/typebox";
 import { createError } from "evlog";
 import { useLogger } from "evlog/fastify";
-import { listLibrary } from "@curio/core/documents/library";
+import { getDocument, listLibrary } from "@curio/core/documents/library";
 import { getDocumentForReader, getDocumentMarkdown } from "@curio/core/documents/reader";
+import { listSections } from "@curio/core/books/sections";
 import { applyDocumentPatch } from "@curio/core/documents/sync";
 import { upsertAnnotation, type AnnotationInput } from "@curio/core/annotations/marks";
 import { connectionsFor } from "@curio/core/annotations/connections";
@@ -199,6 +200,40 @@ const documents: FastifyPluginAsyncTypebox = async (fastify) => {
       }
       useLogger().set({ document: { id, cached: false } });
       return { data: { markdown: row.markdown } };
+    },
+  );
+
+  fastify.get(
+    "/documents/:id/sections",
+    {
+      preHandler: fastify.requireAuth,
+      schema: {
+        tags: ["documents"],
+        summary: "A book's chapters",
+        description:
+          "A book is read chapter by chapter. Each chapter carries its title and " +
+          "the lines it covers in the book's markdown, and the reader shows one " +
+          "at a time. Empty for anything that is not a book.",
+        security: [{ bearerAuth: [] }],
+        params: IdParams,
+        response: { ...commonErrors, 200: Type.Any() },
+      },
+    },
+    async (request) => {
+      const { scope } = authOf(request);
+      const { id } = request.params;
+      const doc = await getDocument(scope, id);
+      if (!doc) {
+        throw createError({
+          status: 404,
+          message: "not found",
+          why: "No document with that id in this library",
+          fix: "List the library and use one of its ids.",
+        });
+      }
+      const data = await listSections(id);
+      useLogger().set({ document: { id, sections: data.length } });
+      return { data };
     },
   );
 

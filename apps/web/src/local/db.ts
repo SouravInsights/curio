@@ -153,5 +153,3 @@ export async function dbExists(userId: string): Promise<boolean> {
 
 export const META_CURSOR = "sync.cursor";
 export const META_ITEMS_CURSOR = "sync.items.cursor";
-/** When this device last did the full-pull reconcile that drops orphaned rows. */
-export const META_RECONCILED_AT = "sync.reconciled.at";

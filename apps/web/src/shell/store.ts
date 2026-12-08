@@ -20,7 +20,7 @@ const APPEARANCE_KEY = "curio-appearance";
  * Bumped when a default changes. A stored appearance below the current version
  * may be the old default rather than a choice, and is read as one.
  */
-const APPEARANCE_VERSION = 2;
+const APPEARANCE_VERSION = 4;
 const LAST_DOC_KEY = "curio-last-document";
 const LAST_CHAT_KEY = "curio-last-chat";
 const READER_HIGHLIGHTS_KEY = "curio-reader-highlights";
@@ -43,12 +43,18 @@ function storedAppearance(): Appearance {
   try {
     const raw = localStorage.getItem(APPEARANCE_KEY);
     if (!raw) return APPEARANCE_DEFAULT;
-    const { v, font, ...rest } = JSON.parse(raw) as Partial<Appearance> & { v?: number };
+    const { v, font, theme, ...rest } = JSON.parse(raw) as Partial<Appearance> & {
+      v?: number;
+    };
     // The whole appearance is written on mount, so a reader who never opened the
-    // control still has a value on disk. Everything written before v2 was written
-    // under the serif default, so that stored font is not a choice and is dropped
-    // once. Size and width were always theirs, and are kept.
-    const chosen = v === APPEARANCE_VERSION && font ? { font } : {};
+    // control still has a value on disk. A field is read as a choice only when
+    // it was stored at or after the version that changed its default; otherwise
+    // it is the old default and is dropped. Size and width were always theirs.
+    const version = v ?? 0;
+    const chosen = {
+      ...(version >= 2 && font ? { font } : {}),
+      ...(version >= 4 && theme ? { theme } : {}),
+    };
     return { ...APPEARANCE_DEFAULT, ...rest, ...chosen };
   } catch {
     return APPEARANCE_DEFAULT;
@@ -110,6 +116,10 @@ export interface UiState {
   filter: string | undefined;
   setFilter: Dispatch<SetStateAction<string | undefined>>;
 
+  /** Kind of reading: books, articles, and the rest. Undefined is all of them. */
+  kind: string | undefined;
+  setKind: Dispatch<SetStateAction<string | undefined>>;
+
   /** Browse-by-topic on the Topics surface. Empty means the index. */
   browse: { topic?: string };
   setBrowse: Dispatch<SetStateAction<{ topic?: string }>>;
@@ -139,6 +149,7 @@ export function useUiState(): UiState {
     typeof window === "undefined" ? null : storedChat(),
   );
   const [filter, setFilter] = useState<string | undefined>(undefined);
+  const [kind, setKind] = useState<string | undefined>(undefined);
   const [browse, setBrowse] = useState<{ topic?: string }>({});
   const [query, setQuery] = useState("");
   const [appearance, setAppearance] = useState<Appearance>(() =>
@@ -197,6 +208,8 @@ export function useUiState(): UiState {
     setCurioThreadId,
     filter,
     setFilter,
+    kind,
+    setKind,
     browse,
     setBrowse,
     query,

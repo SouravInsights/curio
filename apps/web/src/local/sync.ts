@@ -3,7 +3,6 @@ import { syncPush, syncPullAnnotations, syncPullDocuments } from "@/data/api";
 import {
   META_CURSOR,
   META_ITEMS_CURSOR,
-  META_RECONCILED_AT,
   type CurioDb,
   type LocalAnnotation,
   type LocalItem,
@@ -55,17 +54,6 @@ export class SyncEngine {
    */
   private static readonly BACKGROUND_GAP_MS = 15_000;
 
-  /**
-   * How long a full reconcile may go stale before the next pass runs one.
-   *
-   * The cursor feed is the fast path, and it is complete as long as every change
-   * moves `updated_at` and nothing is ever hard-deleted. This is the backstop
-   * for when that is not true — a row removed from the database by hand, a
-   * restore, a bug. A day is the most a device can be wrong before it heals
-   * itself with no one asked to do anything.
-   */
-  private static readonly RECONCILE_AFTER_MS = 24 * 60 * 60 * 1000;
-
   constructor(private readonly db: CurioDb) {}
 
   /** A write happened — flush soon. Cheap to call on every keystroke. */
@@ -75,11 +63,16 @@ export class SyncEngine {
 
   start(): void {
     if (this.timer) return;
-    void this.heal();
+    // Opening the app is the one moment a device has to check itself against
+    // the server completely, and it is cheap: a full pull is a page of
+    // metadata, not a page of text. It is also the only thing that can repair a
+    // row the server no longer has, because a cursor feed cannot report a row
+    // that is gone. So the reconcile belongs to every open, not to a timer.
+    void this.resync();
     this.timer = setInterval(() => this.backgroundRun(), 30_000);
     // A long-lived window (an installed app left open) never remounts, so the
-    // reconcile needs its own clock.
-    this.reconcileTimer = setInterval(() => void this.heal(), 60 * 60 * 1000);
+    // reconcile needs its own clock too.
+    this.reconcileTimer = setInterval(() => void this.resync(), 60 * 60 * 1000);
     window.addEventListener("online", this.onOnline);
     window.addEventListener("focus", this.onOnline);
     document.addEventListener("visibilitychange", this.onVisible);
@@ -107,30 +100,18 @@ export class SyncEngine {
   }
 
   /**
-   * Run a full reconcile when the last one is old enough, otherwise the normal
-   * pass. Runs on start and hourly, so a device heals without being asked.
-   */
-  private async heal(): Promise<void> {
-    const last = Number((await this.meta(META_RECONCILED_AT)) ?? 0);
-    if (last && Date.now() - last < SyncEngine.RECONCILE_AFTER_MS) {
-      this.backgroundRun();
-      return;
-    }
-    await this.resync();
-  }
-
-  /**
    * Throw the cursors away and pull from the beginning, deleting local rows the
    * server no longer has. The recovery move for a device that fell behind, and
    * the repair for a row the cursor could not report. The outbox is untouched,
    * so unsent writes survive.
    */
   async resync(): Promise<void> {
+    // The flag is what makes a pull start from the beginning. The cursors are
+    // deliberately left alone: clearing them here would race a pass already in
+    // flight, and a pull that reads a cursor mid-reconcile prunes against a
+    // partial view, which deletes rows that are perfectly good.
     this.reconcile = true;
-    await this.setMeta(META_CURSOR, null);
-    await this.setMeta(META_ITEMS_CURSOR, null);
     await this.run();
-    await this.setMeta(META_RECONCILED_AT, String(Date.now()));
   }
 
   private backgroundRun(): void {
@@ -315,29 +296,44 @@ export class SyncEngine {
   /** Walk the annotation cursor forward until the server has nothing newer. */
   async pullAnnotations(reconcile = false): Promise<void> {
     const seen = reconcile ? new Set<string>() : null;
-    let cursor = await this.meta(META_CURSOR);
+    let cursor = reconcile ? null : await this.meta(META_CURSOR);
+    let complete = false;
     for (let page = 0; page < PULL_PAGE_LIMIT; page++) {
       const result = await syncPullAnnotations(cursor);
       await this.apply(result.annotations, seen);
       cursor = result.cursor;
       await this.setMeta(META_CURSOR, cursor);
-      if (!result.hasMore) break;
+      if (!result.hasMore) {
+        complete = true;
+        break;
+      }
     }
-    if (seen) await this.deleteMissingMarks(seen);
+    // Only a walk that reached the end knows what is absent. A walk cut short
+    // has seen a prefix, and pruning against a prefix deletes live rows.
+    if (seen && complete) await this.deleteMissingMarks(seen);
   }
 
   /** Walk the document cursor. The library list is what lands. */
   async pullDocuments(reconcile = false): Promise<void> {
     const seen = reconcile ? new Set<number>() : null;
-    let cursor = await this.meta(META_ITEMS_CURSOR);
+    // A reconcile must walk from the beginning: its whole purpose is to find
+    // the rows a cursor cannot show it, and starting from the cursor would hide
+    // exactly the ones it is looking for.
+    let cursor = reconcile ? null : await this.meta(META_ITEMS_CURSOR);
+    let complete = false;
     for (let page = 0; page < PULL_PAGE_LIMIT; page++) {
       const result = await syncPullDocuments(cursor);
       await this.applyItems(result.documents, seen);
       cursor = result.cursor;
       await this.setMeta(META_ITEMS_CURSOR, cursor);
-      if (!result.hasMore) break;
+      if (!result.hasMore) {
+        complete = true;
+        break;
+      }
     }
-    if (seen) await this.deleteMissing(seen);
+    // A prune is only sound at the end of a full walk. Stopping partway through
+    // means everything past the stopping point looks missing, and would be.
+    if (seen && complete) await this.deleteMissing(seen);
   }
 
   /**

@@ -38,8 +38,8 @@ import { user } from "./auth-schema";
 /**
  * The reading plan: the agent's own daily pick, written on a schedule instead of
  * asked for. One thing to read, one thing to remember, each with the reason this
- * reader is getting it. The two halves are pointers, not prose, so the app can
- * open the exact document and the exact mark.
+ * reader is getting it. Each half names a document and, for the highlight, a
+ * mark, so the app opens exactly that.
  */
 export interface ReadingPlan {
   /** One or two sentences to the reader. The nudge, not a report. */
@@ -175,6 +175,12 @@ export const documents = pgTable(
     markdown: text("markdown"),
     wordCount: integer("word_count"),
     contentHash: text("content_hash"),
+    /**
+     * The converter that produced `markdown`, when the text came from a file.
+     * The hash says the text changed; this says what changed it. Null for a page
+     * we fetched ourselves.
+     */
+    converterVersion: text("converter_version"),
     readStatus: text("read_status").notNull().default("pending"),
 
     // understand — describe
@@ -289,6 +295,39 @@ export const passages = pgTable(
     index("passages_embedding_hnsw_idx").using("hnsw", table.embedding.op("vector_cosine_ops")),
     index("passages_fts_idx").using("gin", sql`to_tsvector('english', ${table.content})`),
   ],
+);
+
+// ── book sections ─────────────────────────────────────────────────────────────
+
+/**
+ * A book's chapters.
+ *
+ * A book is one document with many chapters. Each row records one chapter: its
+ * title, its order, and the lines it covers. The text is not stored here; it is
+ * part of the book's markdown, and the row says which lines are the chapter. So
+ * the book's text is stored once, and search, export and line citations work on
+ * a book the same as on an article.
+ *
+ * The reader lists the chapters and shows one at a time. `start_line` and
+ * `end_line` are 1-based and include both ends, the same unit passages and
+ * annotations use, so a citation opens the chapter it lands in.
+ */
+export const bookSections = pgTable(
+  "book_sections",
+  {
+    id: bigint("id", { mode: "number" }).generatedAlwaysAsIdentity().primaryKey(),
+    documentId: bigint("document_id", { mode: "number" })
+      .notNull()
+      .references(() => documents.id, { onDelete: "cascade" }),
+    /** The chapter's place in the book, zero-based. */
+    idx: smallint("idx").notNull(),
+    /** The heading text, without the marker. Empty for front matter. */
+    title: text("title").notNull().default(""),
+    startLine: integer("start_line").notNull().default(0),
+    endLine: integer("end_line").notNull().default(0),
+    wordCount: integer("word_count").notNull().default(0),
+  },
+  (table) => [unique("book_sections_document_idx_unique").on(table.documentId, table.idx)],
 );
 
 // ── annotations ───────────────────────────────────────────────────────────────

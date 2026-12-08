@@ -71,6 +71,23 @@ export interface LibraryItem {
   addedAt: string;
 }
 
+/** A book's chapter: its title, its order, and the lines it covers. */
+export interface BookSection {
+  idx: number;
+  title: string;
+  startLine: number;
+  endLine: number;
+  wordCount: number;
+}
+
+/** What importing a book file answers with. */
+export interface ImportedBook {
+  id: number;
+  created: boolean;
+  chapters: number;
+  words: number;
+}
+
 export interface Annotation {
   /** The mark's durable identity — client-minted, the name every surface uses. */
   clientId: string;

@@ -1,4 +1,5 @@
 import { getEncoding } from "js-tiktoken";
+import { lineOf } from "@curio/core/platform/text";
 
 /**
  * chunk — split markdown into embedding-sized passages, with offsets.
@@ -56,12 +57,6 @@ interface Piece {
 }
 
 /** 1-based line for a character offset. */
-export function lineOf(markdown: string, offset: number): number {
-  let line = 1;
-  const end = Math.min(offset, markdown.length);
-  for (let i = 0; i < end; i++) if (markdown.charCodeAt(i) === 10) line++;
-  return line;
-}
 
 /** Walk markdown into prose blocks and code fences, tracking headings and offsets. */
 function blocksOf(markdown: string): Block[] {

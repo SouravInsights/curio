@@ -12,3 +12,21 @@ export function slugify(text: string): string {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 }
+
+/** The 1-based line a character offset falls on. */
+export function lineOf(text: string, offset: number): number {
+  let line = 1;
+  const end = Math.min(offset, text.length);
+  for (let i = 0; i < end; i++) if (text.charCodeAt(i) === 10) line++;
+  return line;
+}
+
+/** How many words a passage of text holds. */
+export function countWords(text: string): number {
+  return text.split(/\s+/).filter(Boolean).length;
+}
+
+/** The lines from `startLine` to `endLine`, both 1-based and inclusive. */
+export function sliceLines(text: string, startLine: number, endLine: number): string {
+  return text.split("\n").slice(startLine - 1, endLine).join("\n");
+}

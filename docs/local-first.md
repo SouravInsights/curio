@@ -189,11 +189,16 @@ the server no longer has:
    (`0022_sync_touch_updated_at`) sets it on every update to `documents` and
    `annotations` too, so the rule holds even for a write that forgets, a manual
    edit, or a future endpoint.
-3. **A device reconciles on a schedule.** The first two rules keep the feed
-   complete; this is the backstop for when they are broken anyway — a restore, a
-   row removed by hand, a bug. Once a day the client pulls everything and deletes
-   any local row the server did not return, so staleness repairs itself with no
-   one asked to do anything.
+3. **A device reconciles on open.** The first two rules keep the feed complete;
+   this is the backstop for when they are broken anyway — a restore, a row
+   removed by hand, a bug. Opening the app pulls everything from the beginning
+   and deletes any local row the server did not return, so a stale row repairs
+   itself the moment the reader opens the app: no one is asked to do anything,
+   and there is no window in which the library is quietly wrong. A full pull is
+   a page of metadata, not a page of text, so it is cheap enough to do every
+   time. Two things keep it safe: it walks from the beginning and not from the
+   cursor, because pruning against a prefix deletes live rows; and it prunes
+   only after a walk that reached the end, for the same reason.
 
 Boot order is "render from disk, verify in the background", not the conventional
 "authenticate, then fetch, then render":

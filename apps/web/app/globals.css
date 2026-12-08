@@ -540,6 +540,100 @@ mark.hl {
   }
 }
 
+/*
+ * A book: the same column, a different setting.
+ *
+ * A novel is set, not laid out. Paragraphs are indented and run on instead of
+ * spaced, the chapter opens with its title, and the type is a touch larger and
+ * looser than an article's, because it is read for hours at a time.
+ */
+
+/* The book's title is a label here; the chapter is the page. */
+.reader-prose[data-book] .reader-title {
+  font-size: var(--text-title);
+}
+
+/* The chapter opener: the title, a short rule, then the text. Each chapter
+   starts at the top of a fresh column, the way a book starts a chapter. */
+.reader-prose[data-book] [data-reader] > h1 {
+  margin: 0 0 3rem;
+  font-size: clamp(1.7rem, 1.3rem + 1.7vw, 2.4rem);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.012em;
+  text-align: center;
+  text-wrap: balance;
+  break-inside: avoid;
+}
+.reader-prose[data-book] [data-reader] > h1:not(:first-child) {
+  break-before: column;
+  margin-top: 0;
+  padding-top: 1rem;
+}
+.reader-prose[data-book] [data-reader] > h1::after {
+  content: "";
+  display: block;
+  width: 2.5rem;
+  height: 1px;
+  margin: 1.75rem auto 0;
+  background: hsl(var(--border));
+}
+
+/* Paragraphs run on, each starting with an indent. */
+.reader-prose[data-book] [data-reader] :where(p) {
+  margin-block: 0;
+  text-indent: 1.35em;
+}
+/* The chapter's first paragraph, and the first after any block, starts flush. */
+.reader-prose[data-book] [data-reader] > :where(p):first-child,
+.reader-prose[data-book] [data-reader] :where(h1, h2, h3, h4, h5, h6, blockquote, ul, ol, pre) + p,
+.reader-prose[data-book] [data-reader] :where(.reader-table, figure, hr) + p {
+  text-indent: 0;
+}
+
+/* A heading inside a chapter keeps the book's rhythm, not the article's. */
+.reader-prose[data-book] [data-reader] :where(h2, h3, h4) {
+  margin-block: 2.75rem 1rem;
+  font-size: 1.05em;
+  font-weight: 600;
+}
+
+/* A break between scenes is three quiet stars, not a rule. */
+.reader-prose[data-book] [data-reader] :where(hr) {
+  width: auto;
+  margin-block: 2.5rem;
+  border: 0;
+}
+.reader-prose[data-book] [data-reader] :where(hr)::after {
+  content: "* * *";
+  display: block;
+  text-align: center;
+  letter-spacing: 0.6em;
+  text-indent: 0.6em;
+  font-size: 0.8rem;
+  color: hsl(var(--faint-foreground));
+}
+
+/* A chapter arrives rather than appears. */
+.book-chapter {
+  animation: book-arrive 240ms ease-out both;
+}
+@keyframes book-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .book-chapter {
+    animation: none;
+  }
+}
+
 /* The drifting suggestion lanes fade at both edges, so a chip never reads as
    cut off — it reads as still arriving. */
 .suggestions-fade {
@@ -757,4 +851,65 @@ mark.hl {
 }
 #nd-page .prose :where(th, td):last-child {
   padding-inline-end: 0.875rem;
+}
+
+/*
+ * A book's page.
+ *
+ * A book is not a column of text that scrolls; it is a page you turn. The
+ * chapter is set into columns that fill the page's height, and one column (or
+ * two on a wide screen) shows at a time. `--page-gap` is set from the reading
+ * area, so the columns are exactly the page.
+ */
+.book-page {
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+}
+
+/* The book's paper is the app's own tokens, so the prose follows with no rule
+   of its own. */
+.book-page[data-theme="light"] {
+  --background: 0 0% 100%;
+  --foreground: 0 0% 10%;
+  --muted-foreground: 0 0% 42%;
+  --faint-foreground: 0 0% 58%;
+  --border: 0 0% 88%;
+}
+.book-page[data-theme="sepia"] {
+  --background: 39 48% 89%;
+  --foreground: 32 28% 20%;
+  --muted-foreground: 32 18% 38%;
+  --faint-foreground: 32 14% 52%;
+  --border: 34 24% 78%;
+}
+.book-page[data-theme="dark"] {
+  --background: 0 0% 9%;
+  --foreground: 40 8% 84%;
+  --muted-foreground: 40 8% 60%;
+  --faint-foreground: 40 8% 48%;
+  --border: 40 8% 22%;
+}
+
+.book-page {
+  --page-gap: 4rem;
+}
+
+.book-viewport {
+  overflow: hidden;
+  scrollbar-width: none;
+}
+.book-viewport::-webkit-scrollbar {
+  display: none;
+}
+.book-flow {
+  height: 100%;
+  column-fill: auto;
+  column-gap: var(--page-gap);
+  /* The page's own top and bottom margins: text never touches the edge. */
+  padding-block: 2.75rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .book-flow {
+    transition: none;
+  }
 }

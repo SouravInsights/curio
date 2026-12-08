@@ -24,3 +24,9 @@ docs/how-is-linear-so-fast-a-technical-breakdown.md
 apps/web/.source
 .vercel
 .env*
+
+docs/plugin-docs/
+docs/temp/
+
+# Local test material, never committed.
+fixtures/

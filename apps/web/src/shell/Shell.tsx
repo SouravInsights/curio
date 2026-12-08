@@ -76,7 +76,7 @@ import { SHORTCUTS, keyFor, type ShortcutId } from "@/shell/shortcuts";
 import { SignIn } from "./SignIn";
 import { useQueryClient } from "@tanstack/react-query";
 import { useUiState } from "@/shell/store";
-import { useAddLink, useMe, useReaderHighlights, useSearchResults } from "@/data/queries";
+import { useAddLink, useImportBook, useMe, useReaderHighlights, useSearchResults } from "@/data/queries";
 import { useLocal } from "@/local/provider";
 import { guestAddLink, guestOpenPiece, guestSaveList, useGuestSignal } from "@/local/guest";
 import { useGuestMigration } from "@/local/migrate";
@@ -216,6 +216,8 @@ export function Shell() {
     setQuery,
     filter: state,
     setFilter: setState,
+    kind,
+    setKind,
     browse,
     setBrowse,
     paletteOpen,
@@ -227,6 +229,10 @@ export function Shell() {
     readerHighlights: readerHighlightsOn,
     setReaderHighlights,
   } = useUiState();
+
+  // Focus mode puts nothing on screen; the pointer reaching the top brings the
+  // chrome back, and leaving it takes the chrome away.
+  const [peek, setPeek] = useState(false);
 
   const client = useQueryClient();
   /** The sign-in screen, opened from the rail or a guest's invitation. */
@@ -315,6 +321,7 @@ export function Shell() {
   const discoverFeed = useDiscoverFeed(discoverSegment, view === "discover", signedIn);
 
   const addLink = useAddLink();
+  const importBook = useImportBook();
   // Local truth: the list, the marks, and the outbox they write through. The
   // document body is the one thing cached separately.
   const { db, sync, content } = useLocal();
@@ -404,7 +411,7 @@ export function Shell() {
     () => setReaderHighlights((on) => !on),
     [setReaderHighlights],
   );
-  const localItems = useLibraryItems(db, filterParams(state, sort));
+  const localItems = useLibraryItems(db, filterParams(state, kind, sort));
   const counts = useLibraryCounts(db);
   const { markdown, loading: bodyLoading, error: bodyError } = useBody(content, selectedId);
   // The reader renders from the local row plus the cached body — no fetch on
@@ -414,10 +421,10 @@ export function Shell() {
   const readerLoading = localItem === undefined;
 
   /** "Starred" is a pseudo-state: it filters on the star, not on read_state. */
-  function filterParams(current: string | undefined, order: "newest" | "oldest") {
+  function filterParams(current: string | undefined, reading: string | undefined, order: "newest" | "oldest") {
     return current === "starred"
-      ? { sort: order, favorite: true }
-      : { sort: order, state: current };
+      ? { sort: order, favorite: true, kind: reading }
+      : { sort: order, state: current, kind: reading };
   }
 
   const items: LibraryItem[] = query.trim()
@@ -666,6 +673,13 @@ export function Shell() {
       // anything else claims it.
       if (event.key === "Escape") {
         disarmPrefix();
+        // Focus mode is a plain surface with no controls on it, so Escape is
+        // the way back out — and the only key that could be.
+        if (focus) {
+          event.preventDefault();
+          toggleFocusMode();
+          return;
+        }
         if (selectMode) {
           event.preventDefault();
           exitSelect();
@@ -813,6 +827,23 @@ export function Shell() {
     };
   }, [selectedId, doc, items, focus, askOpen, selectMode, shortcutsOpen, view]);
 
+  // In focus mode there is no bar to find, so the top of the window is the way
+  // back to it. A band, not a thin strip: a reader moving the pointer to the top
+  // of the screen should find the chrome, not have to aim at twelve pixels.
+  useEffect(() => {
+    if (!focus) {
+      setPeek(false);
+      return;
+    }
+    const onMove = (event: MouseEvent) => {
+      // Both ways: the pointer at the top asks for the bar, and the pointer away
+      // from it takes the bar back. A one-way reveal leaves a bar stuck open.
+      setPeek(event.clientY <= 72);
+    };
+    window.addEventListener("mousemove", onMove);
+    return () => window.removeEventListener("mousemove", onMove);
+  }, [focus]);
+
   async function handleAddLink(url: string) {
     if (!db) return;
     setPendingUrl(url);
@@ -836,6 +867,33 @@ export function Shell() {
       );
     } finally {
       setPendingUrl(null);
+    }
+  }
+
+  /**
+   * Bring a book file into the library.
+   *
+   * A book is stored and read chapter by chapter, so this needs an account; a
+   * guest is told to sign in rather than shown a failure they cannot act on. The
+   * request converts and stores the book, and the sync pull brings the new row
+   * into the list.
+   */
+  async function handleImportBook(file: File) {
+    if (guest) {
+      toast.error("Sign in to add books to your library.");
+      return;
+    }
+    try {
+      const book = await importBook.mutateAsync(file);
+      setSelectedId(book.id);
+      chooseView("library");
+      void sync?.run();
+    } catch (error) {
+      toast.error(
+        error instanceof Error && error.message
+          ? error.message
+          : "Could not read that book. Try another copy.",
+      );
     }
   }
 
@@ -1115,7 +1173,7 @@ export function Shell() {
   const librarySize = Math.min(pct(320), 32);
   const agentSize = Math.min(pct(400), 34);
   const libraryShown = !focus;
-  const agentShown = askOpen && !isSettings && !isCurio;
+  const agentShown = askOpen && !isSettings && !isCurio && !focus;
   const readerSize = 100 - (libraryShown ? librarySize : 0) - (agentShown ? agentSize : 0);
 
   /* The side panels are driven imperatively: collapse/expand set the layout,
@@ -1230,6 +1288,8 @@ export function Shell() {
         selectedId={selectedId}
         state={state}
         onState={setState}
+        kind={kind}
+        onKind={setKind}
         onSelect={(id) => {
           // Picking from the pile while the briefing is up means the briefing is
           // done: go to where the document opens.
@@ -1282,6 +1342,7 @@ export function Shell() {
             chooseView("search");
           }}
           onAddLink={(url) => void handleAddLink(url)}
+          onImportBook={(file) => void handleImportBook(file)}
           onArchive={doc?.readState === "archived" ? handleUnarchive : handleArchive}
           onToggleFavorite={handleToggleFavorite}
           onMarkRead={handleMarkRead}
@@ -1449,6 +1510,7 @@ export function Shell() {
               <div className="flex h-full min-h-0 flex-col">
                 <MobileReaderHeader
                   doc={doc}
+                  book={doc?.kind === "book"}
                   onBack={() => window.history.back()}
                   onArchive={handleArchive}
                   onUnarchive={handleUnarchive}
@@ -1485,6 +1547,8 @@ export function Shell() {
                     pendingUrl={pendingUrl && !doc ? pendingUrl : null}
                     loadingTitle={selectedItem?.title ?? selectedItem?.url ?? null}
                     onProgress={handleProgress}
+                    focus={focus}
+                    peek={peek}
                   />
                 </div>
               </div>
@@ -1748,13 +1812,17 @@ export function Shell() {
         onOpenChange={(open) => setFocus(!open)}
         className="h-[100dvh] overflow-hidden bg-background text-foreground"
       >
-        <NavRail
-          view={view}
-          onView={chooseView}
-          guest={guest}
-          onSignIn={() => openAccount()}
-          showSignInHint={guestSignal.items > 0}
-        />
+        {/* Focus mode is the reader and nothing else: the rail goes, the panels
+            go, and the header bar over the reading column goes with them. */}
+        {!focus ? (
+          <NavRail
+            view={view}
+            onView={chooseView}
+            guest={guest}
+            onSignIn={() => openAccount()}
+            showSignInHint={guestSignal.items > 0}
+          />
+        ) : null}
 
         {/* The panels resize, so the reading column keeps the width you give
             it. The two side panels never unmount: closing one is a layout set
@@ -1813,7 +1881,14 @@ export function Shell() {
                   the sidebar, so it is on screen whether the list is open or
                   shut — a control that hides itself with the thing it controls
                   cannot bring it back. */}
-              <header className="header-bar flex shrink-0 items-center justify-between gap-2 border-b border-border px-3">
+              <header
+                className={cn(
+                  "header-bar flex shrink-0 items-center justify-between gap-2 border-b border-border px-3",
+                  focus &&
+                    "absolute inset-x-0 top-0 z-40 border-b bg-background/95 backdrop-blur transition-all duration-150",
+                  focus && !peek && "pointer-events-none -translate-y-full opacity-0",
+                )}
+              >
                 <div className="flex min-w-0 items-center gap-1">
                   <Tooltip>
                     <TooltipTrigger asChild>
@@ -1836,6 +1911,7 @@ export function Shell() {
                   {!isSettings && !isCurio && !isToday && !isDiscover ? (
                     <ReaderToolbar
                       doc={doc}
+                      book={doc?.kind === "book"}
                       onArchive={handleArchive}
                       onUnarchive={handleUnarchive}
                       onMarkRead={handleMarkRead}
@@ -1942,6 +2018,8 @@ export function Shell() {
                     pendingUrl={pendingUrl && !doc ? pendingUrl : null}
                     loadingTitle={selectedItem?.title ?? selectedItem?.url ?? null}
                     onProgress={handleProgress}
+                    focus={focus}
+                    peek={peek}
                   />
                 )}
               </div>

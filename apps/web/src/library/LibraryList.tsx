@@ -193,6 +193,19 @@ const FILTERS: { id: string | undefined; label: string; key: keyof LibraryCounts
   { id: "archived", label: "Archived", key: "archived" },
 ];
 
+/** What the library holds, one entry per kind of reading. */
+const KINDS: { id: string | undefined; label: string }[] = [
+  { id: undefined, label: "Everything" },
+  { id: "article", label: "Articles" },
+  { id: "book", label: "Books" },
+  { id: "newsletter", label: "Newsletters" },
+  { id: "pdf", label: "PDFs" },
+  { id: "note", label: "Notes" },
+  { id: "video", label: "Videos" },
+  { id: "thread", label: "Threads" },
+  { id: "other", label: "Other" },
+];
+
 /** The middle pane: the reading list, its filter, and the way in. */
 export function LibraryList({
   title,
@@ -201,6 +214,8 @@ export function LibraryList({
   selectedId,
   state,
   onState,
+  kind,
+  onKind,
   onSelect,
   query,
   onQuery,
@@ -227,6 +242,9 @@ export function LibraryList({
   selectedId: number | null;
   state: string | undefined;
   onState: (state: string | undefined) => void;
+  /** The kind of reading: books, articles, and the rest. */
+  kind: string | undefined;
+  onKind: (kind: string | undefined) => void;
   onSelect: (id: number) => void;
   query: string;
   onQuery: (value: string) => void;
@@ -264,6 +282,7 @@ export function LibraryList({
   skeletonCount?: number;
 }) {
   const active = FILTERS.find((f) => f.id === state) ?? FILTERS[0]!;
+  const activeKind = KINDS.find((k) => k.id === kind);
   const asideRef = useRef<HTMLElement>(null);
   const hoverCapable = useHoverCapable();
 
@@ -364,7 +383,10 @@ export function LibraryList({
                   className="h-8 gap-1.5 px-2 text-muted-foreground hover:text-foreground"
                 >
                   <FunnelSimple className="h-4 w-4" />
-                  <span className="text-[13px]">{active.label}</span>
+                  <span className="text-[13px]">
+                    {active.label}
+                    {activeKind ? ` · ${activeKind.label}` : ""}
+                  </span>
                   <CaretDown className="h-3 w-3 opacity-60" />
                 </Button>
               </PopoverTrigger>
@@ -382,6 +404,20 @@ export function LibraryList({
                         {counts[filter.key]}
                       </span>
                     ) : null}
+                  </button>
+                ))}
+                {/* One reading state reads the same as another, but an article
+                    is not a book. The kind is its own choice, under the same
+                    control, because both answer "what do I see". */}
+                <div className="my-1 h-px bg-border" />
+                {KINDS.map((option) => (
+                  <button
+                    key={option.label}
+                    onClick={() => onKind(option.id)}
+                    data-active={kind === option.id}
+                    className="flex w-full items-center justify-between rounded-[var(--radius-row)] px-2.5 py-1.5 text-[13px] text-muted-foreground transition-colors hover:bg-[var(--hover)] data-[active=true]:bg-foreground/[0.06] data-[active=true]:text-foreground"
+                  >
+                    <span>{option.label}</span>
                   </button>
                 ))}
               </PopoverContent>

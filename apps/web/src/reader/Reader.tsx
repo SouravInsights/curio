@@ -12,6 +12,7 @@ import {
   CheckCircle,
   CornersOut,
   DotsThree,
+  ListBullets,
   Star,
   UsersThree,
 } from "@phosphor-icons/react";
@@ -25,15 +26,22 @@ import { Highlight, type CreatePayload, type ReaderMark } from "@curio/ui/compon
 import type { ReaderHighlight } from "@/data/api";
 import { Button } from "@curio/ui/components/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@curio/ui/components/ui/popover";
+import { Sheet, SheetContent, SheetTrigger } from "@curio/ui/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@curio/ui/components/tooltip";
 import { Markdown } from "./Markdown";
 import { Skeleton, SkeletonGroup, ShimmerText } from "@/shell/Skeleton";
 import {
   ReaderAppearance,
   appearanceStyle,
+  withDefaults,
   type Appearance,
 } from "./ReaderAppearance";
 import { UndoHistoryButton } from "./UndoHistoryButton";
+import { useBookSections } from "@/data/queries";
+import { useBook } from "./use-book";
+import { BookContents } from "./BookContents";
+import { BookNav } from "./BookNav";
+import { BookStage } from "./BookStage";
 
 /** One button in the reader toolbar. `active` paints the on state. */
 function toolbarButton(active = false) {
@@ -70,6 +78,8 @@ export function Reader({
   pendingUrl = null,
   loadingTitle = null,
   onProgress,
+  focus = false,
+  peek = false,
 }: {
   doc: ReaderDoc | null;
   /** The body is being read from cache or fetched; the header can render first. */
@@ -107,11 +117,16 @@ export function Reader({
   pendingUrl?: string | null;
   /** How far the reader has scrolled, 0–100. Called on scroll; the caller debounces. */
   onProgress?: (percent: number) => void;
+  /** Focus mode: the page's own chrome hides with the shell's. */
+  focus?: boolean;
+  /** The pointer is at the top, asking for the chrome back. */
+  peek?: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const progressRef = useRef<HTMLDivElement>(null);
   const restoredFor = useRef<number | null>(null);
+  const [contentsOpen, setContentsOpen] = useState(false);
 
   // Session ids for the reader layer. They never leave this component, so a
   // position in the list is identity enough.
@@ -127,6 +142,32 @@ export function Reader({
     [readerHighlights],
   );
 
+  // A book is read chapter by chapter: one chapter's text at a time, with its
+  // own contents and the way to the chapters either side.
+  const isBook = doc?.kind === "book";
+  const { data: sections = [], isPending: sectionsPending } = useBookSections(
+    doc?.id ?? null,
+    isBook === true,
+  );
+  const book = useBook(doc?.markdown ?? "", sections, doc?.readProgress ?? 0, doc?.id ?? 0);
+  const bookReady = isBook === true && sections.length > 0;
+
+  // A setting stored before the book fields existed still reads, and the marks
+  // the highlight engine places stay stable, so a sidebar drag does not hand the
+  // book a new appearance or a new mark list to re-render for.
+  const look = useMemo(() => withDefaults(appearance), [appearance]);
+  const bookMarks = useMemo(
+    () =>
+      annotations.map((mark, index) => ({
+        id: index + 1,
+        rowId: mark.clientId,
+        quote: mark.quote,
+        occurrence: mark.occurrence,
+        hue: mark.hue,
+      })),
+    [annotations],
+  );
+
   // Resume where the reader left off — once per document, after the text lays
   // out. A progress of 0 is "never opened", and 99+ is "done", so neither jumps.
   useEffect(() => {
@@ -134,6 +175,8 @@ export function Reader({
     const percent = doc?.readProgress ?? 0;
     if (!scroller || !doc || !doc.markdown || restoredFor.current === doc.id) return;
     restoredFor.current = doc.id;
+    // A book opens at the chapter the reader left off in, not partway down it.
+    if (doc.kind === "book") return;
     if (percent <= 0 || percent >= 99) return;
     const raf = requestAnimationFrame(() => {
       const max = scroller.scrollHeight - scroller.clientHeight;
@@ -142,16 +185,30 @@ export function Reader({
     return () => cancelAnimationFrame(raf);
   }, [doc]);
 
+  // A chapter opens at its top, whether it was picked from the contents or
+  // reached from the chapter before it. A book pages, so this is the article's
+  // own resume; the book's is its page.
+  useEffect(() => {
+    if (bookReady) return;
+    if (doc) scrollerRef.current?.scrollTo({ top: 0 });
+  }, [book.index, bookReady, doc]);
+
   function handleScroll() {
     const scroller = scrollerRef.current;
     if (!scroller) return;
     const max = scroller.scrollHeight - scroller.clientHeight;
-    const percent = max <= 0 ? 100 : Math.round((scroller.scrollTop / max) * 100);
+    const within = max <= 0 ? 1 : scroller.scrollTop / max;
+    // A book's position is a place in the whole book, not in the chapter on
+    // screen: the chapter it is in, plus how far through that chapter it is.
+    const overall =
+      bookReady && book.current && book.total > 0
+        ? (book.current.startLine - 1 + within * (book.current.endLine - book.current.startLine + 1)) /
+          book.total
+        : within;
+    const fraction = Math.min(1, Math.max(0, overall));
     // The bar is written straight to the DOM: a scroll is not a React render.
-    if (progressRef.current && max > 0) {
-      progressRef.current.style.transform = `scaleX(${scroller.scrollTop / max})`;
-    }
-    if (onProgress) onProgress(percent);
+    if (progressRef.current) progressRef.current.style.transform = `scaleX(${fraction})`;
+    if (onProgress) onProgress(Math.round(fraction * 100));
   }
 
   if (pendingUrl) return <ReaderLoading label={`Reading ${hostOf(pendingUrl)}…`} title={pendingUrl} />;
@@ -163,6 +220,12 @@ export function Reader({
         <p className="type-caption">Pick something to read.</p>
       </section>
     );
+  }
+
+  // A book never falls back to the article reader while its chapters arrive:
+  // that flash of a long article is a different document for a few seconds.
+  if (isBook && sectionsPending) {
+    return <ReaderLoading label="Opening the book…" title={doc.title} />;
   }
 
   // The header's two lines: where it came from (the source, with its favicon)
@@ -187,6 +250,59 @@ export function Reader({
   const markdown = (doc.markdown ?? "").replace(/^#\s+(.+?)\s*\n+/, (match, text: string) =>
     text.trim().toLowerCase() === (doc.title ?? "").trim().toLowerCase() ? "" : match,
   );
+  const body = bookReady ? book.text : markdown;
+  const chapterMinutes = book.current?.wordCount
+    ? Math.max(1, Math.round(book.current.wordCount / 220))
+    : null;
+
+  function openChapter(index: number) {
+    book.open(index);
+    scrollerRef.current?.scrollTo({ top: 0 });
+  }
+
+  // A book is turned, not scrolled. The article's column, its scroll progress
+  // and its chapter tail do not apply, so a book leaves through its own door:
+  // a header that says where you are, and a page under it.
+  if (bookReady) {
+    return (
+      <section className="relative flex h-full min-w-0 flex-col bg-background">
+        {/* On a phone the controls float over the page; on the desk the shell's
+            header holds them, and `renderToolbar` is false. */}
+        {renderToolbar ? (
+          <div className="absolute right-4 top-4 z-20 flex items-center gap-1 rounded-[var(--radius-card)] border border-border/60 bg-background/85 p-1 backdrop-blur">
+            <ReaderToolbar
+              doc={doc}
+              book
+              onBack={onBack}
+              onArchive={onArchive}
+              onUnarchive={onUnarchive}
+              onMarkRead={onMarkRead}
+              onToggleFavorite={onToggleFavorite}
+              appearance={look}
+              onAppearance={onAppearance}
+            />
+          </div>
+        ) : null}
+
+        <BookStage
+          doc={doc}
+          sections={sections}
+          markdown={doc.markdown ?? ""}
+          appearance={look}
+          annotations={bookMarks}
+          onCreate={onCreate}
+          onRecolor={onRecolor}
+          onDelete={onDelete}
+          onShareQuote={onShareQuote}
+          readerMarks={readerMarks}
+          onToggleReaderHighlights={onToggleReaderHighlights}
+          onProgress={onProgress}
+          focus={focus}
+          peek={peek}
+        />
+      </section>
+    );
+  }
 
   return (
     <section className="relative flex h-full min-w-0 flex-col bg-background">
@@ -218,6 +334,7 @@ export function Reader({
         className="scroll-contain min-h-0 flex-1 overflow-y-auto"
       >
         <article
+          data-book={bookReady ? "" : undefined}
           className="reader-prose prose prose-neutral mx-auto px-6 py-20 dark:prose-invert"
           style={{
             // The measure is the text column, so the cap carries the horizontal
@@ -235,41 +352,99 @@ export function Reader({
               link; the rest is faint. `not-prose` keeps the plugin's margins
               off the header — see the note on the article. */}
           <header className="not-prose border-b border-border/60 pb-4">
-            <h1 className="reader-title m-0" data-width={appearance.width}>
-              {doc.title || doc.externalId}
-            </h1>
-            {doc.url ? (
-              <a
-                href={doc.url}
-                target="_blank"
-                rel="noreferrer"
-                className="mb-0 mt-2 inline-flex items-center gap-1.5 type-caption font-medium text-green-600 underline-offset-2 hover:underline dark:text-green-500"
-              >
-                {host ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    // `sz=64` so a 2x display still has a real image to downscale.
-                    src={`https://www.google.com/s2/favicons?sz=64&domain=${host}`}
-                    alt=""
-                    width={16}
-                    height={16}
-                    loading="lazy"
-                    decoding="async"
-                    referrerPolicy="no-referrer"
-                    className="h-4 w-4 shrink-0 rounded-[3px] bg-muted object-cover ring-1 ring-inset ring-black/5 dark:ring-white/10"
-                  />
+            {bookReady ? (
+              <div className="flex items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <h1 className="reader-title m-0" data-width={appearance.width}>
+                    {doc.title || doc.externalId}
+                  </h1>
+                  <p className="mb-0 mt-1 type-caption text-faint-foreground">
+                    {[
+                      doc.author || null,
+                      `Chapter ${book.index + 1} of ${book.count}`,
+                      chapterMinutes ? `~${chapterMinutes} min` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                </div>
+                <Sheet open={contentsOpen} onOpenChange={setContentsOpen}>
+                  <SheetTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="mt-1 shrink-0 gap-1.5 type-caption"
+                    >
+                      <ListBullets className="h-4 w-4" />
+                      Contents
+                    </Button>
+                  </SheetTrigger>
+                  <SheetContent
+                    side="left"
+                    className="flex w-[min(22rem,88vw)] flex-col gap-0 p-0 sm:max-w-[22rem]"
+                  >
+                    <header className="flex shrink-0 flex-col gap-0.5 border-b border-border px-5 py-4 pr-12">
+                      <p className="type-heading min-w-0 truncate">
+                        {doc.title || doc.externalId}
+                      </p>
+                      <p className="type-caption text-faint-foreground">
+                        Chapter {book.index + 1} of {book.count}
+                      </p>
+                    </header>
+                    <div className="min-h-0 flex-1 overflow-y-auto p-2">
+                      <BookContents
+                        sections={sections}
+                        current={book.index}
+                        onPick={(index) => {
+                          openChapter(index);
+                          setContentsOpen(false);
+                        }}
+                      />
+                    </div>
+                  </SheetContent>
+                </Sheet>
+              </div>
+            ) : (
+              <>
+                <h1 className="reader-title m-0" data-width={appearance.width}>
+                  {doc.title || doc.externalId}
+                </h1>
+                {doc.url ? (
+                  <a
+                    href={doc.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mb-0 mt-2 inline-flex items-center gap-1.5 type-caption font-medium text-green-600 underline-offset-2 hover:underline dark:text-green-500"
+                  >
+                    {host ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        // `sz=64` so a 2x display still has a real image to downscale.
+                        src={`https://www.google.com/s2/favicons?sz=64&domain=${host}`}
+                        alt=""
+                        width={16}
+                        height={16}
+                        loading="lazy"
+                        decoding="async"
+                        referrerPolicy="no-referrer"
+                        className="h-4 w-4 shrink-0 rounded-[3px] bg-muted object-cover ring-1 ring-inset ring-black/5 dark:ring-white/10"
+                      />
+                    ) : null}
+                    {doc.site || host}
+                  </a>
                 ) : null}
-                {doc.site || host}
-              </a>
-            ) : null}
-            {meta ? <p className="mb-0 mt-1 type-caption text-faint-foreground">{meta}</p> : null}
+                {meta ? (
+                  <p className="mb-0 mt-1 type-caption text-faint-foreground">{meta}</p>
+                ) : null}
+              </>
+            )}
           </header>
           {/* Keyed so a new piece starts from a clean DOM: the highlight
               engine splits and wraps text nodes imperatively, and React reuses
               same-tag blocks across a markdown swap — without the key both the
               engine and the reconciler end up working on the previous piece's
               leftovers. */}
-          <div ref={containerRef} data-reader key={doc.id} className="mt-6">
+          <div ref={containerRef} data-reader key={bookReady ? `${doc.id}:${book.index}` : doc.id} className={cn("mt-6", bookReady && "book-chapter")}>
             {bodyLoading ? (
               <SkeletonGroup label="Loading the article">
                 <div className="flex flex-col gap-[18px]">
@@ -285,8 +460,8 @@ export function Reader({
                   ))}
                 </div>
               </SkeletonGroup>
-            ) : markdown ? (
-              <Markdown>{markdown}</Markdown>
+            ) : body ? (
+              <Markdown>{body}</Markdown>
             ) : bodyError ? (
               <p>
                 This article is not stored on this device, and the server could not be reached.
@@ -296,6 +471,9 @@ export function Reader({
               <p>No stored text for this document.</p>
             )}
           </div>
+          {bookReady ? (
+            <BookNav sections={sections} index={book.index} onPick={openChapter} />
+          ) : null}
         </article>
       </div>
 
@@ -305,9 +483,9 @@ export function Reader({
           registry would keep pointing into the previous piece's DOM, which is
           why selections opened no toolbar and stored marks stayed invisible
           until a reload. */}
-      {!bodyLoading && markdown ? (
+      {!bodyLoading && body ? (
         <Highlight
-          key={doc.id}
+          key={bookReady ? `${doc.id}:${book.index}` : doc.id}
           containerRef={containerRef}
           editable
           initialMarks={annotations.map((a, index) => ({
@@ -339,6 +517,8 @@ export interface ReaderToolbarProps {
   onToggleFavorite: () => void;
   appearance: Appearance;
   onAppearance: (value: Appearance) => void;
+  /** A book adds the paper, columns and margins to the appearance panel. */
+  book?: boolean;
   /** Desktop only: the focus-mode toggle. The phone has no panels to hide. */
   onToggleFocus?: () => void;
   /** Whether focus mode is on — both panels out of the way. */
@@ -376,6 +556,7 @@ export function ReaderToolbar({
   onToggleFavorite,
   appearance,
   onAppearance,
+  book = false,
   onToggleFocus,
   focus,
   onBack,
@@ -457,6 +638,7 @@ export function ReaderToolbar({
         value={appearance}
         onChange={onAppearance}
         onOpenChange={setPopperOpen}
+        book={book}
       />
 
       {/* Other readers' marks. A view control, so it sits with the appearance
@@ -599,6 +781,7 @@ export function MobileReaderHeader({
   onAsk,
   appearance,
   onAppearance,
+  book = false,
   readerHighlights = false,
   onToggleReaderHighlights,
   undoEntries,
@@ -634,7 +817,7 @@ export function MobileReaderHeader({
         </Button>
       ) : null}
 
-      <ReaderAppearance value={appearance} onChange={onAppearance} />
+      <ReaderAppearance value={appearance} onChange={onAppearance} book={book} />
 
       {/* The undo ledger, in the same corner as the desk's header button, so a
           reader who archives or stars a piece on a phone has the way back in
