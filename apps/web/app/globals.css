@@ -975,20 +975,42 @@ mark.hl {
 }
 
 /*
- * The page scrubber. A native range input on a phone is a small grey dot; this
- * is a finger-sized disc on a thin track, the way a reader's progress control
- * is drawn on the platform. The track is the element itself.
+ * The page scrubber. A native range input is the right tool: it tracks the
+ * finger, the thumb has its own hit slop, and the keyboard works for free. This
+ * only dresses it — a 44px-tall input for the thumb to be caught in, a 4px
+ * rail, and a disc that grows while it is held.
  */
+.book-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+}
+.book-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--border));
+}
+.book-slider::-moz-range-track {
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--border));
+}
 .book-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
   height: 18px;
   width: 18px;
+  /* Centred on the 4px rail: (4 − 18) / 2. */
+  margin-top: -7px;
   border-radius: 999px;
   background: hsl(var(--foreground));
   border: 3px solid hsl(var(--background));
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.28);
   cursor: pointer;
+  transition: transform 160ms var(--ease-out);
+}
+.book-slider:active::-webkit-slider-thumb {
+  transform: scale(1.2);
 }
 .book-slider::-moz-range-thumb {
   height: 18px;
@@ -998,6 +1020,10 @@ mark.hl {
   border: 3px solid hsl(var(--background));
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.28);
   cursor: pointer;
+  transition: transform 160ms var(--ease-out);
+}
+.book-slider:active::-moz-range-thumb {
+  transform: scale(1.2);
 }
 
 @media (prefers-reduced-motion: reduce) {

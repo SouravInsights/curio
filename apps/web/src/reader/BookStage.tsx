@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { MutableRefObject } from "react";
-import { motion } from "motion/react";
+import { animate, motion } from "motion/react";
 import { CaretLeft, CaretRight, ListBullets } from "@phosphor-icons/react";
 import {
   Highlight,
@@ -41,6 +41,15 @@ const FILMSTRIP_SCALE = 0.6;
 
 /** The canvas between two pages in the filmstrip, in page pixels. */
 const PAGE_GAP = 12;
+
+/** A throw's velocity is projected this far ahead, in seconds, to pick a page. */
+const PROJECTION = 0.2;
+
+/** How far a drag may pull past the first or last page, as a share of the pull. */
+const EDGE_ELASTIC = 0.2;
+
+/** A pan shorter than this in both axes is not a drag yet. */
+const DRAG_SLOP = 6;
 
 /** The top chrome's own height, below the safe area: `header-bar` is 3rem. */
 const TOP_OVERLAY = 48;
@@ -255,10 +264,19 @@ export function BookStage({
   const scale = useRef(1);
   const dragX = useRef(0);
   const dragActive = useRef(false);
-  const animation = useRef<number | null>(null);
+  // Which way the finger is going. A vertical pan is a scroll attempt, not a
+  // page turn, so the page leaves it alone once the axis is known.
+  const dragAxis = useRef<"x" | "y" | null>(null);
+  const animation = useRef<{ stop: () => void } | null>(null);
   // A turn that came from a drag settles itself on release, so the sync effect
   // must stand down for that one commit.
   const settling = useRef(false);
+  // The slider's continuous position while its pointer is down. `null` when it
+  // is not, so a keyboard change still goes through page state.
+  const scrub = useRef<number | null>(null);
+  const sliderRef = useRef<HTMLInputElement>(null);
+  const pageCountRef = useRef<HTMLSpanElement>(null);
+  const pagePercentRef = useRef<HTMLSpanElement>(null);
   // `paint` runs outside a render, so what it reads lives in refs.
   const boxWidth = useRef(0);
   boxWidth.current = width;
@@ -274,10 +292,8 @@ export function BookStage({
   }, []);
 
   const cancelAnimation = useCallback(() => {
-    if (animation.current != null) {
-      cancelAnimationFrame(animation.current);
-      animation.current = null;
-    }
+    animation.current?.stop();
+    animation.current = null;
   }, []);
 
   const paint = useCallback(() => {
@@ -286,37 +302,68 @@ export function BookStage({
     flow.style.transform = `translate3d(${tx.current}px, ${ty.current}px, 0) scale(${scale.current})`;
   }, []);
 
-  const glide = useCallback(
-    (toX: number, toY: number, toScale: number, duration: number) => {
+  /** Place the page with no motion: a tap, or a re-measure. */
+  const snap = useCallback(
+    (toX: number, toY: number, toScale: number) => {
       cancelAnimation();
-      const fromX = tx.current;
-      const fromY = ty.current;
-      const fromScale = scale.current;
+      tx.current = toX;
+      ty.current = toY;
+      scale.current = toScale;
+      paint();
+    },
+    [cancelAnimation, paint],
+  );
+
+  /**
+   * Finish a gesture with a spring, not a duration.
+   *
+   * `velocityX` is the finger's own, in px/s: a throw leaves the page at the
+   * speed it was thrown; a slow drag settles without overshoot. Opening the
+   * filmstrip or pressing back-to passes zero. A spring can be caught, so a
+   * new grab mid-settle takes over from wherever the page is. Only `x` carries
+   * the finger's velocity; the zoom and the step up are chrome, not a throw.
+   */
+  const settle = useCallback(
+    (toX: number, toY: number, toScale: number, velocityX = 0) => {
+      cancelAnimation();
       const still =
-        Math.abs(toX - fromX) < 0.5 &&
-        Math.abs(toY - fromY) < 0.5 &&
-        Math.abs(toScale - fromScale) < 0.001;
-      if (duration <= 0 || still || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        Math.abs(toX - tx.current) < 0.5 &&
+        Math.abs(toY - ty.current) < 0.5 &&
+        Math.abs(toScale - scale.current) < 0.001 &&
+        Math.abs(velocityX) < 1;
+      if (still || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
         tx.current = toX;
         ty.current = toY;
         scale.current = toScale;
         paint();
         return;
       }
-      // Decelerating, not linear: the page keeps the speed of the throw and comes
-      // to rest, the way a platform scroll does.
-      const started = performance.now();
-      const ease = (t: number) => 1 - (1 - t) ** 3;
-      const tick = (now: number) => {
-        const t = Math.min(1, (now - started) / duration);
-        const e = ease(t);
-        tx.current = fromX + (toX - fromX) * e;
-        ty.current = fromY + (toY - fromY) * e;
-        scale.current = fromScale + (toScale - fromScale) * e;
-        paint();
-        animation.current = t < 1 ? requestAnimationFrame(tick) : null;
-      };
-      animation.current = requestAnimationFrame(tick);
+      const state = { x: tx.current, y: ty.current, s: scale.current };
+      animation.current = animate(
+        state,
+        velocityX !== 0 ? { x: toX } : { x: toX, y: toY, s: toScale },
+        {
+          type: "spring",
+          // A hair under critical: it lands with one quiet settle, never a
+          // wobble. The finger's velocity is what makes a flick feel thrown.
+          stiffness: 420,
+          damping: 38,
+          mass: 1,
+          velocity: velocityX,
+          restDelta: 0.4,
+          // Motion reports one value at a time for an object target, so read
+          // the object it mutates, not the callback's argument.
+          onUpdate: () => {
+            tx.current = state.x;
+            ty.current = state.y;
+            scale.current = state.s;
+            paint();
+          },
+          onComplete: () => {
+            animation.current = null;
+          },
+        },
+      );
     },
     [cancelAnimation, paint],
   );
@@ -328,27 +375,25 @@ export function BookStage({
   // under the footer on a notched phone.
   const filmShift = mobile && footerHeight > 0 ? (TOP_OVERLAY - footerHeight) / 2 : 0;
 
-  // The page moves at once: the most repeated action in a book should not make
-  // the reader wait. A drag settles itself on release, so this stands down for
-  // that commit.
+  // One placement, one effect.
+  //
+  // A page change moves at once: the most repeated action in a book should not
+  // make the reader wait. Opening or closing the chrome, or the footer settling
+  // its height, is a different kind of move: it is a spring. Keeping both in one
+  // effect is what stops the page sync from cancelling the zoom mid-flight, the
+  // bug that left the filmstrip stuck at full size. A drag that settles itself
+  // stands the effect down for that one commit.
   useLayoutEffect(() => {
     if (settling.current) {
       settling.current = false;
       return;
     }
-    glide(centre(page, scale.current), ty.current, scale.current, 0);
-  }, [page, width, gap, glide, centre]);
-
-  // The filmstrip opens and closes in place: the scale and the step down change
-  // together, so the page settles between the bars rather than into one.
-  useLayoutEffect(() => {
-    glide(
-      centre(currentPage.current, scaleTarget),
-      scaleTarget === 1 ? 0 : filmShift,
-      scaleTarget,
-      220,
-    );
-  }, [scaleTarget, filmShift, glide, centre]);
+    const toY = scaleTarget === 1 ? 0 : filmShift;
+    const placed =
+      Math.abs(scaleTarget - scale.current) < 0.001 && Math.abs(toY - ty.current) < 0.5;
+    if (placed) snap(centre(page, scaleTarget), toY, scaleTarget);
+    else settle(centre(page, scaleTarget), toY, scaleTarget);
+  }, [page, width, gap, scaleTarget, filmShift, snap, settle, centre]);
 
   // The page the reader was on when the filmstrip opened. Only on the open, not
   // on every page while it is open.
@@ -358,34 +403,50 @@ export function BookStage({
 
   function backToAnchor() {
     // The state has to move as well as the page, or the footer and the scrubber
-    // would still name the page we just left. `settling` lets the glide own the
+    // would still name the page we just left. `settling` lets the spring own the
     // motion instead of the sync effect snapping there.
     settling.current = true;
     setPage(filmAnchor);
-    glide(centre(filmAnchor, scale.current), ty.current, scale.current, 260);
+    settle(centre(filmAnchor, scale.current), ty.current, scale.current);
   }
 
   function beginDrag() {
     if (!mobile) return;
     cancelAnimation();
     dragX.current = tx.current;
+    dragAxis.current = null;
     dragActive.current = true;
   }
 
-  function moveDrag(offsetX: number) {
+  function moveDrag(offsetX: number, offsetY: number) {
     if (!mobile || !dragActive.current) return;
     // A selection drag is not a page drag. Once the reader is selecting text the
     // page stops and leaves the gesture to the selection.
     const selection = window.getSelection();
     if (selection && !selection.isCollapsed) return;
+    // Lock the axis once, on the first few pixels. A mostly vertical pan is a
+    // scroll attempt: the page must not creep sideways under it.
+    if (!dragAxis.current) {
+      if (Math.abs(offsetX) < DRAG_SLOP && Math.abs(offsetY) < DRAG_SLOP) return;
+      dragAxis.current = Math.abs(offsetX) > Math.abs(offsetY) ? "x" : "y";
+    }
+    if (dragAxis.current !== "x") {
+      // A vertical pull is still a press that moved: the click after it must not
+      // read as a tap on the page.
+      lastPan.current = Date.now();
+      return;
+    }
+    // The click that follows a pan is dispatched before Motion reports the pan's
+    // end, so the tap guard has to be armed here, not on release.
+    lastPan.current = Date.now();
     const s = scale.current;
     const first = centre(0, s);
     const last = centre(pages - 1, s);
     // `first` is the largest translate, `last` the smallest; the ends pull
     // against a rubber band so the edge says "no more" without a hard stop.
     let next = dragX.current + offsetX;
-    if (next > first) next = first + (next - first) * 0.35;
-    else if (next < last) next = last + (next - last) * 0.35;
+    if (next > first) next = first + (next - first) * EDGE_ELASTIC;
+    else if (next < last) next = last + (next - last) * EDGE_ELASTIC;
     tx.current = next;
     paint();
   }
@@ -395,25 +456,85 @@ export function BookStage({
     dragActive.current = false;
     // A drag is not a tap; the click that follows must not toggle the chrome.
     lastPan.current = Date.now();
+    const s = scale.current;
     const selection = window.getSelection();
-    // A drag that was selecting text settles back to the page it started on.
-    if (selection && !selection.isCollapsed) {
-      glide(centre(page, scale.current), ty.current, scale.current, 200);
+    // A drag that was selecting text, or a vertical scroll attempt, settles back
+    // to the page it started on without turning it.
+    if (dragAxis.current !== "x" || (selection && !selection.isCollapsed)) {
+      settle(centre(page, s), ty.current, s);
       return;
     }
-    const fast = Math.abs(velocityX) > 420;
-    const far = Math.abs(offsetX) > step.current * 0.3;
-    let target = page;
-    if (fast || far) {
-      target = offsetX < 0 ? Math.min(page + 1, pages - 1) : Math.max(page - 1, 0);
-    }
+    // Where the page would come to rest if the throw coasted. A finger that
+    // drags through three pages lands three pages away; a short flick still
+    // clears the halfway point because its speed is projected ahead.
+    const fractional = (centre(0, s) - tx.current) / (s * step.current);
+    const projected = fractional - (velocityX * PROJECTION) / (s * step.current);
+    const target = Math.min(Math.max(Math.round(projected), 0), pages - 1);
     if (target === page) {
-      glide(centre(page, scale.current), ty.current, scale.current, 220);
+      settle(centre(page, s), ty.current, s, velocityX);
     } else {
       settling.current = true;
       setPage(target);
-      glide(centre(target, scale.current), ty.current, scale.current, 260);
+      settle(centre(target, s), ty.current, s, velocityX);
     }
+  }
+
+  /** The footer's page read-out, written straight to the DOM while scrubbing. */
+  const writePageLabel = useCallback(
+    (value: number) => {
+      const at = Math.min(Math.max(Math.round(value), 0), pages - 1);
+      const percent = pages > 1 ? Math.round((at / (pages - 1)) * 100) : 100;
+      if (pageCountRef.current) pageCountRef.current.textContent = `Page ${at + 1} of ${pages}`;
+      if (pagePercentRef.current) pagePercentRef.current.textContent = `${percent}%`;
+    },
+    [pages],
+  );
+
+  /**
+   * The scrubber, dragged.
+   *
+   * While the pointer is down the strip is the slider: its fractional page is
+   * the slider's value, so the paper follows the thumb between pages instead of
+   * jumping a whole page at each notch. The footer read-out is written to the
+   * DOM, not React state, because this runs every pointer frame and the page
+   * underneath must not re-render for a number. On release the nearest page
+   * wins and the spring settles it.
+   */
+  function beginScrub() {
+    cancelAnimation();
+    scrub.current = page;
+    // The input captures the pointer on touch, but a release outside it or a
+    // cancelled gesture must still end the scrub rather than leave the strip
+    // mid-page.
+    window.addEventListener("pointerup", endScrub, { once: true });
+    window.addEventListener("pointercancel", endScrub, { once: true });
+  }
+
+  function moveScrub(value: number) {
+    if (scrub.current == null) return;
+    const at = Math.min(Math.max(value, 0), pages - 1);
+    scrub.current = at;
+    tx.current = centre(at, scale.current);
+    paint();
+    writePageLabel(at);
+  }
+
+  function endScrub() {
+    const at = scrub.current;
+    scrub.current = null;
+    if (at == null) return;
+    const target = Math.min(Math.max(Math.round(at), 0), pages - 1);
+    // The thumb is native, so it does not know about the spring: put it back on
+    // the page the strip is settling to rather than leave it between two.
+    if (sliderRef.current) sliderRef.current.value = String(target);
+    if (target === page) {
+      settle(centre(page, scale.current), ty.current, scale.current);
+    } else {
+      settling.current = true;
+      setPage(target);
+      settle(centre(target, scale.current), ty.current, scale.current);
+    }
+    writePageLabel(target);
   }
 
   /**
@@ -591,7 +712,7 @@ export function BookStage({
         style={{ touchAction: "pan-y" }}
         onClick={onSurfaceTap}
         onPanStart={() => beginDrag()}
-        onPan={(_event, info) => moveDrag(info.offset.x)}
+        onPan={(_event, info) => moveDrag(info.offset.x, info.offset.y)}
         onPanEnd={(_event, info) => endDrag(info.offset.x, info.velocity.x)}
       >
         <div ref={scrollRef} className="book-viewport h-full">
@@ -664,32 +785,62 @@ export function BookStage({
               {current?.title || doc.title || doc.externalId}
             </p>
             <p className="mt-[3px] text-center text-[13.5px] leading-tight tabular-nums text-foreground">
-              Page {page + 1} of {pages}
+              <span ref={pageCountRef}>
+                Page {page + 1} of {pages}
+              </span>
               <span className="px-1.5 text-faint-foreground">·</span>
-              {percent}%
+              <span ref={pagePercentRef}>{percent}%</span>
             </p>
           </div>
           <div className="relative px-4 pb-[calc(env(safe-area-inset-bottom,0px)+0.875rem)] pt-3.5">
-            <input
-              type="range"
-              min={0}
-              max={Math.max(pages - 1, 0)}
-              value={page}
-              onChange={(event) => setPage(Number(event.target.value))}
-              aria-label="Page"
-              className="book-slider h-1 w-full cursor-pointer appearance-none rounded-full bg-border"
-            />
-            {/* One tick per chapter, so the scrubber shows where the chapters
-                are, not just how far the page is. */}
-            <span aria-hidden className="pointer-events-none absolute inset-x-4 top-3.5 h-1">
-              {starts.map((start, index) => (
-                <span
-                  key={`${start}-${index}`}
-                  className="absolute top-1/2 h-[3px] w-[3px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground/25"
-                  style={{ left: `${pages > 1 ? (start / (pages - 1)) * 100 : 0}%` }}
-                />
-              ))}
-            </span>
+            <div className="relative">
+              <input
+                ref={sliderRef}
+                type="range"
+                min={0}
+                max={Math.max(pages - 1, 0)}
+                step="any"
+                value={page}
+                onChange={(event) => {
+                  const value = Number(event.target.value);
+                  if (scrub.current != null) moveScrub(value);
+                  else setPage(Math.round(value));
+                }}
+                onPointerDown={beginScrub}
+                onPointerUp={endScrub}
+                onPointerCancel={endScrub}
+                onLostPointerCapture={endScrub}
+                onKeyDown={(event) => {
+                  const back = event.key === "ArrowLeft" || event.key === "PageUp";
+                  const forward = event.key === "ArrowRight" || event.key === "PageDown";
+                  if (!back && !forward && event.key !== "Home" && event.key !== "End") return;
+                  event.preventDefault();
+                  const next =
+                    event.key === "Home"
+                      ? 0
+                      : event.key === "End"
+                        ? pages - 1
+                        : Math.min(Math.max(page + (back ? -1 : 1), 0), pages - 1);
+                  setPage(next);
+                }}
+                aria-label="Page"
+                className="book-slider h-11 w-full cursor-pointer touch-none appearance-none bg-transparent"
+              />
+              {/* One tick per chapter, so the scrubber shows where the chapters
+                  are, not just how far the page is. */}
+              <span
+                aria-hidden
+                className="pointer-events-none absolute inset-x-0 top-1/2 h-1 -translate-y-1/2"
+              >
+                {starts.map((start, index) => (
+                  <span
+                    key={`${start}-${index}`}
+                    className="absolute top-1/2 h-[3px] w-[3px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground/25"
+                    style={{ left: `${pages > 1 ? (start / (pages - 1)) * 100 : 0}%` }}
+                  />
+                ))}
+              </span>
+            </div>
           </div>
         </div>
       ) : (

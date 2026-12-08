@@ -186,9 +186,19 @@ bars, off the screen until asked for.
   page's own centre, so it never drags the page off to one side. The surface
   behind the pages is `--reader-canvas`: neutral, darker than any paper, and
   never a shade of the book's theme.
+- **The turn follows the finger.** While the page is down it is the finger:
+  the strip moves 1:1 on the locked horizontal axis, a vertical pull is left
+  alone, and the first and last pages pull against a rubber band instead of
+  stopping dead. A drag through three pages lands three pages away. On release
+  a spring, seeded with the throw's velocity, projects where the page would
+  coast and settles on that page; grabbing it mid-settle catches it there.
 - **The scrubber.** The bottom bar carries the chapter, the page count and the
   slider for a book; for an article it is a read-out of how far down the piece
-  the reader is. The scroll is the article's control.
+  the reader is. The scroll is the article's control. A book's slider is a
+  44px-tall native range: its thumb can be caught, its value is a fractional
+  page, and the strip follows it between pages while the footer count is
+  written straight to the DOM. Release snaps to the nearest page with the same
+  spring.
 - **The page is a page.** On a phone the paper runs past the text column by the
   margin setting (capped at 6% a side) and keeps its own top and bottom air, so
   type never touches the paper's edge. Two pages are separated by a gutter of
