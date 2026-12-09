@@ -43,6 +43,18 @@ const PANEL_W = 288;
 const STAGE_FIXED = 147;
 const BAND_MIN = 220;
 const BAND_MAX = 460;
+/** The stage's width formula, also used to fit the card to a narrow screen. */
+const STAGE_MAX_W = 560;
+const STAGE_W_FRACTION = 0.94;
+/** Air on each side of the card, so Post and Square do not run under the modal edge. */
+const STAGE_H_GUTTER = 48;
+/**
+ * The card's width is the band times the size's aspect, so the widest size
+ * (Square, 1:1) decides how tall the band may be before a frame runs wider
+ * than the stage. One ceiling for every size, so the band — and the modal
+ * around it — never changes when you switch Post / Story / Square.
+ */
+const WIDEST_ASPECT = Math.max(...MODES.map((m) => m.width / m.height));
 const NO_OVERRIDES: Overrides = {};
 
 export function QuoteStudio({
@@ -82,12 +94,19 @@ export function QuoteStudio({
   }, [active, quote, title, source]);
 
   // The band: the card's height. The dialog derives it from the viewport so the
-  // sheet fits; an inline studio passes a fixed band.
+  // sheet fits; an inline studio passes a fixed band. Width is the tighter limit
+  // on a phone, and the card's width follows the band times the size's aspect,
+  // so cap the band against the widest size. The band is one value for every
+  // size: switching Post / Story / Square must not resize the modal.
   useEffect(() => {
     if (fixedBand || !active) return;
     const measure = () => {
-      const available = window.innerHeight - 32 - (STAGE_FIXED + 52);
-      setBand(Math.max(BAND_MIN, Math.min(BAND_MAX, Math.round(available))));
+      const byHeight = window.innerHeight - 32 - (STAGE_FIXED + 52);
+      const stageW = Math.min(STAGE_MAX_W, window.innerWidth * STAGE_W_FRACTION);
+      const byWidth = (stageW - STAGE_H_GUTTER) / WIDEST_ASPECT;
+      setBand(
+        Math.max(BAND_MIN, Math.min(BAND_MAX, Math.round(Math.min(byHeight, byWidth)))),
+      );
     };
     measure();
     window.addEventListener("resize", measure);
