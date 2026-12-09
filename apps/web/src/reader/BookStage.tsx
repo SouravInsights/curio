@@ -17,6 +17,9 @@ import type { BookSection } from "@/data/api";
 import { cn } from "@curio/ui/lib/utils";
 import { Markdown } from "./Markdown";
 import { BookContents } from "./BookContents";
+import { BackToPage } from "./BackToPage";
+import { PageReturn, type PageReturnState } from "./PageReturn";
+import type { PageGeometry } from "./PagePreview";
 import { appearanceStyle, type Appearance } from "./ReaderAppearance";
 
 /**
@@ -38,22 +41,6 @@ import { appearanceStyle, type Appearance } from "./ReaderAppearance";
  * and a real strip of the ones either side, not two slivers.
  */
 const FILMSTRIP_SCALE = 0.6;
-
-/** The back-to callout's miniature page, in pixels. */
-const BACK_THUMB_WIDTH = 82;
-
-/** The back-to return: the anchor page shrinking from where it landed into the
- * callout's thumbnail. `left/top/width/height` is where it starts, the frame the
- * page card occupies once the strip has centred it. */
-interface ReturnGhost {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-  dx: number;
-  dy: number;
-  scale: number;
-}
 
 /** The canvas between two pages in the filmstrip, in page pixels. */
 const PAGE_GAP = 12;
@@ -155,7 +142,7 @@ export function BookStage({
   // The page is being returned to its thumbnail: the callout stays up after the
   // page has already moved, and this flies the page card down into it.
   const [returning, setReturning] = useState(false);
-  const [ghost, setGhost] = useState<ReturnGhost | null>(null);
+  const [ghost, setGhost] = useState<PageReturnState | null>(null);
   const thumbRef = useRef<HTMLDivElement>(null);
 
   // The kept chapters, one after another: the book as it is read.
@@ -481,6 +468,9 @@ export function BookStage({
     const startHeight = flowHeight * s;
     const left = pad + tx.current + s * (filmAnchor * (width + gap) - inset);
     const top = ty.current;
+    // Match the card to the miniature's width, then crop its height to the
+    // miniature's, so the page lands inside the callout, not over it.
+    const toScale = startWidth > 0 ? tb.width / startWidth : 1;
     setGhost({
       left,
       top,
@@ -488,7 +478,8 @@ export function BookStage({
       height: startHeight,
       dx: tb.left - vp.left - left,
       dy: tb.top - vp.top - top,
-      scale: startWidth > 0 ? tb.width / startWidth : 1,
+      scale: toScale,
+      toHeight: toScale > 0 ? tb.height / toScale : startHeight,
     });
   }
 
@@ -753,10 +744,7 @@ export function BookStage({
   // page crossed, does not re-parse the anchor chapter each time.
   const anchorContent = useMemo(() => <Markdown>{anchorText}</Markdown>, [anchorText]);
   const cardWidth = width + inset * 2;
-  const thumbScale = cardWidth > 0 ? BACK_THUMB_WIDTH / cardWidth : 0;
-  const thumbHeight = flowHeight > 0 ? Math.round(flowHeight * thumbScale) : 0;
-  const thumbShift = -(anchorPage * (width + gap) - inset) * thumbScale;
-  const ghostShift = -(anchorPage * (width + gap) - inset) * FILMSTRIP_SCALE;
+  const geometry: PageGeometry = { appearance, width, gap, inset, flowHeight };
   // The side the anchor lies on decides where the callout sits and which way
   // its pointer faces: the page ahead is on the right, the one behind left. The
   // side is held while the page is being returned, when the two are equal and
@@ -911,127 +899,32 @@ export function BookStage({
             in the book's own paper, so it belongs to the book rather than to
             the chrome. */}
         {chrome && (viewPage !== filmAnchor || returning) ? (
-          <div
-            style={{
-              [anchorAhead ? "right" : "left"]: "0.75rem",
-              bottom: `calc(${footerHeight || 116}px + 0.75rem)`,
-            }}
-            className="absolute z-30 w-[84px] rounded-[3px] border border-border bg-background text-center shadow-float"
+          <BackToPage
+            page={geometry}
+            column={anchorPage}
+            pageNumber={filmAnchor + 1}
+            ahead={anchorAhead}
+            bottom={footerHeight || 116}
+            thumbRef={thumbRef}
+            onClick={backToAnchor}
           >
-            {/* The thumbnail is block content, which cannot sit in a button, so
-                the button is a transparent layer over the whole callout. */}
-            <button
-              type="button"
-              onClick={backToAnchor}
-              aria-label={`Back to page ${filmAnchor + 1}`}
-              className="absolute inset-0 z-10 rounded-[3px]"
-            />
-            <div
-              ref={thumbRef}
-              aria-hidden
-              className="relative w-full overflow-hidden bg-background"
-              style={{ height: thumbHeight }}
-            >
-              {thumbHeight > 0 && cardWidth > 0 ? (
-                <div
-                  className="book-flow reader-prose prose prose-neutral"
-                  data-book=""
-                  style={{
-                    ...appearanceStyle(appearance),
-                    width: `${width}px`,
-                    columnWidth: `${width}px`,
-                    columnGap: `${gap}px`,
-                    height: `${flowHeight}px`,
-                    marginInline: 0,
-                    position: "relative",
-                    transformOrigin: "0 0",
-                    transform: `translate3d(${thumbShift}px, 0, 0) scale(${thumbScale})`,
-                    willChange: "transform",
-                    pointerEvents: "none",
-                  }}
-                >
-                  <div data-reader>
-                    {anchorContent}
-                  </div>
-                  <span
-                    aria-hidden
-                    className="book-page-ring"
-                    style={{
-                      left: `${anchorPage * (width + gap) - inset}px`,
-                      width: `${width + inset * 2}px`,
-                    }}
-                  />
-                </div>
-              ) : null}
-            </div>
-            <div className="relative border-t border-border/60 px-2 py-1.5">
-              <span className="type-label block tracking-[0.14em]">Back to</span>
-              <span className="font-reading block text-[30px] leading-none tabular-nums text-foreground">
-                {filmAnchor + 1}
-              </span>
-            </div>
-            <span
-              aria-hidden
-              className={cn(
-                "absolute bottom-4 h-3 w-3 rotate-45 border-border bg-background",
-                anchorAhead ? "-right-1.5 border-r border-t" : "-left-1.5 border-b border-l",
-              )}
-            />
-          </div>
+            {anchorContent}
+          </BackToPage>
         ) : null}
 
-        {/* The page returning to its thumbnail: a copy of the centred card that
-            shrinks into the callout the moment the strip lands on it, so the
-            page and its miniature read as one object. */}
         {ghost ? (
-          <motion.div
-            aria-hidden
-            className="pointer-events-none absolute z-40 overflow-hidden bg-background"
-            style={{
-              left: ghost.left,
-              top: ghost.top,
-              width: ghost.width,
-              height: ghost.height,
-              transformOrigin: "0 0",
-              boxShadow: "inset 0 0 0 1px var(--page-edge)",
-            }}
-            initial={{ x: 0, y: 0, scale: 1 }}
-            animate={{ x: ghost.dx, y: ghost.dy, scale: ghost.scale }}
-            transition={{ duration: 0.34, ease: [0.4, 0, 0.2, 1] }}
-            onAnimationComplete={() => {
+          <PageReturn
+            page={geometry}
+            column={anchorPage}
+            state={ghost}
+            pageScale={FILMSTRIP_SCALE}
+            onDone={() => {
               setGhost(null);
               setReturning(false);
             }}
           >
-            <div
-              className="book-flow reader-prose prose prose-neutral"
-              data-book=""
-              style={{
-                ...appearanceStyle(appearance),
-                width: `${width}px`,
-                columnWidth: `${width}px`,
-                columnGap: `${gap}px`,
-                height: `${flowHeight}px`,
-                marginInline: 0,
-                position: "relative",
-                transformOrigin: "0 0",
-                transform: `translate3d(${ghostShift}px, 0, 0) scale(${FILMSTRIP_SCALE})`,
-                pointerEvents: "none",
-              }}
-            >
-              <div data-reader>
-                {anchorContent}
-              </div>
-              <span
-                aria-hidden
-                className="book-page-ring"
-                style={{
-                  left: `${filmAnchor * (width + gap) - inset}px`,
-                  width: `${width + inset * 2}px`,
-                }}
-              />
-            </div>
-          </motion.div>
+            {anchorContent}
+          </PageReturn>
         ) : null}
       </motion.div>
 
