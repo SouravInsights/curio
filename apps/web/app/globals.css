@@ -911,6 +911,17 @@ mark.hl {
 .book-viewport::-webkit-scrollbar {
   display: none;
 }
+/*
+ * The page's own clip. The book is one flow of columns and the pages either
+ * side overflow past the page. On a desk the window is the page, so those
+ * neighbours are clipped at its edges and only the page shows; on a phone the
+ * window is the whole screen, because the filmstrip wants them in view.
+ */
+.book-window {
+  height: 100%;
+  margin-inline: auto;
+  overflow: hidden;
+}
 .book-flow {
   height: 100%;
   column-fill: auto;

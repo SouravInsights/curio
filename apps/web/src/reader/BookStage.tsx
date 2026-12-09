@@ -845,39 +845,48 @@ export function BookStage({
         onPanEnd={(_event, info) => endDrag(info.offset.x, info.velocity.x)}
       >
         <div ref={scrollRef} className="book-viewport h-full">
+          {/* The page's own clip. The book is one flow of columns and the pages
+              either side overflow past the page; a desk clips them at the page
+              edge so only the page shows, while a phone's filmstrip wants them
+              visible and makes the window the whole screen. */}
           <div
-            ref={containerRef}
-            className="book-flow reader-prose prose prose-neutral"
-            data-book=""
-            // The placement (translate and scale) is written by `paint`, not by
-            // React, so a drag repaints without a render. The stripe variables
-            // let the filmstrip paint a page behind every column.
-            style={
-              {
-                ...appearanceStyle(appearance),
-                willChange: "transform",
-                "--page-column": `${width + inset * 2}px`,
-                "--page-step": `${width + gap}px`,
-                "--strip-width": `${pages * (width + gap)}px`,
-                "--page-inset": `${inset}px`,
-                marginInline: pad,
-              } as React.CSSProperties
-            }
+            className="book-window"
+            style={{ width: mobile ? "100%" : `${width + inset * 2}px` }}
           >
-            <div data-reader>{content}</div>
-            {/* The page being read, ringed in the filmstrip the way a brushed
-                page says which one is open. It lives in the flow's own
-                coordinates, so it rides the scrub with its page. */}
-            {mobile && chrome ? (
-              <span
-                aria-hidden
-                className="book-page-ring"
-                style={{
-                  left: `${viewPage * (width + gap) - inset}px`,
-                  width: `${width + inset * 2}px`,
-                }}
-              />
-            ) : null}
+            <div
+              ref={containerRef}
+              className="book-flow reader-prose prose prose-neutral"
+              data-book=""
+              // The placement (translate and scale) is written by `paint`, not by
+              // React, so a drag repaints without a render. The stripe variables
+              // let the filmstrip paint a page behind every column.
+              style={
+                {
+                  ...appearanceStyle(appearance),
+                  willChange: "transform",
+                  "--page-column": `${width + inset * 2}px`,
+                  "--page-step": `${width + gap}px`,
+                  "--strip-width": `${pages * (width + gap)}px`,
+                  "--page-inset": `${inset}px`,
+                  marginInline: "auto",
+                } as React.CSSProperties
+              }
+            >
+              <div data-reader>{content}</div>
+              {/* The page being read, ringed in the filmstrip the way a brushed
+                  page says which one is open. It lives in the flow's own
+                  coordinates, so it rides the scrub with its page. */}
+              {mobile && chrome ? (
+                <span
+                  aria-hidden
+                  className="book-page-ring"
+                  style={{
+                    left: `${viewPage * (width + gap) - inset}px`,
+                    width: `${width + inset * 2}px`,
+                  }}
+                />
+              ) : null}
+            </div>
           </div>
         </div>
 
@@ -1109,7 +1118,7 @@ export function BookStage({
             value={page}
             onChange={(event) => setPage(Number(event.target.value))}
             aria-label="Page"
-            className="book-slider h-1 flex-1 cursor-pointer appearance-none rounded-full bg-border"
+            className="book-slider h-11 flex-1 cursor-pointer appearance-none bg-transparent"
           />
           <span className="shrink-0 type-caption tabular-nums text-faint-foreground">
             Page {page + 1} of {pages} · {percent}%
@@ -1161,7 +1170,7 @@ function PageArrow({
       disabled={disabled}
       aria-label={side === "left" ? "Previous page" : "Next page"}
       className={cn(
-        "absolute top-1/2 z-10 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-border/70 bg-background/70 text-muted-foreground backdrop-blur transition-opacity hover:text-foreground disabled:opacity-0 sm:flex",
+        "absolute top-1/2 z-10 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-background text-muted-foreground shadow-float transition-opacity hover:bg-foreground/[0.06] hover:text-foreground disabled:opacity-0 sm:flex",
         side === "left" ? "left-2" : "right-2",
         hidden && "pointer-events-none opacity-0",
       )}
