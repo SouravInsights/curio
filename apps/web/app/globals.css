@@ -936,7 +936,7 @@ mark.hl {
 .book-page[data-filmstrip] {
   background: hsl(var(--canvas));
 }
-.book-page[data-filmstrip] .book-flow {
+.book-page[data-filmstrip] .book-viewport .book-flow {
   position: relative;
   background: transparent;
 }
@@ -944,8 +944,9 @@ mark.hl {
    middle and the two peeking past its edges. Each card is the text column plus
    the page's inset on both sides, and bleeds past the screen edge the way a
    real page in a stack does. The hairline is the paper's own edge; the canvas
-   between cards is the only gap. */
-.book-page[data-filmstrip] .book-flow::before {
+   between cards is the only gap. Scoped to the viewport so the back-to
+   callout's own small flow is not painted as a strip. */
+.book-page[data-filmstrip] .book-viewport .book-flow::before {
   content: "";
   position: absolute;
   top: 0;
@@ -961,6 +962,19 @@ mark.hl {
     var(--page-edge) calc(var(--page-column, 0px) - 1px) var(--page-column, 0px),
     transparent var(--page-column, 0px) var(--page-step, 0px)
   );
+}
+
+/* The page being read, ringed in the filmstrip. It sits inside the flow, so it
+   rides the scrub with its own page; the ring is the page's own edge, brightened
+   rather than a second border. */
+.book-page-ring {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  pointer-events: none;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 2px hsl(var(--ring) / 0.55);
 }
 
 /*

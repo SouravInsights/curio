@@ -209,6 +209,17 @@ bars, off the screen until asked for.
   margin setting (capped at 6% a side) and keeps its own top and bottom air, so
   type never touches the paper's edge. Two pages are separated by a gutter of
   canvas, and their edges carry a hairline so each reads as a sheet.
+- **Back to where you were.** Moving off the page the filmstrip opened on raises
+  a callout in the bottom corner, from the first frame that leaves it. It holds
+  a live miniature of the anchor page, rendered from its own chapter at the real
+  column width and scaled to fit, and the label names the number. The callout
+  takes the side the anchor lies on and its pointer faces that way, so the
+  direction is read before the number. The page under the centre carries a ring,
+  and it follows the finger through a drag or a scrub, not the release. Pressing
+  the callout springs the strip to the anchor, then the page card shrinks into
+  the thumbnail: the page and its miniature are one object. A book opens on the
+  page the reader left off on; the stored position is a percent, so that is the
+  page it rounds to.
 
 ## Primitives
 
