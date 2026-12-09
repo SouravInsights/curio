@@ -237,11 +237,14 @@
 
   /* A list unit: lines stacked, text until touched. Instant paint, no fade-out
      ghosts. `--h-row` is the height a row is meant to be — two lines of chrome
-     sit inside it with air, one line centres. The press colour is ours because
-     the platform tap highlight is off. */
+     sit inside it with air, one line centres. It is a minimum, never a
+     maximum: the row grows to fit its lines, and `flex-shrink: 0` keeps a flex
+     list from squashing it back to `--h-row` and clipping a three-line quote.
+     The press colour is ours because the platform tap highlight is off. */
   .list-row {
     @apply relative flex w-full flex-col justify-center gap-1 rounded-[var(--radius-row)] px-2 py-2 text-left transition-none hover:bg-foreground/5 active:bg-foreground/5;
     min-height: var(--h-row);
+    flex-shrink: 0;
   }
 
   /* The content header: 48px of content plus whatever the notch takes. On a
