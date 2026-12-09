@@ -22,8 +22,16 @@ import { Curio } from "@curio/ui/components/curio/mascot";
  * Chrome on iOS is told to open in Safari rather than left waiting for a button
  * that will never appear.
  *
- * A dismissal is remembered forever. A prompt that returns after being declined
- * is the fastest way to make an app feel like adware.
+ * Chrome promotes installs once, then not again for a long while — so after
+ * someone installs and later removes the app, the event may not fire for
+ * months. On Android the browser menu can always install, so the prompt falls
+ * back to that instruction instead of going silent. `getInstalledRelatedApps`
+ * says whether the app is really installed, so the fallback never shows to a
+ * phone that still has it.
+ *
+ * A dismissal is not written down: it hides the banner for the open page and
+ * comes back on the next load. An install ask that can hide for good is a dead
+ * end, and the reader should never have to clear site data to see it again.
  */
 
 type InstallEvent = Event & {
@@ -31,10 +39,17 @@ type InstallEvent = Event & {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 };
 
-type Mode = "native" | "ios-safari" | "ios-other";
+declare global {
+  interface Window {
+    /** Stashed by the head script in `app/layout.tsx`, before React mounts. */
+    __curioInstall?: InstallEvent | null;
+  }
+}
 
-const DISMISSED_KEY = "curio:install-dismissed";
-const DISMISSED_EVENT = "curio:install-dismissed";
+type Mode = "native" | "ios-safari" | "ios-other" | "android-manual";
+
+/** Fired by the head script when a `beforeinstallprompt` is captured. */
+const INSTALL_EVENT = "curio:install-event";
 
 /** iPadOS reports itself as a Macintosh; touch points are what give it away. */
 function isIos() {
@@ -48,6 +63,16 @@ function isIosSafari() {
   return !/CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo/.test(navigator.userAgent);
 }
 
+/**
+ * Chrome, Edge, Samsung Internet and the rest of Chromium on Android can
+ * install from the browser's own menu, whether or not the app is offered
+ * `beforeinstallprompt`.
+ */
+function isAndroidChromium() {
+  const ua = navigator.userAgent;
+  return /Android/.test(ua) && /Chrome|EdgA|SamsungBrowser|OPR/.test(ua);
+}
+
 function isStandalone() {
   return (
     window.matchMedia("(display-mode: standalone)").matches ||
@@ -55,16 +80,13 @@ function isStandalone() {
   );
 }
 
-// Dismissal is read during render, so it lives outside React: reading
-// localStorage in an effect and pushing it into state is a cascading render, and
-// `useSyncExternalStore` is the API for exactly this.
-function subscribeToDismissal(onChange: () => void) {
-  window.addEventListener(DISMISSED_EVENT, onChange);
-  return () => window.removeEventListener(DISMISSED_EVENT, onChange);
-}
-
-function readDismissed() {
-  return window.localStorage.getItem(DISMISSED_KEY) === "1";
+/** Which install affordance this browser gets, or null when there is none. */
+function installMode(event: InstallEvent | null): Mode | null {
+  if (event) return "native";
+  if (isIosSafari()) return "ios-safari";
+  if (isIos()) return "ios-other";
+  if (isAndroidChromium()) return "android-manual";
+  return null;
 }
 
 const subscribeToMount = () => () => {};
@@ -72,25 +94,59 @@ const subscribeToMount = () => () => {};
 export function InstallPrompt() {
   const pathname = usePathname();
   const [event, setEvent] = useState<InstallEvent | null>(null);
+  // null until the browser answers: false is "installable", true is "installed".
+  const [installed, setInstalled] = useState<boolean | null>(null);
+  // Dismissed for the open page only; a reload brings the banner back.
+  const [dismissed, setDismissed] = useState(false);
   // False during SSR and the first client render, so the markup matches; true
-  // once mounted, which is when `navigator` and `localStorage` can be read.
+  // once mounted, which is when `navigator` can be read.
   const mounted = useSyncExternalStore(
     subscribeToMount,
     () => true,
     () => false,
   );
-  const dismissed = useSyncExternalStore(subscribeToDismissal, readDismissed, () => false);
 
+  // Is the app installed? `display-mode` answers only inside the installed
+  // window; a browser tab gets the answer from the browser itself. Chrome
+  // withholds `beforeinstallprompt` for a while after a prior install, so this
+  // is the only reliable yes/no, and the gate on the manual fallback.
   useEffect(() => {
-    const onPrompt = (raw: Event) => {
-      raw.preventDefault();
-      setEvent(raw as InstallEvent);
+    let cancelled = false;
+    const nav = navigator as Navigator & {
+      getInstalledRelatedApps?: () => Promise<unknown[]>;
     };
-    const onInstalled = () => setEvent(null);
-    window.addEventListener("beforeinstallprompt", onPrompt);
+    if (!nav.getInstalledRelatedApps) {
+      setInstalled(false);
+      return;
+    }
+    nav
+      .getInstalledRelatedApps()
+      .then((apps) => {
+        if (!cancelled) setInstalled(apps.length > 0);
+      })
+      .catch(() => {
+        if (!cancelled) setInstalled(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // The event is captured in the head (`app/layout.tsx`) before React mounts,
+  // because Chrome can fire it before this effect runs and never replays it.
+  // Read the stash, then follow it as the head script changes it.
+  useEffect(() => {
+    const sync = () => {
+      setEvent(window.__curioInstall ?? null);
+      // A captured event is the browser offering the install: it is not installed.
+      if (window.__curioInstall) setInstalled(false);
+    };
+    const onInstalled = () => setInstalled(true);
+    sync();
+    window.addEventListener(INSTALL_EVENT, sync);
     window.addEventListener("appinstalled", onInstalled);
     return () => {
-      window.removeEventListener("beforeinstallprompt", onPrompt);
+      window.removeEventListener(INSTALL_EVENT, sync);
       window.removeEventListener("appinstalled", onInstalled);
     };
   }, []);
@@ -99,34 +155,28 @@ export function InstallPrompt() {
     if (!event) return;
     await event.prompt();
     const choice = await event.userChoice;
+    // The browser's sheet was closed without installing. Put the banner away
+    // for the visit; the next visit can ask again.
     if (choice.outcome === "dismissed") dismiss();
     else setEvent(null);
   }
 
   function dismiss() {
-    window.localStorage.setItem(DISMISSED_KEY, "1");
-    window.dispatchEvent(new Event(DISMISSED_EVENT));
+    setDismissed(true);
     setEvent(null);
   }
 
-  // The landing page already makes the install case in its own words. A
-  // floating banner there covers the working reader, so the prompt starts when
-  // someone actually enters the app. Captured native events survive the trip.
-  const mode: Mode | null =
-    !mounted || dismissed || isStandalone() || pathname === "/home"
-      ? null
-      : event
-        ? "native"
-        : isIosSafari()
-          ? "ios-safari"
-          : isIos()
-            ? "ios-other"
-            : null;
+  // Stay quiet while hydrating, after a dismissal, once the app is installed,
+  // inside the installed window, or on the landing page.
+  const installable = installed === false;
+  const hidden =
+    !mounted || dismissed || !installable || isStandalone() || pathname === "/home";
+  const mode = hidden ? null : installMode(event);
 
   if (!mode) return null;
 
   return (
-    <div className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-50 md:inset-x-auto md:right-5 md:bottom-5 md:w-[364px]">
+    <div className="fixed inset-x-3 bottom-[calc(var(--tabbar-space)+0.5rem)] z-50 md:inset-x-auto md:right-5 md:bottom-5 md:w-[364px]">
       <div className="flex items-start gap-3 rounded-[var(--radius-card)] bg-popover p-3 shadow-popover">
         <Curio size={34} still />
 
@@ -142,6 +192,11 @@ export function InstallPrompt() {
             <span className="type-caption text-muted-foreground">
               Tap <Export className="inline-block size-3 -translate-y-px" weight="bold" /> Share,
               then <span className="font-medium text-foreground">Add to Home Screen</span>.
+            </span>
+          ) : mode === "android-manual" ? (
+            <span className="type-caption text-muted-foreground">
+              Open your browser menu, then choose{" "}
+              <span className="font-medium text-foreground">Install app</span>.
             </span>
           ) : (
             <span className="type-caption text-muted-foreground">

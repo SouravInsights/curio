@@ -105,11 +105,23 @@ const themeScript = `try{var t=localStorage.getItem("curio-theme");var d=t?t==="
  */
 const devSwResetScript = `if("serviceWorker" in navigator){navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){r.unregister()})}).catch(function(){});if("caches" in self){caches.keys().then(function(ks){ks.forEach(function(k){caches.delete(k)})}).catch(function(){})}}`;
 
+/**
+ * The install event, captured before hydration.
+ *
+ * Chrome fires `beforeinstallprompt` the moment the app is installable. On a
+ * return visit the service worker is already active, so that can be before
+ * React has attached its listener — and the event is never replayed, so a
+ * missed event means no install affordance for the whole session. Stash it
+ * here, in the head, and let `InstallPrompt` read the stash.
+ */
+const installScript = `window.__curioInstall=null;window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__curioInstall=e;window.dispatchEvent(new Event("curio:install-event"))});window.addEventListener("appinstalled",function(){window.__curioInstall=null;window.dispatchEvent(new Event("curio:install-event"))});`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script dangerouslySetInnerHTML={{ __html: installScript }} />
         {process.env.NODE_ENV !== "production" ? (
           <script dangerouslySetInnerHTML={{ __html: devSwResetScript }} />
         ) : null}
