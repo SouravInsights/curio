@@ -62,7 +62,7 @@ export function BackToPage({
         ...(ahead ? { right: "0.75rem" } : { left: "0.75rem" }),
         bottom: `calc(${bottom}px + 0.75rem)`,
       }}
-      className="absolute z-30 select-none rounded-[5px] bg-foreground p-[3px] shadow-float transition-transform duration-150 active:scale-[var(--press-scale)]"
+      className="absolute z-30 select-none rounded-[5px] bg-foreground p-[3px] shadow-float"
     >
       {/* The pointer is the matte continuing past the card. It is drawn before
           the paper, so the page covers its inner half and only the tip shows. */}

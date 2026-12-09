@@ -132,6 +132,9 @@ export function BookStage({
   // Where the reader was when the filmstrip opened. The pages either side are for
   // browsing; this is the page you were actually on, and the way back to it.
   const [filmAnchor, setFilmAnchor] = useState(0);
+  /** The anchor the drag reads, set the moment the filmstrip opens, so a raise
+   *  never compares against the previous open's anchor. */
+  const filmAnchorRef = useRef(0);
   // The phone footer's height, so the filmstrip can centre the page in the room
   // between the bars rather than in the whole screen.
   const [footerHeight, setFooterHeight] = useState(0);
@@ -139,11 +142,13 @@ export function BookStage({
   // The flow's laid-out height. The back-to callout sets its own little flow to
   // this height so its columns break at the same place the real page's do.
   const [flowHeight, setFlowHeight] = useState(0);
-  // The page is being returned to its thumbnail: the callout stays up after the
-  // page has already moved, and this flies the page card down into it.
-  const [returning, setReturning] = useState(false);
+  // The page flying into its thumbnail, after the strip has landed on it.
   const [ghost, setGhost] = useState<PageReturnState | null>(null);
   const thumbRef = useRef<HTMLDivElement>(null);
+  // Once raised, the callout stays until the filmstrip closes: coming back to
+  // the page does not put it away. The return animation is the only feedback —
+  // the card itself does not press.
+  const [backToShown, setBackToShown] = useState(false);
 
   // The kept chapters, one after another: the book as it is read.
   const text = useMemo(
@@ -399,6 +404,9 @@ export function BookStage({
     if (next === viewPageRef.current) return;
     viewPageRef.current = next;
     setViewPage(next);
+    // Leaving the anchor raises the way back. It is never lowered while the
+    // filmstrip is open — coming back to the page does not put it away.
+    if (next !== filmAnchorRef.current) setBackToShown(true);
   }, []);
 
   // At rest the strip shows the committed page. A drag or a scrub moves the
@@ -437,7 +445,13 @@ export function BookStage({
   // The page the reader was on when the filmstrip opened. Only on the open, not
   // on every page while it is open.
   useEffect(() => {
-    if (mobile && chrome) setFilmAnchor(currentPage.current);
+    if (mobile && chrome) {
+      const anchor = currentPage.current;
+      filmAnchorRef.current = anchor;
+      setFilmAnchor(anchor);
+    }
+    // Opening and closing both start the callout fresh.
+    setBackToShown(false);
   }, [chrome, mobile]);
 
   // Open where the reader left off. The stored percent is a page once the pages
@@ -456,7 +470,6 @@ export function BookStage({
     const viewport = viewportRef.current;
     const thumb = thumbRef.current;
     if (!viewport || !thumb || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setReturning(false);
       return;
     }
     const vp = viewport.getBoundingClientRect();
@@ -489,7 +502,6 @@ export function BookStage({
     // motion instead of the sync effect snapping there. The page springs home,
     // then the callout takes it back into its thumbnail.
     settling.current = true;
-    setReturning(true);
     setPage(filmAnchor);
     settle(centre(filmAnchor, FILMSTRIP_SCALE), filmShift, FILMSTRIP_SCALE, 0, beginReturn);
   }
@@ -898,7 +910,7 @@ export function BookStage({
             that way, so the direction is read before the number is. It is set
             in the book's own paper, so it belongs to the book rather than to
             the chrome. */}
-        {chrome && (viewPage !== filmAnchor || returning) ? (
+        {chrome && backToShown ? (
           <BackToPage
             page={geometry}
             column={anchorPage}
@@ -918,10 +930,7 @@ export function BookStage({
             column={anchorPage}
             state={ghost}
             pageScale={FILMSTRIP_SCALE}
-            onDone={() => {
-              setGhost(null);
-              setReturning(false);
-            }}
+            onDone={() => setGhost(null)}
           >
             {anchorContent}
           </PageReturn>
