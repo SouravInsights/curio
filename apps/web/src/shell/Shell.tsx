@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { SidebarProvider, SidebarTrigger } from "@curio/ui/components/ui/sidebar";
 import {
   ResizableHandle,
   ResizablePanel,
@@ -134,7 +133,7 @@ const GLIDE_MS = 260 + 100;
  * they never were meant to be. The quote studio's side panel has the same
  * answer it has for everything: a fixed-width sheet pinned to one edge. So
  * here the content is frozen at its real width and pinned to the panel edge
- * that is MOVING (the library's right, the agent's left): the rail slides
+ * that is MOVING (the sidebar's right, the agent's left): the rail slides
  * out as one rigid sheet and the panel's overflow clips what passes the edge.
  *
  * On close, the true width is measured off the DOM (the panel is still open
@@ -191,7 +190,7 @@ function usePanelSheet(movingEdge: "left" | "right") {
  * so the reading column keeps its measure while the list and the agent rail
  * take the width you give them.
  *
- * The left pane is the *destination*: the library list, search, your highlights,
+ * The sidebar is the *destination*: the Library list, search, your highlights,
  * the topic index, or the settings index. The reader is always the middle
  * column, so opening something from any destination keeps the same reading
  * surface — a settings room included.
@@ -210,6 +209,8 @@ export function Shell() {
     setSelectedId,
     askOpen,
     setAskOpen,
+    sidebarOpen,
+    setSidebarOpen,
     focus,
     setFocus,
     query,
@@ -753,10 +754,13 @@ export function Shell() {
           break;
         case "ask":
         case "rail":
-          setAskOpen((open) => !open);
+          toggleAgent();
           break;
         case "focus":
           toggleFocusMode();
+          break;
+        case "sidebar":
+          toggleSidebar();
           break;
         case "theme":
           toggleTheme();
@@ -1121,20 +1125,43 @@ export function Shell() {
   }
 
   /**
-   * Focus mode: the pair of header triggers in one key. If either panel is
-   * open, clear the decks; if neither is, bring the library back. The two
-   * triggers still close one panel each — this is both at once, for the
-   * keyboard and the palette.
+   * The sidebar: the destination column on the left. It is one panel, so the
+   * trigger hides that panel and nothing else — the rail, the reader and the
+   * agent panel are not its business.
+   */
+  function toggleSidebar() {
+    // The trigger stays reachable while focus mode is on, when the chrome
+    // peeks back. Asking for the sidebar there is asking to leave focus.
+    if (focus) {
+      setFocus(false);
+      setSidebarOpen(true);
+      return;
+    }
+    setSidebarOpen((open) => !open);
+  }
+
+  /**
+   * The agent panel, the mirror of the sidebar. Focus mode hides it too, so
+   * the same rule applies: the trigger is asking for the panel, and that means
+   * leaving focus.
+   */
+  function toggleAgent() {
+    if (focus) {
+      setFocus(false);
+      setAskOpen(true);
+      return;
+    }
+    setAskOpen((open) => !open);
+  }
+
+  /**
+   * Focus mode: the reader and nothing else. It hides the rail, the header and
+   * both panels at once, and leaves the panels' own state alone, so leaving it
+   * puts back whatever was open. The two panel triggers move one panel each;
+   * this moves all of them, for the keyboard and the palette.
    */
   function toggleFocusMode() {
-    // `focus` true means the library is *hidden*, so "something is open" is
-    // `!focus || askOpen`.
-    if (!focus || askOpen) {
-      setFocus(true);
-      setAskOpen(false);
-    } else {
-      setFocus(false);
-    }
+    setFocus((on) => !on);
   }
 
   const [settingsId, setSettingsId] = useState<SettingsRoomId>("reading");
@@ -1166,7 +1193,7 @@ export function Shell() {
   const isCurio = view === "curio";
   const isToday = view === "today";
   // Discover is a content surface, not an index. It takes the middle column, the
-  // way Today and Ask do, and the list pane stays what it is everywhere else.
+  // way Today and Ask do, and the sidebar stays what it is everywhere else.
   const isDiscover = view === "discover";
 
   /*
@@ -1180,40 +1207,49 @@ export function Shell() {
   const viewportWidth = typeof window === "undefined" ? 1440 : window.innerWidth;
   const groupWidth = Math.max(640, viewportWidth - RAIL_WIDTH);
   const pct = (px: number) => (px / groupWidth) * 100;
-  const librarySize = Math.min(pct(320), 32);
+  const sidebarSize = Math.min(pct(320), 32);
   const agentSize = Math.min(pct(400), 34);
-  const libraryShown = !focus;
+  const sidebarShown = sidebarOpen && !focus;
   const agentShown = askOpen && !isSettings && !isCurio && !focus;
-  const readerSize = 100 - (libraryShown ? librarySize : 0) - (agentShown ? agentSize : 0);
+  const readerSize = 100 - (sidebarShown ? sidebarSize : 0) - (agentShown ? agentSize : 0);
 
   /* The side panels are driven imperatively: collapse/expand set the layout,
      and CSS turns the set into the glide (globals.css: .shell-panels). */
-  const libraryPanel = useRef<ImperativePanelHandle>(null);
+  const sidebarPanel = useRef<ImperativePanelHandle>(null);
   const agentPanel = useRef<ImperativePanelHandle>(null);
-  /* Their contents ride as sheet metal: the library's sheet exits toward the
+  /* Their contents ride as sheet metal: the sidebar's sheet exits toward the
      rail (its right edge is the moving one), the agent's exits past the
      screen's right edge (its left edge moves). */
-  const { ref: librarySheet, noteSize: noteLibrarySize, glide: glideLibrarySheet } =
+  const { ref: sidebarSheet, noteSize: noteSidebarSize, glide: glideSidebarSheet } =
     usePanelSheet("right");
   const { ref: agentSheet, noteSize: noteAgentSize, glide: glideAgentSheet } =
     usePanelSheet("left");
 
   /*
-   * The one-way door. The state (focus, askOpen) is the truth, the panel is
-   * its shadow: expand() hands back the size the panel had before it was
-   * collapsed — the px-pinned default the first time, after that whatever
+   * The one-way door. The state (sidebarOpen, askOpen, focus) is the truth, the
+   * panel is its shadow: expand() hands back the size the panel had before it
+   * was collapsed — the px-pinned default the first time, after that whatever
    * drag it was shut from. The reverse direction (a drag that snaps a panel
    * shut) comes back through onCollapse below, so state and layout cannot
    * drift apart. The sheet freezes first, so a close measures real pixels.
+   *
+   * Focus mode collapses both panels through this same path, so `onCollapse`
+   * has to tell a programmatic collapse from a drag: the ref carries the
+   * current focus into the handler, and a collapse caused by focus leaves the
+   * panel's own state alone for the exit to restore.
    */
+  const focusRef = useRef(focus);
   useEffect(() => {
-    glideLibrarySheet(groupWidth, libraryShown, librarySize);
+    focusRef.current = focus;
+  }, [focus]);
+  useEffect(() => {
+    glideSidebarSheet(groupWidth, sidebarShown, sidebarSize);
     glideAgentSheet(groupWidth, agentShown, agentSize);
-    if (libraryShown) libraryPanel.current?.expand(librarySize);
-    else libraryPanel.current?.collapse();
+    if (sidebarShown) sidebarPanel.current?.expand(sidebarSize);
+    else sidebarPanel.current?.collapse();
     if (agentShown) agentPanel.current?.expand(agentSize);
     else agentPanel.current?.collapse();
-  }, [libraryShown, agentShown, librarySize, agentSize, groupWidth, glideLibrarySheet, glideAgentSheet]);
+  }, [sidebarShown, agentShown, sidebarSize, agentSize, groupWidth, glideSidebarSheet, glideAgentSheet]);
 
   const settingsIndex = (
     <SettingsIndex
@@ -1356,7 +1392,7 @@ export function Shell() {
           onArchive={doc?.readState === "archived" ? handleUnarchive : handleArchive}
           onToggleFavorite={handleToggleFavorite}
           onMarkRead={handleMarkRead}
-          onToggleAsk={() => setAskOpen((open) => !open)}
+          onToggleAsk={toggleAgent}
           onRunCapability={(prompt) => {
             // The palette's capability rows open the full Ask page on a fresh
             // conversation and hand it the question to run.
@@ -1826,11 +1862,7 @@ export function Shell() {
 
   return (
     <TooltipProvider delayDuration={250}>
-      <SidebarProvider
-        open={!focus}
-        onOpenChange={(open) => setFocus(!open)}
-        className="h-[100dvh] overflow-hidden bg-background text-foreground"
-      >
+      <div className="flex h-[100dvh] w-full overflow-hidden bg-background text-foreground">
         {/* Focus mode is the reader and nothing else: the rail goes, the panels
             go, and the header bar over the reading column goes with them. */}
         {!focus ? (
@@ -1852,24 +1884,26 @@ export function Shell() {
             registration index. */}
         <ResizablePanelGroup direction="horizontal" className="shell-panels flex-1">
           <ResizablePanel
-            ref={libraryPanel}
-            id="library"
+            ref={sidebarPanel}
+            id="sidebar"
             order={1}
-            defaultSize={libraryShown ? librarySize : 0}
+            defaultSize={sidebarShown ? sidebarSize : 0}
             collapsedSize={0}
             collapsible
             minSize={14}
             maxSize={36}
-            onCollapse={() => setFocus(true)}
-            onExpand={() => setFocus(false)}
-            onResize={noteLibrarySize}
+            onCollapse={() => {
+              if (!focusRef.current) setSidebarOpen(false);
+            }}
+            onExpand={() => setSidebarOpen(true)}
+            onResize={noteSidebarSize}
             className="relative min-w-0"
           >
             {/* Mounted but shut: the content is dead weight — untabbable,
                 invisible to find-in-page, gone from the a11y tree. */}
             <div
-              ref={librarySheet}
-              inert={!libraryShown}
+              ref={sidebarSheet}
+              inert={!sidebarShown}
               className="absolute inset-y-0 left-0 right-0 flex flex-col"
             >
               {destination}
@@ -1879,12 +1913,12 @@ export function Shell() {
             </div>
           </ResizablePanel>
           <ResizableHandle
-            id="library-reader"
+            id="sidebar-reader"
             withHandle
-            disabled={!libraryShown}
+            disabled={!sidebarShown}
             className={cn(
               "transition-opacity duration-150",
-              !libraryShown && "pointer-events-none opacity-0",
+              !sidebarShown && "pointer-events-none opacity-0",
             )}
           />
 
@@ -1911,13 +1945,23 @@ export function Shell() {
                 <div className="flex min-w-0 items-center gap-1">
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <SidebarTrigger
-                        aria-label={focus ? "Show library" : "Hide library"}
-                        className="h-7 w-7 text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
-                      />
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={sidebarShown ? "Hide sidebar" : "Show sidebar"}
+                        aria-pressed={sidebarShown}
+                        onClick={toggleSidebar}
+                        className={cn(
+                          "h-7 w-7 text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground",
+                          sidebarShown && "bg-foreground/[0.08] text-foreground",
+                        )}
+                      >
+                        <SidebarSimple />
+                      </Button>
                     </TooltipTrigger>
-                    <TooltipContent side="bottom">
-                      {focus ? "Show library" : "Hide library"}
+                    <TooltipContent side="bottom" className="flex items-center gap-2">
+                      {sidebarShown ? "Hide sidebar" : "Show sidebar"}{" "}
+                      <Kbd>{keyFor("sidebar")}</Kbd>
                     </TooltipContent>
                   </Tooltip>
                 </div>
@@ -1938,7 +1982,7 @@ export function Shell() {
                       appearance={appearance}
                       onAppearance={setAppearance}
                       onToggleFocus={toggleFocusMode}
-                      focus={focus && !askOpen}
+                      focus={focus}
                       readerHighlights={readerHighlightsOn}
                       onToggleReaderHighlights={toggleReaderHighlights}
                     />
@@ -1956,19 +2000,19 @@ export function Shell() {
                           <Button
                             variant="ghost"
                             size="icon"
-                            aria-label={askOpen ? "Hide Curio" : "Ask Curio"}
-                            aria-pressed={askOpen}
-                            onClick={() => setAskOpen((open) => !open)}
+                            aria-label={agentShown ? "Hide Curio" : "Ask Curio"}
+                            aria-pressed={agentShown}
+                            onClick={toggleAgent}
                             className={cn(
                               "h-7 w-7 text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground",
-                              askOpen && "bg-foreground/[0.08] text-foreground",
+                              agentShown && "bg-foreground/[0.08] text-foreground",
                             )}
                           >
                             <SidebarSimple className="-scale-x-100" />
                           </Button>
                         </TooltipTrigger>
                         <TooltipContent side="bottom" className="flex items-center gap-2">
-                          {askOpen ? "Hide Curio" : "Ask Curio"} <Kbd>{keyFor("ask")}</Kbd>
+                          {agentShown ? "Hide Curio" : "Ask Curio"} <Kbd>{keyFor("ask")}</Kbd>
                         </TooltipContent>
                       </Tooltip>
                     </>
@@ -2063,7 +2107,9 @@ export function Shell() {
             collapsible
             minSize={20}
             maxSize={40}
-            onCollapse={() => setAskOpen(false)}
+            onCollapse={() => {
+              if (!focusRef.current) setAskOpen(false);
+            }}
             onExpand={() => setAskOpen(true)}
             onResize={noteAgentSize}
             className="relative min-w-0"
@@ -2078,7 +2124,7 @@ export function Shell() {
             </div>
           </ResizablePanel>
         </ResizablePanelGroup>
-      </SidebarProvider>
+      </div>
 
       {commandSurface}
 

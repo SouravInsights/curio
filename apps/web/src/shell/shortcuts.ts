@@ -25,6 +25,7 @@ export type ShortcutId =
   | "select"
   | "publish"
   | "focus"
+  | "sidebar"
   | "rail"
   | "theme"
   | "help"
@@ -74,6 +75,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: "select", label: "Select pieces to publish", keys: "X", key: "x", group: "Document" },
   { id: "publish", label: "Publish a list", keys: "P", key: "p", group: "Document" },
   { id: "focus", label: "Focus mode", keys: "F", key: "f", group: "View" },
+  { id: "sidebar", label: "Toggle the sidebar", keys: "⌘B", key: "b", mod: true, group: "View" },
   { id: "rail", label: "Toggle the agent rail", keys: "⌘I", key: "i", mod: true, group: "View" },
   { id: "theme", label: "Toggle light and dark", keys: "⌘J", key: "j", mod: true, group: "View" },
   // Destinations, in the rail's own order. G + the surface's letter, Gmail's

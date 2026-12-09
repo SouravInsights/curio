@@ -121,30 +121,36 @@ Spacing is a 4px scale, `--space-1` (4px) to `--space-14` (44px).
 ```
 ┌────┬──────────────┬───────────────────────────────┬──────────────┐
 │    │              │ header: trigger · actions      │              │
-│rail│  list pane   ├───────────────────────────────┤  agent rail  │
+│rail│  sidebar     ├───────────────────────────────┤  agent rail  │
 │64px│  resizable   │        reading column         │  resizable   │
 │    │              │                               │              │
 └────┴──────────────┴───────────────────────────────┴──────────────┘
 ```
 
 - The rail is 64px, icon-only, and never collapses. It is a sibling of the
-  panels, so hiding the list leaves the rail — and its destinations — on screen.
-- The list pane and the agent rail are resizable (`react-resizable-panels`) with
-  the pill handle. They collapse by unmounting, so the reader gets the full
-  width with no leftover gutter. Defaults are pinned to pixels — list 320px,
-  agent 400px — and converted to the group's percentages at render, because a
-  fixed percentage is 330px on a laptop and 660px on a large display.
+  panels, so hiding the sidebar leaves the rail — and its destinations — on
+  screen.
+- The sidebar and the agent rail are resizable (`react-resizable-panels`) with
+  the pill handle. Collapsing one is a layout set to zero width, not an unmount,
+  and the content rides out as sheet metal: the reader gets the full width with
+  no leftover gutter. Defaults are pinned to pixels — sidebar 320px, agent
+  400px — and converted to the group's percentages at render, because a fixed
+  percentage is 330px on a laptop and 660px on a large display.
 - The content header is 48px, above the reading column, with a bottom border. A
-  panel trigger sits at each edge — the library on the left, the agent on the
+  panel trigger sits at each edge — the sidebar on the left, the agent on the
   right — with the reader toolbar between them. A trigger lives here, not inside
   the panel it controls: a control that hides itself with the thing it controls
-  cannot bring it back. The right trigger is the left one mirrored.
-- Focus mode (`F`, or the palette) closes both panels at once; the two triggers
-  each close one.
+  cannot bring it back. The right trigger is the left one mirrored. Each trigger
+  moves its own panel and nothing else (`⌘B` toggles the sidebar); the sidebar
+  holds every destination, so it is named for the panel, not for the Library
+  view.
+- Focus mode (`F`, or the palette) hides the rail, the header and both panels at
+  once. The panels' own state is left alone, so leaving focus puts back whatever
+  was open. The two triggers still close one panel each.
 - The agent rail mounts only while Ask is open, so it never steals width from the
   reader when closed.
 
-The list pane is a header (title · filter · add) and rows. Search is a **view**,
+The sidebar is a header (title · filter · add) and rows. Search is a **view**,
 reached from the rail, not a field parked above the list. The reading column is
 the only large type.
 

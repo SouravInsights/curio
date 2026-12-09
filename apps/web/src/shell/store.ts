@@ -107,7 +107,11 @@ export interface UiState {
   askOpen: boolean;
   setAskOpen: Dispatch<SetStateAction<boolean>>;
 
-  /** The list pane hidden, for a full-width read. */
+  /** The sidebar panel: the destination column on the left. */
+  sidebarOpen: boolean;
+  setSidebarOpen: Dispatch<SetStateAction<boolean>>;
+
+  /** Focus mode: the reader alone, with the rail, the header and both panels gone. */
   focus: boolean;
   setFocus: Dispatch<SetStateAction<boolean>>;
 
@@ -150,6 +154,7 @@ export function useUiState(): UiState {
     typeof window === "undefined" ? null : storedDocument(),
   );
   const [askOpen, setAskOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   const [focus, setFocus] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [curioThreadId, setCurioThreadId] = useState<number | null>(() =>
@@ -207,6 +212,8 @@ export function useUiState(): UiState {
     setSelectedId,
     askOpen,
     setAskOpen,
+    sidebarOpen,
+    setSidebarOpen,
     focus,
     setFocus,
     paletteOpen,
