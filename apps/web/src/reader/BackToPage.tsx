@@ -1,3 +1,4 @@
+import { motion } from "motion/react";
 import type { ReactNode, Ref } from "react";
 import { cn } from "@curio/ui/lib/utils";
 import { PagePreview, type PageGeometry } from "./PagePreview";
@@ -28,6 +29,9 @@ export interface BackToPageProps {
   bottom: number;
   children: ReactNode;
   thumbRef?: Ref<HTMLDivElement>;
+  /** The page is in flight into this thumbnail, so the slot stays empty until
+   *  it lands. The box still lays out, so the flight has a target to measure. */
+  thumbHidden?: boolean;
   onClick: () => void;
 }
 
@@ -47,6 +51,7 @@ export function BackToPage({
   bottom,
   children,
   thumbRef,
+  thumbHidden = false,
   onClick,
 }: BackToPageProps) {
   const cardWidth = page.width + page.inset * 2;
@@ -54,14 +59,20 @@ export function BackToPage({
   const paper = width - FRAME * 2;
   const scale = cardWidth > 0 ? paper / cardWidth : 0;
   const height = Math.round(paper * CROP_RATIO);
+  const reduced =
+    typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   return (
-    <div
+    <motion.div
       style={{
         width,
         ...(ahead ? { right: "0.75rem" } : { left: "0.75rem" }),
         bottom: `calc(${bottom}px + 0.75rem)`,
       }}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={reduced ? { duration: 0 } : { duration: 0.16, ease: "easeOut" }}
       className="absolute z-30 select-none rounded-[5px] bg-foreground p-[3px] shadow-float"
     >
       {/* The pointer is the matte continuing past the card. It is drawn before
@@ -77,10 +88,10 @@ export function BackToPage({
         <div
           ref={thumbRef}
           aria-hidden
-          className="relative overflow-hidden"
+          className={cn("relative overflow-hidden", thumbHidden && "opacity-0")}
           style={{ height }}
         >
-          {scale > 0 ? (
+          {scale > 0 && !thumbHidden ? (
             <PagePreview page={page} scale={scale} column={column}>
               {children}
             </PagePreview>
@@ -104,6 +115,6 @@ export function BackToPage({
         aria-label={`Back to page ${pageNumber}`}
         className="absolute inset-0 z-10 cursor-pointer touch-manipulation rounded-[5px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/25"
       />
-    </div>
+    </motion.div>
   );
 }

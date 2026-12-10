@@ -216,8 +216,14 @@ bars, off the screen until asked for.
   takes the side the anchor lies on and its pointer faces that way, so the
   direction is read before the number. The page being read carries a ring, and
   the ring is the last page read, not the page under the centre: scrubbing
-  browses, it does not move the ring. Pressing the callout springs the strip to
-  the anchor, then the page card shrinks into the thumbnail: the page and its
+  browses, it does not move the ring. On the frame the reader leaves the anchor,
+  the full-size page shrinks out of the strip and lands as the callout's
+  thumbnail. Crossing the anchor does not slide the callout across: the outgoing
+  thumbnail collapses back into the anchor page while the incoming one grows out
+  of it, the two flights sharing one source, so the hand-off reads as one arc.
+  At rest there is nowhere to return to, so the callout is gone. Pressing it
+  springs the strip to the anchor, then the thumbnail grows back out into the
+  full-size card, the exact inverse of the shrink into it: the page and its
   miniature are one object. A book opens on the page the reader left off on; the
   stored position is a percent, so that is the page it rounds to.
 

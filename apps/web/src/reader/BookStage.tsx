@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { MutableRefObject } from "react";
-import { animate, motion } from "motion/react";
+import { animate, motion, AnimatePresence } from "motion/react";
 import { CaretLeft, CaretRight, ListBullets } from "@phosphor-icons/react";
 import {
   Highlight,
@@ -18,7 +18,7 @@ import { cn } from "@curio/ui/lib/utils";
 import { Markdown } from "./Markdown";
 import { BookContents } from "./BookContents";
 import { BackToPage } from "./BackToPage";
-import { PageReturn, type PageReturnState } from "./PageReturn";
+import { PageFlight, type FlightState, type Rect } from "./PageFlight";
 import type { PageGeometry } from "./PagePreview";
 import { appearanceStyle, type Appearance } from "./ReaderAppearance";
 
@@ -143,13 +143,32 @@ export function BookStage({
   // The flow's laid-out height. The back-to callout sets its own little flow to
   // this height so its columns break at the same place the real page's do.
   const [flowHeight, setFlowHeight] = useState(0);
-  // The page flying into its thumbnail, after the strip has landed on it.
-  const [ghost, setGhost] = useState<PageReturnState | null>(null);
-  const thumbRef = useRef<HTMLDivElement>(null);
-  // Once raised, the callout stays until the filmstrip closes: coming back to
-  // the page does not put it away. The return animation is the only feedback —
-  // the card itself does not press.
-  const [backToShown, setBackToShown] = useState(false);
+  // The page flying between the strip and a callout thumbnail, after a scrub
+  // leaves the anchor, a side flip, or the return press. More than one may run
+  // at once: a side flip dismisses one thumbnail into the anchor page while it
+  // summons the other out of it.
+  const [flights, setFlights] = useState<FlightState[]>([]);
+  const flightId = useRef(0);
+  const thumbRef = useRef<HTMLDivElement | null>(null);
+  // A raise is an entrance; a side flip is a dismiss and a summon. `setView`
+  // writes these the moment it knows, before the render that mounts the callout
+  // the flight has to measure.
+  const pendingEnter = useRef(false);
+  const pendingFlip = useRef(false);
+  const pendingOldThumb = useRef<Rect | null>(null);
+  // The side the view was last on, and where its callout thumbnail sat. A scrub
+  // that pauses on the anchor keeps both, so crossing it still dismisses the old
+  // thumbnail and summons the new one.
+  const lastSide = useRef<boolean | null>(null);
+  const lastThumb = useRef<Rect | null>(null);
+  // The flight that is handing the page back, so its landing can put the
+  // callout away once the card has arrived.
+  const returnFlight = useRef<number | null>(null);
+  // The anchor's column within its chapter, for the flights. It is computed
+  // after the render, so the ref carries it to the flight effects.
+  const anchorPageRef = useRef(0);
+  // The page is on its way back: the callout stays up to hand it off, then goes.
+  const [returning, setReturning] = useState(false);
 
   // The kept chapters, one after another: the book as it is read.
   const text = useMemo(
@@ -400,15 +419,112 @@ export function BookStage({
     [cancelAnimation, paint],
   );
 
+  /** The anchor page's card, in viewport coordinates, from the transform the
+   *  strip is on right now. */
+  const anchorCardRect = useCallback((): Rect => {
+    const s = scale.current;
+    return {
+      left: pad + tx.current + s * (filmAnchorRef.current * (width + gap) - inset),
+      top: ty.current,
+      width: (width + inset * 2) * s,
+      height: flowHeight * s,
+    };
+  }, [pad, width, gap, inset, flowHeight]);
+
+  /** The callout's miniature, in viewport coordinates. Remembered, so a crossing
+   *  that passed through the anchor can still dismiss the side it left. */
+  const thumbRect = useCallback((): Rect | null => {
+    const viewport = viewportRef.current;
+    const thumb = thumbRef.current;
+    if (!viewport || !thumb) return null;
+    const vp = viewport.getBoundingClientRect();
+    const tb = thumb.getBoundingClientRect();
+    const rect = { left: tb.left - vp.left, top: tb.top - vp.top, width: tb.width, height: tb.height };
+    lastThumb.current = rect;
+    return rect;
+  }, []);
+
+  // A side flip keeps the outgoing callout mounted while the incoming one lays
+  // out, so both hold the same ref. The outgoing one's detach must not clear the
+  // element the incoming one just set.
+  const setThumb = useCallback((el: HTMLDivElement | null) => {
+    if (el) thumbRef.current = el;
+    else if (!thumbRef.current?.isConnected) thumbRef.current = null;
+  }, []);
+
+  const addFlight = useCallback((from: Rect, to: Rect) => {
+    const id = ++flightId.current;
+    setFlights((prev) => [
+      ...prev,
+      {
+        id,
+        page: { appearance, width, gap, inset, flowHeight },
+        column: anchorPageRef.current,
+        contentScale: FILMSTRIP_SCALE,
+        from,
+        to,
+      },
+    ]);
+    return id;
+  }, [appearance, width, gap, inset, flowHeight]);
+
+  const endFlight = useCallback((id: number) => {
+    setFlights((prev) => prev.filter((flight) => flight.id !== id));
+  }, []);
+
   /** The page the strip is showing, written only when it changes page. */
   const setView = useCallback((next: number) => {
     if (next === viewPageRef.current) return;
+    const prev = viewPageRef.current;
+    const anchor = filmAnchorRef.current;
+    if (next !== anchor) {
+      const nextSide = anchor > next;
+      if (prev === anchor) {
+        // Leaving the anchor is a raise, unless the reader is crossing through
+        // it from the other side: then the old side is dismissed and the new one
+        // summoned, so the hand-off keeps its arc.
+        if (lastSide.current !== null && lastSide.current !== nextSide) {
+          pendingOldThumb.current = lastThumb.current;
+          pendingFlip.current = true;
+        } else {
+          pendingEnter.current = true;
+        }
+      } else if ((anchor > prev) !== nextSide) {
+        pendingOldThumb.current = thumbRect() ?? lastThumb.current;
+        pendingFlip.current = true;
+      }
+      lastSide.current = nextSide;
+    }
     viewPageRef.current = next;
     setViewPage(next);
-    // Leaving the anchor raises the way back. It is never lowered while the
-    // filmstrip is open — coming back to the page does not put it away.
-    if (next !== filmAnchorRef.current) setBackToShown(true);
-  }, []);
+  }, [thumbRect]);
+
+  // The entrance and the side flip, played once the callout has laid out so its
+  // miniature can be measured. A side flip runs two flights at once: the old
+  // thumbnail collapses back into the anchor page while the new one grows out of
+  // it, so the eye joins them into one arc.
+  useLayoutEffect(() => {
+    if (!mobile || !chrome) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (pendingEnter.current) {
+      pendingEnter.current = false;
+      const from = anchorCardRect();
+      const to = thumbRect();
+      if (to) addFlight(from, to);
+    }
+    if (pendingFlip.current) {
+      pendingFlip.current = false;
+      const old = pendingOldThumb.current;
+      pendingOldThumb.current = null;
+      const origin = anchorCardRect();
+      const next = thumbRect();
+      // A crossing replaces the flights still in the air: rapid flips should not
+      // stack full-page renders on top of one another.
+      setFlights([]);
+      if (old) addFlight(old, origin);
+      if (next) addFlight(origin, next);
+    }
+  }, [viewPage, mobile, chrome, anchorCardRect, thumbRect, addFlight]);
 
   // At rest the strip shows the committed page. A drag or a scrub moves the
   // view ahead of it until the release catches it up.
@@ -445,15 +561,27 @@ export function BookStage({
 
   // The page the reader was on when the filmstrip opened. Only on the open, not
   // on every page while it is open.
-  useEffect(() => {
+  // The page the reader was on when the filmstrip opened. Only on the open, not
+  // on every page while it is open. A layout effect, so the first paint after
+  // the chrome opens already reads the new anchor and view.
+  useLayoutEffect(() => {
     if (mobile && chrome) {
       const anchor = currentPage.current;
       filmAnchorRef.current = anchor;
       setFilmAnchor(anchor);
+      // The strip opens on the page being read, so the view starts at the
+      // anchor even if the last open left it elsewhere.
+      setView(anchor);
     }
     // Opening and closing both start the callout fresh.
-    setBackToShown(false);
-  }, [chrome, mobile]);
+    pendingEnter.current = false;
+    pendingFlip.current = false;
+    pendingOldThumb.current = null;
+    lastSide.current = null;
+    lastThumb.current = null;
+    setFlights([]);
+    setReturning(false);
+  }, [chrome, mobile, setView]);
 
   // Open where the reader left off. The stored percent is a page once the pages
   // are measured; on the first measure, and once per document, so a resize or a
@@ -467,42 +595,28 @@ export function BookStage({
     setPage(Math.min(Math.max(Math.round((percent / 100) * (pages - 1)), 0), pages - 1));
   }, [doc.id, doc.readProgress, pages]);
 
+  /** The page on its way back: the thumbnail grows out of the callout and
+   *  lands as the full-size card, the exact inverse of the shrink into it. */
   function beginReturn() {
-    const viewport = viewportRef.current;
-    const thumb = thumbRef.current;
-    if (!viewport || !thumb || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setReturning(false);
       return;
     }
-    const vp = viewport.getBoundingClientRect();
-    const tb = thumb.getBoundingClientRect();
-    // Taken from the transform the spring just landed on, not from a centred
-    // assumption: the column is only screen-centred when the width is not capped.
-    const s = scale.current;
-    const startWidth = cardWidth * s;
-    const startHeight = flowHeight * s;
-    const left = pad + tx.current + s * (filmAnchor * (width + gap) - inset);
-    const top = ty.current;
-    // Match the card to the miniature's width, then crop its height to the
-    // miniature's, so the page lands inside the callout, not over it.
-    const toScale = startWidth > 0 ? tb.width / startWidth : 1;
-    setGhost({
-      left,
-      top,
-      width: startWidth,
-      height: startHeight,
-      dx: tb.left - vp.left - left,
-      dy: tb.top - vp.top - top,
-      scale: toScale,
-      toHeight: toScale > 0 ? tb.height / toScale : startHeight,
-    });
+    const from = thumbRect();
+    if (!from) {
+      setReturning(false);
+      return;
+    }
+    returnFlight.current = addFlight(from, anchorCardRect());
   }
 
   function backToAnchor() {
     // The state has to move as well as the page, or the footer and the scrubber
     // would still name the page we just left. `settling` lets the spring own the
     // motion instead of the sync effect snapping there. The page springs home,
-    // then the callout takes it back into its thumbnail.
+    // then the thumbnail grows back out into the card.
     settling.current = true;
+    setReturning(true);
     setPage(filmAnchor);
     settle(centre(filmAnchor, FILMSTRIP_SCALE), filmShift, FILMSTRIP_SCALE, 0, beginReturn);
   }
@@ -510,6 +624,9 @@ export function BookStage({
   function beginDrag() {
     if (!mobile) return;
     cancelAnimation();
+    // A grab mid-return takes over from the spring, so the callout stops waiting
+    // to hand the page off.
+    setReturning(false);
     dragX.current = tx.current;
     dragAxis.current = null;
     dragActive.current = true;
@@ -602,6 +719,7 @@ export function BookStage({
    */
   function beginScrub() {
     cancelAnimation();
+    setReturning(false);
     scrub.current = page;
     // The input captures the pointer on touch, but a release outside it or a
     // cancelled gesture must still end the scrub rather than leave the strip
@@ -749,6 +867,7 @@ export function BookStage({
     return at;
   }, [starts, filmAnchor]);
   const anchorPage = Math.max(0, filmAnchor - (starts[anchorChapter] ?? 0));
+  anchorPageRef.current = anchorPage;
   const anchorText = useMemo(() => {
     const section = sections[anchorChapter];
     return section ? sliceLines(markdown, section.startLine, section.endLine) : "";
@@ -756,7 +875,6 @@ export function BookStage({
   // Held as one element so a live drag, which re-renders the stage on every
   // page crossed, does not re-parse the anchor chapter each time.
   const anchorContent = useMemo(() => <Markdown>{anchorText}</Markdown>, [anchorText]);
-  const cardWidth = width + inset * 2;
   const geometry: PageGeometry = { appearance, width, gap, inset, flowHeight };
   // The side the anchor lies on decides where the callout sits and which way
   // its pointer faces: the page ahead is on the right, the one behind left. The
@@ -765,6 +883,14 @@ export function BookStage({
   const anchorAheadRef = useRef(false);
   if (viewPage !== filmAnchor) anchorAheadRef.current = filmAnchor > viewPage;
   const anchorAhead = anchorAheadRef.current;
+  // The callout is up whenever the page under the centre is not the anchor, and
+  // it stays for the hand-off while the page is on its way back. At rest there
+  // is nowhere to return to, so it is gone.
+  const showBackTo = viewPage !== filmAnchor || returning;
+  // The miniature stays empty while a page is flying into it, so the destination
+  // is not shown before the page arrives. A side flip hides both slots, since
+  // the two flights are the only pages in motion.
+  const thumbHidden = flights.length > 0;
 
   useEffect(() => {
     onProgress?.(percent);
@@ -912,31 +1038,45 @@ export function BookStage({
             that way, so the direction is read before the number is. It is set
             in the book's own paper, so it belongs to the book rather than to
             the chrome. */}
-        {chrome && backToShown ? (
-          <BackToPage
-            page={geometry}
-            column={anchorPage}
-            pageNumber={filmAnchor + 1}
-            ahead={anchorAhead}
-            bottom={footerHeight || 116}
-            thumbRef={thumbRef}
-            onClick={backToAnchor}
-          >
-            {anchorContent}
-          </BackToPage>
+        {mobile && chrome ? (
+          <AnimatePresence>
+            {showBackTo ? (
+              <BackToPage
+                key={anchorAhead ? "ahead" : "behind"}
+                page={geometry}
+                column={anchorPage}
+                pageNumber={filmAnchor + 1}
+                ahead={anchorAhead}
+                bottom={footerHeight || 116}
+                thumbRef={setThumb}
+                thumbHidden={thumbHidden}
+                onClick={backToAnchor}
+              >
+                {anchorContent}
+              </BackToPage>
+            ) : null}
+          </AnimatePresence>
         ) : null}
 
-        {ghost ? (
-          <PageReturn
-            page={geometry}
-            column={anchorPage}
-            state={ghost}
-            pageScale={FILMSTRIP_SCALE}
-            onDone={() => setGhost(null)}
+        {flights.map((flight) => (
+          <PageFlight
+            key={flight.id}
+            page={flight.page}
+            column={flight.column}
+            contentScale={flight.contentScale}
+            from={flight.from}
+            to={flight.to}
+            onDone={() => {
+              endFlight(flight.id);
+              if (returnFlight.current === flight.id) {
+                returnFlight.current = null;
+                setReturning(false);
+              }
+            }}
           >
             {anchorContent}
-          </PageReturn>
-        ) : null}
+          </PageFlight>
+        ))}
       </motion.div>
 
       {mobile ? (
