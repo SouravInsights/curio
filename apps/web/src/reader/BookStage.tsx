@@ -2,7 +2,7 @@
 
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { MutableRefObject } from "react";
-import { animate, motion, AnimatePresence } from "motion/react";
+import { animate, motion } from "motion/react";
 import { CaretLeft, CaretRight, ListBullets } from "@phosphor-icons/react";
 import {
   Highlight,
@@ -17,8 +17,8 @@ import type { BookSection } from "@/data/api";
 import { cn } from "@curio/ui/lib/utils";
 import { Markdown } from "./Markdown";
 import { BookContents } from "./BookContents";
-import { BackToPage, type ThumbState } from "./BackToPage";
-import { PageFlight, type FlightState, type Rect, type ThumbRole } from "./PageFlight";
+import { FilmstripGuide, type GuideHandle } from "./FilmstripGuide";
+import type { Rect } from "./PageFlight";
 import type { PageGeometry } from "./PagePreview";
 import { appearanceStyle, type Appearance } from "./ReaderAppearance";
 
@@ -45,8 +45,19 @@ const FILMSTRIP_SCALE = 0.6;
 /** The canvas between two pages in the filmstrip, in page pixels. */
 const PAGE_GAP = 12;
 
-/** A throw's velocity is projected this far ahead, in seconds, to pick a page. */
-const PROJECTION = 0.2;
+/**
+ * How far a throw carries. A release at `v` px/s coasts about `v * COAST` pixels,
+ * and the harder the throw the more it is multiplied: a light flick turns a page
+ * or two, a hard one runs through many. The boost grows with speed up to
+ * `BOOST_MAX` extra, reached at `BOOST_SPEED` px/s.
+ */
+const COAST = 0.3;
+const BOOST_SPEED = 2200;
+const BOOST_MAX = 2.2;
+/** A throw may not run further than this many pages from where it began. */
+const MAX_THROW_PAGES = 40;
+/** The release speed, in px/s, at which the settle is at its softest. */
+const SOFT_SPEED = 1800;
 
 /** How far a drag may pull past the first or last page, as a share of the pull. */
 const EDGE_ELASTIC = 0.2;
@@ -117,28 +128,24 @@ export function BookStage({
   const scrollRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [page, setPage] = useState(0);
-  // The page the strip is showing right now, as a ref. It follows the finger
-  // mid-drag, so the callout knows which side the anchor is on, but it is not
-  // state: a scrub crosses many pages and only a side change should re-render.
+  // The page the strip is showing right now, as a ref. It follows the finger and
+  // the coast, and it is handed to the guide, which decides what the callout
+  // does. It is not state: a scrub crosses many pages and the stage must not
+  // render for any of them.
   const viewPageRef = useRef(0);
-  // Which side the callout is on, or none at rest. Derived in `setView` from the
-  // page under the centre and the anchor; React bails out while it is unchanged.
-  const [callout, setCallout] = useState<"none" | "ahead" | "behind">("none");
-  // Bumped whenever `setView` queues a flight. The flight effect runs on this,
-  // not on `callout`: a quick leave-and-return can queue an entrance without the
-  // side ever changing, and the queued flight must still be played, once.
-  const [flightTick, setFlightTick] = useState(0);
+  const guideRef = useRef<GuideHandle>(null);
   const [pages, setPages] = useState(1);
+  const pagesRef = useRef(1);
+  pagesRef.current = pages;
   const [width, setWidth] = useState(0);
   const [gap, setGap] = useState(56);
   const [inset, setInset] = useState(0);
   const [starts, setStarts] = useState<number[]>([]);
   const [contentsOpen, setContentsOpen] = useState(false);
-  // Where the reader was when the filmstrip opened. The pages either side are for
-  // browsing; this is the page you were actually on, and the way back to it.
+  // The page the reader was last reading: where the filmstrip opened. The pages
+  // either side are for browsing; this one carries the ring and is the way back.
+  // It moves when the filmstrip opens on a new page, never while scrubbing.
   const [filmAnchor, setFilmAnchor] = useState(0);
-  /** The anchor the drag reads, set the moment the filmstrip opens, so a raise
-   *  never compares against the previous open's anchor. */
   const filmAnchorRef = useRef(0);
   // The phone footer's height, so the filmstrip can centre the page in the room
   // between the bars rather than in the whole screen.
@@ -147,32 +154,6 @@ export function BookStage({
   // The flow's laid-out height. The back-to callout sets its own little flow to
   // this height so its columns break at the same place the real page's do.
   const [flowHeight, setFlowHeight] = useState(0);
-  // The page flying between the strip and a callout thumbnail, after a scrub
-  // leaves the anchor, a side flip, or the return press. More than one may run
-  // at once: a side flip dismisses one thumbnail into the anchor page while it
-  // summons the other out of it.
-  const [flights, setFlights] = useState<FlightState[]>([]);
-  const flightId = useRef(0);
-  const thumbRef = useRef<HTMLDivElement | null>(null);
-  // A raise is an entrance; a side flip is a dismiss and a summon. `setView`
-  // writes these the moment it knows, before the render that mounts the callout
-  // the flight has to measure.
-  const pendingEnter = useRef(false);
-  const pendingFlip = useRef(false);
-  const pendingOldThumb = useRef<Rect | null>(null);
-  // The side the view was last on, and where its callout thumbnail sat. A scrub
-  // that pauses on the anchor keeps both, so crossing it still dismisses the old
-  // thumbnail and summons the new one.
-  const lastSide = useRef<boolean | null>(null);
-  const lastThumb = useRef<Rect | null>(null);
-  // The flight that is handing the page back, so its landing can put the
-  // callout away once the card has arrived.
-  const returnFlight = useRef<number | null>(null);
-  // The anchor's column within its chapter, for the flights. It is computed
-  // after the render, so the ref carries it to the flight effects.
-  const anchorPageRef = useRef(0);
-  // The page is on its way back: the callout stays up to hand it off, then goes.
-  const [returning, setReturning] = useState(false);
 
   // The kept chapters, one after another: the book as it is read.
   const text = useMemo(
@@ -325,6 +306,9 @@ export function BookStage({
   // The slider's continuous position while its pointer is down. `null` when it
   // is not, so a keyboard change still goes through page state.
   const scrub = useRef<number | null>(null);
+  // How fast the slider has moved the strip, smoothed, in px/s, so the release
+  // carries on from it instead of starting from rest.
+  const scrubMotion = useRef({ at: 0, x: 0, v: 0 });
   const sliderRef = useRef<HTMLInputElement>(null);
   const pageCountRef = useRef<HTMLSpanElement>(null);
   const pagePercentRef = useRef<HTMLSpanElement>(null);
@@ -340,6 +324,21 @@ export function BookStage({
   const centre = useCallback((p: number, s: number) => {
     const half = boxWidth.current / 2;
     return half - s * (p * step.current + half);
+  }, []);
+
+  /** The page under the centre, from where the strip is right now. */
+  const viewAt = useCallback(() => {
+    const s = scale.current;
+    if (s <= 0 || step.current <= 0) return 0;
+    const index = (centre(0, s) - tx.current) / (s * step.current);
+    return Math.min(Math.max(Math.round(index), 0), pagesRef.current - 1);
+  }, [centre]);
+
+  /** The page the strip is showing, handed to the guide when it changes. */
+  const setView = useCallback((next: number) => {
+    if (next === viewPageRef.current) return;
+    viewPageRef.current = next;
+    guideRef.current?.view(next);
   }, []);
 
   const cancelAnimation = useCallback(() => {
@@ -369,9 +368,11 @@ export function BookStage({
    * Finish a gesture with a spring, not a duration.
    *
    * `velocityX` is the finger's own, in px/s: a throw leaves the page at the
-   * speed it was thrown; a slow drag settles without overshoot. Opening the
-   * filmstrip or pressing back-to passes zero. A spring can be caught, so a
-   * new grab mid-settle takes over from wherever the page is.
+   * speed it was thrown, so the strip never stops dead. `tune` softens the
+   * spring for a long throw: the harder the throw, the lower the stiffness, so
+   * the strip coasts and then eases onto its page instead of snapping to it. A
+   * spring can be caught, so a new grab mid-settle takes over from wherever the
+   * page is.
    *
    * The spring runs on one progress value, 0 to 1, and the translate and the
    * zoom are both derived from it. Springing them as separate values does not
@@ -380,9 +381,19 @@ export function BookStage({
    * moving. That is the jumped frame where the filmstrip closes by sliding the
    * page sideways. One progress keeps the page's centre fixed for the whole
    * move, which is what makes it settle in place.
+   *
+   * The view follows the strip while it moves, so the callout reacts to the page
+   * the strip is passing, not to the one it will land on.
    */
   const settle = useCallback(
-    (toX: number, toY: number, toScale: number, velocityX = 0, onDone?: () => void) => {
+    (
+      toX: number,
+      toY: number,
+      toScale: number,
+      velocityX = 0,
+      onDone?: () => void,
+      tune?: { stiffness: number; damping: number },
+    ) => {
       cancelAnimation();
       const from = { x: tx.current, y: ty.current, s: scale.current };
       const dx = toX - from.x;
@@ -395,20 +406,22 @@ export function BookStage({
         ty.current = toY;
         scale.current = toScale;
         paint();
+        setView(viewAt());
         onDone?.();
         return;
       }
       const state = { p: 0 };
+      // The finger's speed is in page pixels; the spring is in progress. A throw
+      // toward the target keeps all of its speed; one away from it is kept small
+      // so a short snap-back cannot turn into a ricochet.
+      const toward = Math.abs(dx) > 1 ? velocityX / dx : 0;
       animation.current = animate(state, { p: 1 }, {
         type: "spring",
-        // A hair under critical: it lands with one quiet settle, never a
-        // wobble. The finger's velocity is what makes a flick feel thrown.
-        stiffness: 420,
-        damping: 38,
+        // A hair under critical: it lands with one quiet settle, never a wobble.
+        stiffness: tune?.stiffness ?? 420,
+        damping: tune?.damping ?? 38,
         mass: 1,
-        // The finger's speed is in page pixels; the spring is in progress. Cap
-        // it so a short snap-back cannot turn a small fling into a ricochet.
-        velocity: Math.abs(dx) > 1 ? Math.min(Math.max(velocityX / dx, -8), 8) : 0,
+        velocity: Math.min(Math.max(toward, -1.5), 14),
         restDelta: 0.001,
         restSpeed: 0.01,
         onUpdate: () => {
@@ -416,14 +429,16 @@ export function BookStage({
           ty.current = from.y + dy * state.p;
           scale.current = from.s + ds * state.p;
           paint();
+          setView(viewAt());
         },
         onComplete: () => {
           animation.current = null;
+          setView(viewAt());
           onDone?.();
         },
       });
     },
-    [cancelAnimation, paint],
+    [cancelAnimation, paint, setView, viewAt],
   );
 
   /**
@@ -452,126 +467,6 @@ export function BookStage({
     };
   }, [width, gap, inset, flowHeight]);
 
-  /** The callout's miniature, in viewport coordinates. Remembered, so a crossing
-   *  that passed through the anchor can still dismiss the side it left. */
-  const thumbRect = useCallback((): Rect | null => {
-    const viewport = viewportRef.current;
-    const thumb = thumbRef.current;
-    if (!viewport || !thumb) return null;
-    const vp = viewport.getBoundingClientRect();
-    const tb = thumb.getBoundingClientRect();
-    const rect = { left: tb.left - vp.left, top: tb.top - vp.top, width: tb.width, height: tb.height };
-    lastThumb.current = rect;
-    return rect;
-  }, []);
-
-  // A side flip keeps the outgoing callout mounted while the incoming one lays
-  // out, so both hold the same ref. The outgoing one's detach must not clear the
-  // element the incoming one just set.
-  const setThumb = useCallback((el: HTMLDivElement | null) => {
-    if (el) thumbRef.current = el;
-    else if (!thumbRef.current?.isConnected) thumbRef.current = null;
-  }, []);
-
-  const addFlight = useCallback(
-    (from: Rect, to: Rect, thumb: ThumbRole) => {
-      const id = ++flightId.current;
-      setFlights((prev) => [
-        ...prev,
-        {
-          id,
-          page: { appearance, width, gap, inset, flowHeight },
-          column: anchorPageRef.current,
-          contentScale: FILMSTRIP_SCALE,
-          from,
-          to,
-          thumb,
-          revealed: false,
-        },
-      ]);
-      return id;
-    },
-    [appearance, width, gap, inset, flowHeight],
-  );
-
-  const endFlight = useCallback((id: number) => {
-    setFlights((prev) => prev.filter((flight) => flight.id !== id));
-  }, []);
-
-  /** The ghost has nearly landed: the thumbnail may start to fade in. */
-  const revealFlight = useCallback((id: number) => {
-    setFlights((prev) =>
-      prev.map((flight) => (flight.id === id ? { ...flight, revealed: true } : flight)),
-    );
-  }, []);
-
-  /** The page the strip is showing, written only when it changes page. */
-  const setView = useCallback((next: number) => {
-    if (next === viewPageRef.current) return;
-    const prev = viewPageRef.current;
-    const anchor = filmAnchorRef.current;
-    if (next !== anchor) {
-      const nextSide = anchor > next;
-      if (prev === anchor) {
-        // Leaving the anchor is a raise, unless the reader is crossing through
-        // it from the other side: then the old side is dismissed and the new one
-        // summoned, so the hand-off keeps its arc.
-        if (lastSide.current !== null && lastSide.current !== nextSide) {
-          pendingOldThumb.current = lastThumb.current;
-          pendingFlip.current = true;
-        } else {
-          pendingEnter.current = true;
-        }
-        setFlightTick((tick) => tick + 1);
-      } else if ((anchor > prev) !== nextSide) {
-        pendingOldThumb.current = thumbRect() ?? lastThumb.current;
-        pendingFlip.current = true;
-        setFlightTick((tick) => tick + 1);
-      }
-      lastSide.current = nextSide;
-    }
-    viewPageRef.current = next;
-    setCallout(next === anchor ? "none" : anchor > next ? "ahead" : "behind");
-  }, [thumbRect]);
-
-  // The entrance and the side flip, played once the callout has laid out so its
-  // miniature can be measured. A side flip runs two flights at once: the old
-  // thumbnail collapses back into the anchor page while the new one grows out of
-  // it, so the eye joins them into one arc.
-  useLayoutEffect(() => {
-    if (!mobile || !chrome) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      pendingEnter.current = false;
-      pendingFlip.current = false;
-      pendingOldThumb.current = null;
-      return;
-    }
-    if (pendingEnter.current) {
-      pendingEnter.current = false;
-      const from = anchorCardRect();
-      const to = thumbRect();
-      if (to) addFlight(from, to, "into");
-    }
-    if (pendingFlip.current) {
-      pendingFlip.current = false;
-      const old = pendingOldThumb.current;
-      pendingOldThumb.current = null;
-      const origin = anchorCardRect();
-      const next = thumbRect();
-      // A crossing replaces the flights still in the air: rapid flips should not
-      // stack full-page renders on top of one another.
-      setFlights([]);
-      if (old) addFlight(old, origin, "none");
-      if (next) addFlight(origin, next, "into");
-    }
-  }, [flightTick, mobile, chrome, anchorCardRect, thumbRect, addFlight]);
-
-  // At rest the strip shows the committed page. A drag or a scrub moves the
-  // view ahead of it until the release catches it up.
-  useLayoutEffect(() => {
-    setView(page);
-  }, [page, setView]);
-
   const scaleTarget = mobile && chrome ? FILMSTRIP_SCALE : 1;
   // The page is centred in the room between the two bars, not in the whole
   // screen: the top bar is 3rem and the footer is its own height, so the page
@@ -599,32 +494,30 @@ export function BookStage({
     else settle(centre(page, scaleTarget), toY, scaleTarget);
   }, [page, width, gap, scaleTarget, filmShift, snap, settle, centre]);
 
+  // At rest the strip shows the committed page. While a spring is running the
+  // view follows the strip itself, so it is left alone here. This runs after the
+  // placement effect so it can tell a snap from a spring.
+  useLayoutEffect(() => {
+    if (animation.current) return;
+    setView(page);
+  }, [page, setView]);
+
   // The page the reader was on when the filmstrip opened. Only on the open, not
   // on every page while it is open. A layout effect, so the first paint after
-  // the chrome opens already reads the new anchor and view.
+  // the chrome opens already reads the new anchor.
   useLayoutEffect(() => {
-    // Opening and closing both start the callout fresh. This runs before the
-    // anchor is set, so the `setView` below cannot queue a flight that this
-    // reset would then throw away.
-    pendingEnter.current = false;
-    pendingFlip.current = false;
-    pendingOldThumb.current = null;
-    lastSide.current = null;
-    lastThumb.current = null;
     if (mobile && chrome) {
       const anchor = currentPage.current;
       filmAnchorRef.current = anchor;
       setFilmAnchor(anchor);
       // The strip opens on the page being read, so the view starts at the
       // anchor even if the last open left it elsewhere.
-      setView(anchor);
+      viewPageRef.current = anchor;
+      guideRef.current?.open(anchor);
+    } else {
+      guideRef.current?.close();
     }
-    pendingEnter.current = false;
-    pendingFlip.current = false;
-    setCallout("none");
-    setFlights([]);
-    setReturning(false);
-  }, [chrome, mobile, setView]);
+  }, [chrome, mobile]);
 
   // The mobile slider is uncontrolled, so a scrub never has React reset the
   // thumb under the finger. When the page changes and the reader is not
@@ -645,30 +538,17 @@ export function BookStage({
     setPage(Math.min(Math.max(Math.round((percent / 100) * (pages - 1)), 0), pages - 1));
   }, [doc.id, doc.readProgress, pages]);
 
-  /** The page on its way back: the thumbnail grows out of the callout and
-   *  lands as the full-size card, the exact inverse of the shrink into it. */
-  function beginReturn() {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setReturning(false);
-      return;
-    }
-    const from = thumbRect();
-    if (!from) {
-      setReturning(false);
-      return;
-    }
-    returnFlight.current = addFlight(from, anchorCardRect(), "out");
-  }
-
   function backToAnchor() {
     // The state has to move as well as the page, or the footer and the scrubber
     // would still name the page we just left. `settling` lets the spring own the
     // motion instead of the sync effect snapping there. The page springs home,
     // then the thumbnail grows back out into the card.
     settling.current = true;
-    setReturning(true);
+    guideRef.current?.holdForReturn();
     setPage(filmAnchor);
-    settle(centre(filmAnchor, FILMSTRIP_SCALE), filmShift, FILMSTRIP_SCALE, 0, beginReturn);
+    settle(centre(filmAnchor, FILMSTRIP_SCALE), filmShift, FILMSTRIP_SCALE, 0, () =>
+      guideRef.current?.land(),
+    );
   }
 
   function beginDrag() {
@@ -676,7 +556,7 @@ export function BookStage({
     cancelAnimation();
     // A grab mid-return takes over from the spring, so the callout stops waiting
     // to hand the page off.
-    setReturning(false);
+    guideRef.current?.cancelReturn();
     dragX.current = tx.current;
     dragAxis.current = null;
     dragSelection.current = window.getSelection();
@@ -714,7 +594,7 @@ export function BookStage({
     else if (next < last) next = last + (next - last) * EDGE_ELASTIC;
     tx.current = next;
     paint();
-    setView(Math.min(Math.max(Math.round((first - next) / (s * step.current)), 0), pages - 1));
+    setView(viewAt());
   }
 
   function endDrag(offsetX: number, velocityX: number) {
@@ -727,23 +607,37 @@ export function BookStage({
     // A drag that was selecting text, or a vertical scroll attempt, settles back
     // to the page it started on without turning it.
     if (dragAxis.current !== "x" || (selection && !selection.isCollapsed)) {
-      setView(page);
       settle(centre(page, s), ty.current, s);
       return;
     }
-    // Where the page would come to rest if the throw coasted. A finger that
-    // drags through three pages lands three pages away; a short flick still
-    // clears the halfway point because its speed is projected ahead.
-    const fractional = (centre(0, s) - tx.current) / (s * step.current);
-    const projected = fractional - (velocityX * PROJECTION) / (s * step.current);
-    const target = Math.min(Math.max(Math.round(projected), 0), pages - 1);
-    setView(target);
+    // Where the strip would come to rest if the throw coasted. The distance is
+    // the release speed times a coasting time, boosted as the throw gets harder:
+    // a light flick moves a page or two, a hard one runs through many, and a slow
+    // drag lands on the nearest page.
+    const speed = Math.abs(velocityX);
+    const boost = 1 + Math.min(speed / BOOST_SPEED, BOOST_MAX);
+    const unit = s * step.current;
+    const fractional = (centre(0, s) - tx.current) / unit;
+    const projected = fractional - (velocityX * COAST * boost) / unit;
+    const nearest = Math.round(fractional);
+    const target = Math.min(
+      Math.max(
+        Math.min(Math.max(Math.round(projected), nearest - MAX_THROW_PAGES), nearest + MAX_THROW_PAGES),
+        0,
+      ),
+      pages - 1,
+    );
+    // The harder the throw, the softer the spring, so it coasts and then eases
+    // onto the page rather than being pulled onto it.
+    const soft = Math.min(speed / SOFT_SPEED, 1);
+    const stiffness = 380 - 290 * soft;
+    const tune = { stiffness, damping: 2 * Math.sqrt(stiffness) * 0.96 };
     if (target === page) {
-      settle(centre(page, s), ty.current, s, velocityX);
+      settle(centre(page, s), ty.current, s, velocityX, undefined, tune);
     } else {
       settling.current = true;
       setPage(target);
-      settle(centre(target, s), ty.current, s, velocityX);
+      settle(centre(target, s), ty.current, s, velocityX, undefined, tune);
     }
   }
 
@@ -766,12 +660,13 @@ export function BookStage({
    * jumping a whole page at each notch. The footer read-out is written to the
    * DOM, not React state, because this runs every pointer frame and the page
    * underneath must not re-render for a number. On release the nearest page
-   * wins and the spring settles it.
+   * wins and the spring settles it, carrying on from the thumb's own speed.
    */
   function beginScrub() {
     cancelAnimation();
-    setReturning(false);
+    guideRef.current?.cancelReturn();
     scrub.current = page;
+    scrubMotion.current = { at: 0, x: tx.current, v: 0 };
     // The input captures the pointer on touch, but a release outside it or a
     // cancelled gesture must still end the scrub rather than leave the strip
     // mid-page.
@@ -785,7 +680,15 @@ export function BookStage({
     scrub.current = at;
     tx.current = centre(at, scale.current);
     paint();
-    setView(Math.min(Math.max(Math.round(at), 0), pages - 1));
+    const now = performance.now();
+    const motion = scrubMotion.current;
+    if (motion.at > 0 && now > motion.at) {
+      const instant = ((tx.current - motion.x) / (now - motion.at)) * 1000;
+      motion.v = motion.v * 0.6 + instant * 0.4;
+    }
+    motion.at = now;
+    motion.x = tx.current;
+    setView(viewAt());
     writePageLabel(at);
   }
 
@@ -794,16 +697,19 @@ export function BookStage({
     scrub.current = null;
     if (at == null) return;
     const target = Math.min(Math.max(Math.round(at), 0), pages - 1);
-    setView(target);
+    // Only a thumb still moving at the release carries speed into the settle.
+    const motion = scrubMotion.current;
+    const velocity = performance.now() - motion.at < 120 ? motion.v : 0;
     // The thumb is native, so it does not know about the spring: put it back on
     // the page the strip is settling to rather than leave it between two.
     if (sliderRef.current) sliderRef.current.value = String(target);
+    const tune = { stiffness: 200, damping: 2 * Math.sqrt(200) * 0.96 };
     if (target === page) {
-      settle(centre(page, scale.current), ty.current, scale.current);
+      settle(centre(page, scale.current), ty.current, scale.current, velocity, undefined, tune);
     } else {
       settling.current = true;
       setPage(target);
-      settle(centre(target, scale.current), ty.current, scale.current);
+      settle(centre(target, scale.current), ty.current, scale.current, velocity, undefined, tune);
     }
     writePageLabel(target);
   }
@@ -908,46 +814,25 @@ export function BookStage({
   // The back-to callout: the anchor page as a live miniature. The anchor's own
   // chapter is rendered into its own small flow at the real column width and
   // height, then scaled and shifted so the anchor's column is the one shown.
-  // This is a chapter re-parse, not a whole-book one, and only while the
-  // callout is up.
   const anchorChapter = useMemo(() => {
     let at = 0;
     for (let i = 0; i < starts.length; i++) if (starts[i]! <= filmAnchor) at = i;
     return at;
   }, [starts, filmAnchor]);
   const anchorPage = Math.max(0, filmAnchor - (starts[anchorChapter] ?? 0));
-  anchorPageRef.current = anchorPage;
   const anchorText = useMemo(() => {
     const section = sections[anchorChapter];
     return section ? sliceLines(markdown, section.startLine, section.endLine) : "";
   }, [sections, markdown, anchorChapter]);
-  // Held as one element so the callout does not re-parse the anchor chapter when
-  // the page count or the chrome changes around it.
+  // Held as one element so the callouts and the ghost do not re-parse the anchor
+  // chapter when anything around them changes.
   const anchorContent = useMemo(() => <Markdown>{anchorText}</Markdown>, [anchorText]);
-  // Stable while scrubbing: the callout and the flights read the same page
-  // geometry until a re-measure, so it does not force them to re-render.
+  // Stable while scrubbing: the callouts and the ghost read the same page
+  // geometry until a re-measure.
   const geometry = useMemo<PageGeometry>(
     () => ({ appearance, width, gap, inset, flowHeight }),
     [appearance, width, gap, inset, flowHeight],
   );
-  // The side the anchor lies on decides where the callout sits and which way
-  // its pointer faces: the page ahead is on the right, the one behind left. The
-  // side is held while the page is being returned, when the callout reads
-  // "none" and the direction no longer means anything.
-  const anchorAheadRef = useRef(false);
-  if (callout !== "none") anchorAheadRef.current = callout === "ahead";
-  const anchorAhead = anchorAheadRef.current;
-  // The callout is up whenever the page under the centre is not the anchor, and
-  // it stays for the hand-off while the page is on its way back. At rest there
-  // is nowhere to return to, so it is gone.
-  const showBackTo = callout !== "none" || returning;
-  // The miniature is empty while a page is flying into it and fades in as the
-  // ghost lands; on the return press it fades away as the page grows out of it.
-  const thumbState: ThumbState = flights.some((f) => f.thumb === "into" && !f.revealed)
-    ? "hidden"
-    : flights.some((f) => f.thumb === "out")
-      ? "leaving"
-      : "shown";
 
   useEffect(() => {
     onProgress?.(percent);
@@ -1059,14 +944,14 @@ export function BookStage({
               <div data-reader>{content}</div>
               {/* The page being read, ringed in the filmstrip the way a brushed
                   page says which one is open. The ring is the last page read,
-                  not the one under the centre: scrubbing browses, it does not
-                  move the ring. */}
+                  the page the filmstrip opened on: scrubbing and throwing browse,
+                  they do not move it. */}
               {mobile && chrome ? (
                 <span
                   aria-hidden
                   className="book-page-ring"
                   style={{
-                    left: `${page * (width + gap) - inset}px`,
+                    left: `${filmAnchor * (width + gap) - inset}px`,
                     width: `${width + inset * 2}px`,
                   }}
                 />
@@ -1089,58 +974,28 @@ export function BookStage({
         />
 
         {/* Browsing the pages either side is not a move. Once the reader has
-            scrubbed away from where they were, this puts the page back — the
-            way Kindle's "Back to" page is a little page you can press. The
-            callout sits on the side the anchor page lies and its pointer faces
-            that way, so the direction is read before the number is. It is set
-            in the book's own paper, so it belongs to the book rather than to
-            the chrome. */}
-        {mobile && chrome ? (
-          <AnimatePresence>
-            {showBackTo ? (
-              <BackToPage
-                key={anchorAhead ? "ahead" : "behind"}
-                page={geometry}
-                column={anchorPage}
-                pageNumber={filmAnchor + 1}
-                ahead={anchorAhead}
-                bottom={footerHeight || 116}
-                thumbRef={setThumb}
-                thumbState={thumbState}
-                onClick={backToAnchor}
-              >
-                {anchorContent}
-              </BackToPage>
-            ) : null}
-          </AnimatePresence>
-        ) : null}
-
-        {/* The flights live in a layer the size of the reading viewport and clip
-            to it, so a ghost starts on the page's own card and can never draw
-            beyond the page area. Its coordinates are the viewport's. */}
-        {flights.length > 0 ? (
-          <div aria-hidden className="pointer-events-none absolute inset-0 z-40 overflow-hidden">
-            {flights.map((flight) => (
-              <PageFlight
-                key={flight.id}
-                page={flight.page}
-                column={flight.column}
-                contentScale={flight.contentScale}
-                from={flight.from}
-                to={flight.to}
-                onReveal={flight.thumb === "into" ? () => revealFlight(flight.id) : undefined}
-                onDone={() => {
-                  endFlight(flight.id);
-                  if (returnFlight.current === flight.id) {
-                    returnFlight.current = null;
-                    setReturning(false);
-                  }
-                }}
-              >
-                {anchorContent}
-              </PageFlight>
-            ))}
-          </div>
+            scrubbed away from where they were, the callout puts the page back —
+            the way Kindle's "Back to" page is a little page you can press. It
+            sits on the side the anchor page lies and its pointer faces that way,
+            so the direction is read before the number is. It is set in the
+            book's own paper, so it belongs to the book rather than to the
+            chrome. The guide owns it and the page that flies into it, so a
+            scrub that crosses the anchor never re-renders this stage. */}
+        {mobile ? (
+          <FilmstripGuide
+            ref={guideRef}
+            active={chrome}
+            pageNumber={filmAnchor + 1}
+            column={anchorPage}
+            geometry={geometry}
+            contentScale={FILMSTRIP_SCALE}
+            bottom={footerHeight || 116}
+            viewportRef={viewportRef}
+            getAnchorRect={anchorCardRect}
+            onReturn={backToAnchor}
+          >
+            {anchorContent}
+          </FilmstripGuide>
         ) : null}
       </motion.div>
 
@@ -1249,8 +1104,8 @@ function timeLeft(minutes: number): string {
 }
 
 /**
- * One tick per chapter on the scrubber. Memoized so a page change or a flight
- * does not rebuild the whole row.
+ * One tick per chapter on the scrubber. Memoized so a page change does not
+ * rebuild the whole row.
  */
 const PageTicks = memo(function PageTicks({ starts, pages }: { starts: number[]; pages: number }) {
   return (

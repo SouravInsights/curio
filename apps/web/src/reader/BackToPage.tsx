@@ -1,4 +1,4 @@
-import { motion } from "motion/react";
+import { memo } from "react";
 import type { ReactNode, Ref } from "react";
 import { cn } from "@curio/ui/lib/utils";
 import { PagePreview, type PageGeometry } from "./PagePreview";
@@ -21,8 +21,7 @@ const CROP_RATIO = 0.95;
  * What the miniature is doing:
  * - "shown": the page is in the thumbnail. Coming from "hidden" it fades in.
  * - "hidden": the page is in flight toward the thumbnail, so the slot is empty.
- *   This applies at once, with no fade, so the page is never seen to be in two
- *   places.
+ *   This applies at once, with no fade, so the page is never seen in two places.
  * - "leaving": the page is growing out of the thumbnail, so the slot fades away.
  */
 export type ThumbState = "shown" | "hidden" | "leaving";
@@ -33,8 +32,10 @@ export interface BackToPageProps {
   column: number;
   /** The anchor page's number, one-based. */
   pageNumber: number;
-  /** Whether the anchor page lies ahead of the page in view. */
+  /** Whether the anchor page lies ahead of the page in view. Fixes the side. */
   ahead: boolean;
+  /** Whether the callout is up. It stays mounted either way. */
+  shown: boolean;
   /** Distance from the viewport's bottom edge, in pixels. */
   bottom: number;
   children: ReactNode;
@@ -44,18 +45,44 @@ export interface BackToPageProps {
 }
 
 /**
+ * The page inside the miniature. Held apart so that a callout coming and going
+ * never re-renders it: the chapter inside is the expensive part.
+ */
+const Miniature = memo(function Miniature({
+  page,
+  scale,
+  column,
+  children,
+}: {
+  page: PageGeometry;
+  scale: number;
+  column: number;
+  children: ReactNode;
+}) {
+  return (
+    <PagePreview page={page} scale={scale} column={column}>
+      {children}
+    </PagePreview>
+  );
+});
+
+/**
  * The way back to the page the filmstrip opened on.
  *
  * A small framed page, its number, and a pointer toward the side it lies on, so
  * the direction is read before the words. The miniature is the anchor page
  * cropped to a page's proportion: enough to know it at a glance, not a second
  * reading column, and never the page you are on — so it carries no reading ring.
+ *
+ * One of these sits on each side and stays mounted while the filmstrip is open;
+ * a side flip is one fading out and the other fading in, not a remount.
  */
-export function BackToPage({
+export const BackToPage = memo(function BackToPage({
   page,
   column,
   pageNumber,
   ahead,
+  shown,
   bottom,
   children,
   thumbRef,
@@ -71,17 +98,18 @@ export function BackToPage({
     typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   return (
-    <motion.div
+    <div
+      aria-hidden={!shown}
       style={{
         width,
         ...(ahead ? { right: "0.75rem" } : { left: "0.75rem" }),
         bottom: `calc(${bottom}px + 0.75rem)`,
       }}
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={reduced ? { duration: 0 } : { duration: 0.16, ease: "easeOut" }}
-      className="absolute z-30 select-none rounded-[5px] bg-foreground p-[3px] shadow-float"
+      className={cn(
+        "absolute z-30 select-none rounded-[5px] bg-foreground p-[3px] shadow-float",
+        shown ? "opacity-100" : "pointer-events-none opacity-0",
+        !reduced && "transition-opacity duration-150 ease-out",
+      )}
     >
       {/* The pointer is the matte continuing past the card. It is drawn before
           the paper, so the page covers its inner half and only the tip shows. */}
@@ -94,8 +122,7 @@ export function BackToPage({
       />
       <div className="relative overflow-hidden rounded-[2px] bg-background">
         {/* The box always lays out, so a flight has a target to measure. Only the
-            page inside it comes and goes, and it stays mounted so it never
-            re-parses mid-gesture. */}
+            page inside it comes and goes, and it stays mounted. */}
         <div ref={thumbRef} aria-hidden className="relative overflow-hidden" style={{ height }}>
           <div
             className={cn(
@@ -106,9 +133,9 @@ export function BackToPage({
             )}
           >
             {scale > 0 ? (
-              <PagePreview page={page} scale={scale} column={column}>
+              <Miniature page={page} scale={scale} column={column}>
                 {children}
-              </PagePreview>
+              </Miniature>
             ) : null}
             {/* The page is cropped by the card's edge, so the last line fades into
                 the paper rather than being cut through its letters. */}
@@ -127,9 +154,10 @@ export function BackToPage({
       <button
         type="button"
         onClick={onClick}
+        tabIndex={shown ? 0 : -1}
         aria-label={`Back to page ${pageNumber}`}
         className="absolute inset-0 z-10 cursor-pointer touch-manipulation rounded-[5px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/25"
       />
-    </motion.div>
+    </div>
   );
-}
+});
