@@ -234,20 +234,20 @@ bars, off the screen until asked for.
   lies on and its pointer faces that way, so the direction is read before the
   number. At rest there is nowhere to return to, so the callout is gone.
   - *The page lifts off.* The moment the view leaves the anchor, the page card
-    lifts off the strip as a **ghost**: a translucent copy wearing the ring at a
-    constant on-screen thickness as it shrinks. It starts exactly on the card,
-    barely there, and flies to the corner in about 0.4s on `--ease-enter`, so it
-    leaves quickly and eases smoothly onto the callout. The fade has its own,
-    slower start: the ghost stays a blur while it moves fast and only
-    materialises as it slows and lands, which is what keeps the quick first
-    stretch from reading as a snap. It is clipped to the reading area, so it
-    never draws beyond the page. The strip card is not touched.
+    lifts off the strip as a **ghost**: a clearly translucent copy wearing the
+    ring at a constant on-screen thickness as it shrinks. It starts exactly on
+    the card, faint only for the first instant where it would otherwise double
+    that card, then comes up almost at once and holds for the whole travel, so
+    the curve can be read. It flies to the corner in about 0.44s on
+    `--ease-enter`, so it leaves quickly and eases smoothly onto the callout,
+    then hands off to it. It is clipped to the reading area, so it never draws
+    beyond the page. The strip card is not touched.
   - *The card appears around it.* No empty card waits for the page. The callout
     is not on screen while the ghost is in flight; it fades in (120ms) as the
-    ghost lands, about 75% of the way through, and the ghost fades out into it.
+    ghost lands, about 82% of the way through, and the ghost fades out into it.
   - *Crossing the anchor.* The callout does not slide across. The outgoing card
     fades out at once and one ghost flies from its thumbnail, touches the anchor
-    page's card and lands where the incoming card appears (about 0.52s), so the
+    page's card and lands where the incoming card appears (about 0.56s), so the
     hand-off reads as one arc.
   - *Coming back.* Returning to the anchor, by pressing the callout or by
     scrubbing back to it, lifts the callout off as the ghost, which grows out of

@@ -26,28 +26,32 @@ const RING_PX = 2;
  * The ghost's strongest opacity. Measured off Kindle's own flight: it is a
  * clearly translucent page, not a faint tint, and the type shows through.
  */
-const GHOST_PEAK = 0.5;
 /**
- * Opacity over the flight. Kindle's ghost is a blur off the source and a page at
- * the destination: it stays barely there while it moves fast and only
- * materialises as it slows and lands. That is what keeps the quick first
- * stretch from reading as a snap.
+ * The ghost's strongest opacity. It is a clearly translucent page, not a faint
+ * tint: you are meant to watch it travel and only miss it where it overlaps the
+ * card it came from.
  */
-const GHOST_OPACITY = [0, 0.1, GHOST_PEAK, 0];
-const GHOST_TIMES = [0, 0.45, 0.75, 1];
+const GHOST_PEAK = 0.6;
+/**
+ * Opacity over the flight. It comes up almost at once, holds for the whole
+ * travel so the curve can be read, then hands off to the callout at the end. It
+ * is faint only for the first instant, where it would otherwise double the strip
+ * card it lifted from.
+ */
+const GHOST_OPACITY = [0, GHOST_PEAK, GHOST_PEAK, 0];
+const GHOST_TIMES = [0, 0.12, 0.82, 1];
 /**
  * The transform curve: quick off the card, easing smoothly into the callout
- * (`--ease-enter`). The fade has its own, slower start, so the fast first
- * stretch is almost unseen.
+ * (`--ease-enter`), so most of the travel is the visible settle.
  */
 const EASE = [0.32, 0.72, 0, 1] as const;
 const FADE_EASE = "easeInOut" as const;
-/** A whole page is large; under this it reads as a snap. */
-const DIRECT_SECONDS = 0.4;
+/** Long enough to read the travel, not just the landing. */
+const DIRECT_SECONDS = 0.44;
 /** A crossing passes through the page card on the way, so it runs a little longer. */
-const THROUGH_SECONDS = 0.52;
+const THROUGH_SECONDS = 0.56;
 /** Where in the flight the thing it lands on may start to appear, as a share. */
-const REVEAL_AT = 0.75;
+const REVEAL_AT = 0.82;
 
 export interface FlyOptions {
   /** The ghost has nearly landed: whatever it lands in may start to appear. */
