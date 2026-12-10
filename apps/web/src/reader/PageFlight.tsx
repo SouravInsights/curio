@@ -14,12 +14,11 @@ export interface Rect {
 }
 
 /**
- * The reading ring's colour, for the ghost and the callout's edge. Kindle draws
- * the page it is flying with the same cyan ring the strip card has, so the
- * ghost reads as that card lifting off. Set `--book-ring` to the colour
- * `.book-page-ring` uses and the two will match.
+ * The reading ring's colour: the same `--ring` the strip card wears (see
+ * `.book-page-ring`), so the ghost reads as that card lifting off and not as a
+ * second, brighter object.
  */
-export const RING_COLOR = "var(--book-ring, #2aa5d8)";
+export const RING_COLOR = "hsl(var(--ring) / 0.55)";
 /** The ring's thickness on screen, in pixels, whatever the ghost's size. */
 const RING_PX = 2;
 
@@ -28,16 +27,22 @@ const RING_PX = 2;
  * clearly translucent page, not a faint tint, and the type shows through.
  */
 const GHOST_PEAK = 0.5;
-/** Opacity over the flight: up fast, held, then handed to what it lands on. */
+/** Opacity over the flight: eased up, held, eased down, so it never pops. */
 const GHOST_OPACITY = [0, GHOST_PEAK, GHOST_PEAK, 0];
-const GHOST_TIMES = [0, 0.12, 0.7, 1];
-/** Decelerating: the page leaves quickly and eases onto its target. */
-const EASE = [0.33, 1, 0.68, 1] as const;
-const DIRECT_SECONDS = 0.3;
-/** A side flip passes through the page card on the way. */
-const THROUGH_SECONDS = 0.42;
+const GHOST_TIMES = [0, 0.3, 0.6, 1];
+/**
+ * The page is moving and changing size, so it uses the codebase's size curve
+ * (`--ease-fade-in`, cubic-bezier(0.2, 0, 0, 1)): it leaves gently and settles.
+ * A departure curve spends most of the shrink in the first frames, which reads
+ * as a snap however long the flight is.
+ */
+const EASE = [0.2, 0, 0, 1] as const;
+/** A whole page is large; under this it reads as a snap. */
+const DIRECT_SECONDS = 0.42;
+/** A crossing passes through the page card on the way, so it runs a little longer. */
+const THROUGH_SECONDS = 0.56;
 /** Where in the flight the thing it lands on may start to appear, as a share. */
-const REVEAL_AT = 0.62;
+const REVEAL_AT = 0.6;
 
 export interface FlyOptions {
   /** The ghost has nearly landed: whatever it lands in may start to appear. */
@@ -169,7 +174,7 @@ export const PageGhost = forwardRef<GhostHandle, PageGhostProps>(function PageGh
         animate(height, heights, move),
         animate(opacity, GHOST_OPACITY, {
           duration: seconds,
-          ease: "linear",
+          ease: EASE,
           times: GHOST_TIMES,
         }),
       ];
@@ -203,7 +208,7 @@ export const PageGhost = forwardRef<GhostHandle, PageGhostProps>(function PageGh
         animate(state, { p: 1 }, { duration: DIRECT_SECONDS, ease: EASE, onUpdate: apply }),
         animate(opacity, GHOST_OPACITY, {
           duration: DIRECT_SECONDS,
-          ease: "linear",
+          ease: EASE,
           times: GHOST_TIMES,
         }),
       ];
