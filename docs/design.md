@@ -214,12 +214,12 @@ bars, off the screen until asked for.
   a live miniature of the anchor page, rendered from its own chapter at the real
   column width and scaled to fit, and the label names the number. The callout
   takes the side the anchor lies on and its pointer faces that way, so the
-  direction is read before the number. The page under the centre carries a ring,
-  and it follows the finger through a drag or a scrub, not the release. Pressing
-  the callout springs the strip to the anchor, then the page card shrinks into
-  the thumbnail: the page and its miniature are one object. A book opens on the
-  page the reader left off on; the stored position is a percent, so that is the
-  page it rounds to.
+  direction is read before the number. The page being read carries a ring, and
+  the ring is the last page read, not the page under the centre: scrubbing
+  browses, it does not move the ring. Pressing the callout springs the strip to
+  the anchor, then the page card shrinks into the thumbnail: the page and its
+  miniature are one object. A book opens on the page the reader left off on; the
+  stored position is a percent, so that is the page it rounds to.
 
 ## Primitives
 

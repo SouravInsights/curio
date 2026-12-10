@@ -118,8 +118,9 @@ export function BookStage({
   const containerRef = useRef<HTMLDivElement>(null);
   const [page, setPage] = useState(0);
   // The page the strip is showing right now. It is `page` at rest and follows
-  // the finger mid-drag, so the ring and the back-to callout track the page
-  // under the centre rather than waiting for the release.
+  // the finger mid-drag, so the back-to callout tracks the page under the centre
+  // rather than waiting for the release. The ring does not follow it: the ring
+  // is the last page read.
   const [viewPage, setViewPage] = useState(0);
   const viewPageRef = useRef(0);
   const [pages, setPages] = useState(1);
@@ -874,14 +875,15 @@ export function BookStage({
             >
               <div data-reader>{content}</div>
               {/* The page being read, ringed in the filmstrip the way a brushed
-                  page says which one is open. It lives in the flow's own
-                  coordinates, so it rides the scrub with its page. */}
+                  page says which one is open. The ring is the last page read,
+                  not the one under the centre: scrubbing browses, it does not
+                  move the ring. */}
               {mobile && chrome ? (
                 <span
                   aria-hidden
                   className="book-page-ring"
                   style={{
-                    left: `${viewPage * (width + gap) - inset}px`,
+                    left: `${page * (width + gap) - inset}px`,
                     width: `${width + inset * 2}px`,
                   }}
                 />
