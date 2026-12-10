@@ -1078,7 +1078,7 @@ export function BookStage({
         <div
           ref={footerRef}
           className={cn(
-            "absolute inset-x-0 bottom-0 z-30 border-t border-border/60 bg-background/95 backdrop-blur transition-[transform,opacity] duration-200 ease-out",
+            "absolute inset-x-0 bottom-0 z-30 border-t border-border/60 bg-background transition-[transform,opacity] duration-200 ease-out",
             chrome ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-full opacity-0",
           )}
         >
