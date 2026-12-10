@@ -27,22 +27,27 @@ const RING_PX = 2;
  * clearly translucent page, not a faint tint, and the type shows through.
  */
 const GHOST_PEAK = 0.5;
-/** Opacity over the flight: eased up, held, eased down, so it never pops. */
-const GHOST_OPACITY = [0, GHOST_PEAK, GHOST_PEAK, 0];
-const GHOST_TIMES = [0, 0.3, 0.6, 1];
 /**
- * The page is moving and changing size, so it uses the codebase's size curve
- * (`--ease-fade-in`, cubic-bezier(0.2, 0, 0, 1)): it leaves gently and settles.
- * A departure curve spends most of the shrink in the first frames, which reads
- * as a snap however long the flight is.
+ * Opacity over the flight. Kindle's ghost is a blur off the source and a page at
+ * the destination: it stays barely there while it moves fast and only
+ * materialises as it slows and lands. That is what keeps the quick first
+ * stretch from reading as a snap.
  */
-const EASE = [0.2, 0, 0, 1] as const;
+const GHOST_OPACITY = [0, 0.1, GHOST_PEAK, 0];
+const GHOST_TIMES = [0, 0.45, 0.75, 1];
+/**
+ * The transform curve: quick off the card, easing smoothly into the callout
+ * (`--ease-enter`). The fade has its own, slower start, so the fast first
+ * stretch is almost unseen.
+ */
+const EASE = [0.32, 0.72, 0, 1] as const;
+const FADE_EASE = "easeInOut" as const;
 /** A whole page is large; under this it reads as a snap. */
-const DIRECT_SECONDS = 0.42;
+const DIRECT_SECONDS = 0.4;
 /** A crossing passes through the page card on the way, so it runs a little longer. */
-const THROUGH_SECONDS = 0.56;
+const THROUGH_SECONDS = 0.52;
 /** Where in the flight the thing it lands on may start to appear, as a share. */
-const REVEAL_AT = 0.6;
+const REVEAL_AT = 0.75;
 
 export interface FlyOptions {
   /** The ghost has nearly landed: whatever it lands in may start to appear. */
@@ -174,7 +179,7 @@ export const PageGhost = forwardRef<GhostHandle, PageGhostProps>(function PageGh
         animate(height, heights, move),
         animate(opacity, GHOST_OPACITY, {
           duration: seconds,
-          ease: EASE,
+          ease: FADE_EASE,
           times: GHOST_TIMES,
         }),
       ];
@@ -208,7 +213,7 @@ export const PageGhost = forwardRef<GhostHandle, PageGhostProps>(function PageGh
         animate(state, { p: 1 }, { duration: DIRECT_SECONDS, ease: EASE, onUpdate: apply }),
         animate(opacity, GHOST_OPACITY, {
           duration: DIRECT_SECONDS,
-          ease: EASE,
+          ease: FADE_EASE,
           times: GHOST_TIMES,
         }),
       ];
