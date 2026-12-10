@@ -36,6 +36,9 @@ export interface BackToPageProps {
   /** Distance from the viewport's bottom edge, in pixels. */
   bottom: number;
   children: ReactNode;
+  /** The whole card: the page and its label, which the reading ring encloses. */
+  cardRef?: Ref<HTMLDivElement>;
+  /** The page alone, the crop a landing ghost fills. */
   thumbRef?: Ref<HTMLDivElement>;
   onClick: () => void;
 }
@@ -82,6 +85,7 @@ export const BackToPage = memo(function BackToPage({
   shown,
   bottom,
   children,
+  cardRef,
   thumbRef,
   onClick,
 }: BackToPageProps) {
@@ -116,7 +120,7 @@ export const BackToPage = memo(function BackToPage({
           ahead ? "-right-[5px]" : "-left-[5px]",
         )}
       />
-      <div className="relative overflow-hidden rounded-[2px] bg-background">
+      <div ref={cardRef} className="relative overflow-hidden rounded-[2px] bg-background">
         {/* The box always lays out, so a flight has a target to measure. */}
         <div ref={thumbRef} aria-hidden className="relative overflow-hidden" style={{ height }}>
           {scale > 0 ? (

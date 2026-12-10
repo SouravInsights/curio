@@ -11,6 +11,13 @@ export interface Rect {
   top: number;
   width: number;
   height: number;
+  /**
+   * The share of the box's height the page fills, 0 to 1. The callout keeps a
+   * strip under the page for its label, so a ghost landing in it shows the page
+   * in that share while its ring closes on the whole box. A stop without one
+   * shows the page whole.
+   */
+  crop?: number;
 }
 
 /**
@@ -39,19 +46,21 @@ const GHOST_PEAK = 0.6;
  * card it lifted from.
  */
 const GHOST_OPACITY = [0, GHOST_PEAK, GHOST_PEAK, 0];
-const GHOST_TIMES = [0, 0.12, 0.82, 1];
+const GHOST_TIMES = [0, 0.16, 0.86, 1];
 /**
- * The transform curve: quick off the card, easing smoothly into the callout
- * (`--ease-enter`), so most of the travel is the visible settle.
+ * The transform curve, measured off Kindle's own flight. It leaves gently and
+ * settles, so the shrink is spread across the travel. A departure curve spends
+ * most of the shrink in the first frames and reads as a snap however long the
+ * flight is.
  */
-const EASE = [0.32, 0.72, 0, 1] as const;
+const EASE = [0.2, 0, 0, 1] as const;
 const FADE_EASE = "easeInOut" as const;
 /** Long enough to read the travel, not just the landing. */
-const DIRECT_SECONDS = 0.44;
+const DIRECT_SECONDS = 0.46;
 /** A crossing passes through the page card on the way, so it runs a little longer. */
 const THROUGH_SECONDS = 0.56;
 /** Where in the flight the thing it lands on may start to appear, as a share. */
-const REVEAL_AT = 0.82;
+const REVEAL_AT = 0.55;
 
 export interface FlyOptions {
   /** The ghost has nearly landed: whatever it lands in may start to appear. */
@@ -97,7 +106,9 @@ const lerp = (a: number, b: number, p: number) => a + (b - a) * p;
  * page is drawn once at `contentScale` and the whole box is transformed to each
  * rectangle, so the shrink into a thumbnail and the growth back out of it are
  * the same object in two states. The height is animated too, so the page is
- * cropped to the thumbnail as it lands and uncropped as it leaves.
+ * cropped to the thumbnail as it lands and uncropped as it leaves, and a stop
+ * may cap the page at a share of its box, so a ghost landing in the callout
+ * keeps the strip its label sits on.
  *
  * It wears the reading ring, kept the same thickness on screen as it shrinks.
  */
@@ -109,6 +120,7 @@ export const PageGhost = forwardRef<GhostHandle, PageGhostProps>(function PageGh
   const y = useMotionValue(0);
   const scale = useMotionValue(1);
   const height = useMotionValue(0);
+  const content = useMotionValue(0);
   const opacity = useMotionValue(0);
   const ring = useTransform(
     scale,
@@ -133,12 +145,14 @@ export const PageGhost = forwardRef<GhostHandle, PageGhostProps>(function PageGh
   const place = useCallback(
     (rect: Rect) => {
       const s = natural.current > 0 ? rect.width / natural.current : 1;
+      const h = s > 0 ? rect.height / s : rect.height;
       x.set(rect.left);
       y.set(rect.top);
       scale.set(s);
-      height.set(s > 0 ? rect.height / s : rect.height);
+      height.set(h);
+      content.set(h * (rect.crop ?? 1));
     },
-    [x, y, scale, height],
+    [x, y, scale, height, content],
   );
 
   const schedule = useCallback(
@@ -169,6 +183,7 @@ export const PageGhost = forwardRef<GhostHandle, PageGhostProps>(function PageGh
       }
       const scales = path.map((rect) => rect.width / width);
       const heights = path.map((rect, i) => (scales[i]! > 0 ? rect.height / scales[i]! : rect.height));
+      const contents = path.map((rect, i) => heights[i]! * (rect.crop ?? 1));
       const times = path.map((_, i) => i / (path.length - 1));
       const seconds = path.length > 2 ? THROUGH_SECONDS : DIRECT_SECONDS;
 
@@ -181,6 +196,7 @@ export const PageGhost = forwardRef<GhostHandle, PageGhostProps>(function PageGh
         animate(y, path.map((rect) => rect.top), move),
         animate(scale, scales, move),
         animate(height, heights, move),
+        animate(content, contents, move),
         animate(opacity, GHOST_OPACITY, {
           duration: seconds,
           ease: FADE_EASE,
@@ -189,7 +205,7 @@ export const PageGhost = forwardRef<GhostHandle, PageGhostProps>(function PageGh
       ];
       schedule(seconds, options);
     },
-    [stop, place, schedule, x, y, scale, height, opacity],
+    [stop, place, schedule, x, y, scale, height, content, opacity],
   );
 
   const chase = useCallback(
@@ -201,15 +217,20 @@ export const PageGhost = forwardRef<GhostHandle, PageGhostProps>(function PageGh
         return;
       }
       const state = { p: 0 };
+      const fromScale = from.width / natural.current;
+      const fromHeight = fromScale > 0 ? from.height / fromScale : from.height;
       const apply = () => {
         const target = to();
         const p = state.p;
+        const toScale = target.width / natural.current;
+        const toHeight = toScale > 0 ? target.height / toScale : target.height;
         place({
           left: lerp(from.left, target.left, p),
           top: lerp(from.top, target.top, p),
           width: lerp(from.width, target.width, p),
           height: lerp(from.height, target.height, p),
         });
+        content.set(lerp(fromHeight * (from.crop ?? 1), toHeight * (target.crop ?? 1), p));
       };
       apply();
       opacity.set(0);
@@ -223,7 +244,7 @@ export const PageGhost = forwardRef<GhostHandle, PageGhostProps>(function PageGh
       ];
       schedule(DIRECT_SECONDS, options);
     },
-    [stop, place, schedule, opacity],
+    [stop, place, schedule, content, opacity],
   );
 
   useImperativeHandle(ref, () => ({ fly, chase, stop }), [fly, chase, stop]);
@@ -232,7 +253,7 @@ export const PageGhost = forwardRef<GhostHandle, PageGhostProps>(function PageGh
   return (
     <motion.div
       aria-hidden
-      className="pointer-events-none absolute left-0 top-0 overflow-hidden rounded-[2px]"
+      className="pointer-events-none absolute left-0 top-0 overflow-hidden rounded-[2px] bg-background"
       style={{
         x,
         y,
@@ -245,9 +266,11 @@ export const PageGhost = forwardRef<GhostHandle, PageGhostProps>(function PageGh
         willChange: "transform, opacity",
       }}
     >
-      <PagePreview page={page} scale={contentScale} column={column}>
-        {children}
-      </PagePreview>
+      <motion.div className="overflow-hidden" style={{ height: content }}>
+        <PagePreview page={page} scale={contentScale} column={column}>
+          {children}
+        </PagePreview>
+      </motion.div>
       {/* The ring over the paper, drawn last so the page never covers it. */}
       <motion.span
         className="pointer-events-none absolute inset-0 rounded-[2px]"

@@ -238,20 +238,22 @@ bars, off the screen until asked for.
     ring at a constant on-screen thickness as it shrinks. It starts exactly on
     the card, faint only for the first instant where it would otherwise double
     that card, then comes up almost at once and holds for the whole travel, so
-    the curve can be read. It flies to the corner in about 0.44s on
-    `--ease-enter`, so it leaves quickly and eases smoothly onto the callout,
-    then hands off to it. It is clipped to the reading area, so it never draws
-    beyond the page. The strip card is not touched.
+    the curve can be read. It flies to the corner in about 0.46s on
+    `--ease-fade-in`, so it leaves gently and settles onto the callout, and it
+    lands with its ring closing on the callout's ring and its page in the paper
+    above the label. Its box is the paper the label sits on, so the strip under
+    the page is already there as the label arrives. It is clipped to the reading
+    area, so it never draws beyond the page. The strip card is not touched.
   - *The card appears around it.* No empty card waits for the page. The callout
-    is not on screen while the ghost is in flight; it fades in (120ms) as the
-    ghost lands, about 82% of the way through, and the ghost fades out into it.
+    is not on screen while the ghost is in flight; it fades in (120ms) from
+    about 55% of the way through, and the ghost fades out into it.
   - *Crossing the anchor.* The callout does not slide across. The outgoing card
-    fades out at once and one ghost flies from its thumbnail, touches the anchor
+    fades out at once and one ghost flies from its card, touches the anchor
     page's card and lands where the incoming card appears (about 0.56s), so the
     hand-off reads as one arc.
   - *Coming back.* Returning to the anchor, by pressing the callout or by
     scrubbing back to it, lifts the callout off as the ghost, which grows out of
-    its thumbnail and flies to the page card while the strip is still scrolling
+    its card and flies to the page card while the strip is still scrolling
     that card into place. The ghost follows the card's live position every frame
     and lands on it, rather than flying to where it was. The callout fades out as
     the ghost takes off. Pressing also springs the strip to the anchor, at the

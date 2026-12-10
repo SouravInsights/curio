@@ -86,6 +86,7 @@ export const FilmstripGuide = forwardRef<GuideHandle, FilmstripGuideProps>(funct
   const hiddenAt = useRef(0);
   const ghost = useRef<GhostHandle>(null);
   const thumbEls = useRef<Record<Placed, HTMLDivElement | null>>({ ahead: null, behind: null });
+  const cardEls = useRef<Record<Placed, HTMLDivElement | null>>({ ahead: null, behind: null });
   const anchorRect = useRef(getAnchorRect);
   anchorRect.current = getAnchorRect;
 
@@ -94,6 +95,12 @@ export const FilmstripGuide = forwardRef<GuideHandle, FilmstripGuideProps>(funct
   }, []);
   const behindRef = useCallback((el: HTMLDivElement | null) => {
     thumbEls.current.behind = el;
+  }, []);
+  const aheadCardRef = useCallback((el: HTMLDivElement | null) => {
+    cardEls.current.ahead = el;
+  }, []);
+  const behindCardRef = useCallback((el: HTMLDivElement | null) => {
+    cardEls.current.behind = el;
   }, []);
 
   const light = useCallback((next: Shown) => {
@@ -117,14 +124,26 @@ export const FilmstripGuide = forwardRef<GuideHandle, FilmstripGuideProps>(funct
     return () => timers.forEach(clearTimeout);
   }, [active]);
 
-  const thumbRect = useCallback(
+  /**
+   * The callout as a ghost stop: the whole card, so the ring closes on it, and
+   * the share of it the page fills, so the page lands in the paper and not over
+   * the label.
+   */
+  const cardRect = useCallback(
     (placed: Placed): Rect | null => {
       const viewport = viewportRef.current;
-      const el = thumbEls.current[placed];
+      const el = cardEls.current[placed];
       if (!viewport || !el) return null;
       const vp = viewport.getBoundingClientRect();
-      const tb = el.getBoundingClientRect();
-      return { left: tb.left - vp.left, top: tb.top - vp.top, width: tb.width, height: tb.height };
+      const cb = el.getBoundingClientRect();
+      const tb = thumbEls.current[placed]?.getBoundingClientRect();
+      return {
+        left: cb.left - vp.left,
+        top: cb.top - vp.top,
+        width: cb.width,
+        height: cb.height,
+        crop: tb && cb.height > 0 ? tb.height / cb.height : 1,
+      };
     },
     [viewportRef],
   );
@@ -166,10 +185,10 @@ export const FilmstripGuide = forwardRef<GuideHandle, FilmstripGuideProps>(funct
         return;
       }
       if (reduced() || !ghost.current) return;
-      const from = thumbRect(placed);
+      const from = cardRect(placed);
       if (from) ghost.current.chase(from, () => anchorRect.current());
     },
-    [light, thumbRect],
+    [light, cardRect],
   );
 
   const view = useCallback(
@@ -222,7 +241,7 @@ export const FilmstripGuide = forwardRef<GuideHandle, FilmstripGuideProps>(funct
         lightUp();
         return;
       }
-      const into = thumbRect(target);
+      const into = cardRect(target);
       if (!into || !ghost.current) {
         // Not mounted yet: mount everything now and skip this one flight.
         if (stageRef.current < 3) {
@@ -233,14 +252,14 @@ export const FilmstripGuide = forwardRef<GuideHandle, FilmstripGuideProps>(funct
         return;
       }
 
-      // A raise is origin to thumbnail. A flip is the old thumbnail into the
-      // origin and out to the new one, as one path, so the hand-off keeps its arc.
+      // A raise is origin to card. A flip is the old card into the origin and
+      // out to the new one, as one path, so the hand-off keeps its arc.
       const origin = anchorRect.current();
-      const old = dismissed ? thumbRect(dismissed) : null;
+      const old = dismissed ? cardRect(dismissed) : null;
       const path = old ? [old, origin, into] : [origin, into];
       ghost.current.fly(path, { onReveal: lightUp });
     },
-    [light, lift, thumbRect],
+    [light, lift, cardRect],
   );
 
   const returnHome = useCallback(() => {
@@ -265,6 +284,7 @@ export const FilmstripGuide = forwardRef<GuideHandle, FilmstripGuideProps>(funct
           column={column}
           pageNumber={pageNumber}
           bottom={bottom}
+          cardRef={aheadCardRef}
           thumbRef={aheadRef}
           onClick={onReturn}
         >
@@ -279,6 +299,7 @@ export const FilmstripGuide = forwardRef<GuideHandle, FilmstripGuideProps>(funct
           column={column}
           pageNumber={pageNumber}
           bottom={bottom}
+          cardRef={behindCardRef}
           thumbRef={behindRef}
           onClick={onReturn}
         >
