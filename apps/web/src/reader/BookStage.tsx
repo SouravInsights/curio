@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { MutableRefObject } from "react";
 import { animate, motion, AnimatePresence } from "motion/react";
 import { CaretLeft, CaretRight, ListBullets } from "@phosphor-icons/react";
@@ -117,12 +117,13 @@ export function BookStage({
   const scrollRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [page, setPage] = useState(0);
-  // The page the strip is showing right now. It is `page` at rest and follows
-  // the finger mid-drag, so the back-to callout tracks the page under the centre
-  // rather than waiting for the release. The ring does not follow it: the ring
-  // is the last page read.
-  const [viewPage, setViewPage] = useState(0);
+  // The page the strip is showing right now, as a ref. It follows the finger
+  // mid-drag, so the callout knows which side the anchor is on, but it is not
+  // state: a scrub crosses many pages and only a side change should re-render.
   const viewPageRef = useRef(0);
+  // Which side the callout is on, or none at rest. Derived in `setView` from the
+  // page under the centre and the anchor; React bails out while it is unchanged.
+  const [callout, setCallout] = useState<"none" | "ahead" | "behind">("none");
   const [pages, setPages] = useState(1);
   const [width, setWidth] = useState(0);
   const [gap, setGap] = useState(56);
@@ -308,6 +309,10 @@ export function BookStage({
   // Which way the finger is going. A vertical pan is a scroll attempt, not a
   // page turn, so the page leaves it alone once the axis is known.
   const dragAxis = useRef<"x" | "y" | null>(null);
+  // The selection at the moment the drag began. Read once, not on every move:
+  // a live Selection reports its own collapse, so this is enough to tell a page
+  // drag from a selection drag.
+  const dragSelection = useRef<Selection | null>(null);
   const animation = useRef<{ stop: () => void } | null>(null);
   // A turn that came from a drag settles itself on release, so the sync effect
   // must stand down for that one commit.
@@ -483,7 +488,7 @@ export function BookStage({
       lastSide.current = nextSide;
     }
     viewPageRef.current = next;
-    setViewPage(next);
+    setCallout(next === anchor ? "none" : anchor > next ? "ahead" : "behind");
   }, [thumbRect]);
 
   // The entrance and the side flip, played once the callout has laid out so its
@@ -511,7 +516,7 @@ export function BookStage({
       if (old) addFlight(old, origin);
       if (next) addFlight(origin, next);
     }
-  }, [viewPage, mobile, chrome, anchorCardRect, thumbRect, addFlight]);
+  }, [callout, mobile, chrome, anchorCardRect, thumbRect, addFlight]);
 
   // At rest the strip shows the committed page. A drag or a scrub moves the
   // view ahead of it until the release catches it up.
@@ -566,9 +571,17 @@ export function BookStage({
     pendingOldThumb.current = null;
     lastSide.current = null;
     lastThumb.current = null;
+    setCallout("none");
     setFlights([]);
     setReturning(false);
   }, [chrome, mobile, setView]);
+
+  // The mobile slider is uncontrolled, so a scrub never has React reset the
+  // thumb under the finger. When the page changes and the reader is not
+  // scrubbing, the thumb is put back on the committed page.
+  useLayoutEffect(() => {
+    if (scrub.current == null && sliderRef.current) sliderRef.current.value = String(page);
+  }, [page, pages]);
 
   // Open where the reader left off. The stored percent is a page once the pages
   // are measured; on the first measure, and once per document, so a resize or a
@@ -616,6 +629,7 @@ export function BookStage({
     setReturning(false);
     dragX.current = tx.current;
     dragAxis.current = null;
+    dragSelection.current = window.getSelection();
     dragActive.current = true;
   }
 
@@ -623,7 +637,7 @@ export function BookStage({
     if (!mobile || !dragActive.current) return;
     // A selection drag is not a page drag. Once the reader is selecting text the
     // page stops and leaves the gesture to the selection.
-    const selection = window.getSelection();
+    const selection = dragSelection.current;
     if (selection && !selection.isCollapsed) return;
     // Lock the axis once, on the first few pixels. A mostly vertical pan is a
     // scroll attempt: the page must not creep sideways under it.
@@ -659,7 +673,7 @@ export function BookStage({
     // A drag is not a tap; the click that follows must not toggle the chrome.
     lastPan.current = Date.now();
     const s = scale.current;
-    const selection = window.getSelection();
+    const selection = dragSelection.current;
     // A drag that was selecting text, or a vertical scroll attempt, settles back
     // to the page it started on without turning it.
     if (dragAxis.current !== "x" || (selection && !selection.isCollapsed)) {
@@ -858,21 +872,26 @@ export function BookStage({
     const section = sections[anchorChapter];
     return section ? sliceLines(markdown, section.startLine, section.endLine) : "";
   }, [sections, markdown, anchorChapter]);
-  // Held as one element so a live drag, which re-renders the stage on every
-  // page crossed, does not re-parse the anchor chapter each time.
+  // Held as one element so the callout does not re-parse the anchor chapter when
+  // the page count or the chrome changes around it.
   const anchorContent = useMemo(() => <Markdown>{anchorText}</Markdown>, [anchorText]);
-  const geometry: PageGeometry = { appearance, width, gap, inset, flowHeight };
+  // Stable while scrubbing: the callout and the flights read the same page
+  // geometry until a re-measure, so it does not force them to re-render.
+  const geometry = useMemo<PageGeometry>(
+    () => ({ appearance, width, gap, inset, flowHeight }),
+    [appearance, width, gap, inset, flowHeight],
+  );
   // The side the anchor lies on decides where the callout sits and which way
   // its pointer faces: the page ahead is on the right, the one behind left. The
-  // side is held while the page is being returned, when the two are equal and
-  // the direction no longer means anything.
+  // side is held while the page is being returned, when the callout reads
+  // "none" and the direction no longer means anything.
   const anchorAheadRef = useRef(false);
-  if (viewPage !== filmAnchor) anchorAheadRef.current = filmAnchor > viewPage;
+  if (callout !== "none") anchorAheadRef.current = callout === "ahead";
   const anchorAhead = anchorAheadRef.current;
   // The callout is up whenever the page under the centre is not the anchor, and
   // it stays for the hand-off while the page is on its way back. At rest there
   // is nowhere to return to, so it is gone.
-  const showBackTo = viewPage !== filmAnchor || returning;
+  const showBackTo = callout !== "none" || returning;
 
   useEffect(() => {
     onProgress?.(percent);
@@ -1083,7 +1102,7 @@ export function BookStage({
                 min={0}
                 max={Math.max(pages - 1, 0)}
                 step="any"
-                value={page}
+                defaultValue={page}
                 onChange={(event) => {
                   const value = Number(event.target.value);
                   if (scrub.current != null) moveScrub(value);
@@ -1111,18 +1130,7 @@ export function BookStage({
               />
               {/* One tick per chapter, so the scrubber shows where the chapters
                   are, not just how far the page is. */}
-              <span
-                aria-hidden
-                className="pointer-events-none absolute inset-x-0 top-1/2 h-1 -translate-y-1/2"
-              >
-                {starts.map((start, index) => (
-                  <span
-                    key={`${start}-${index}`}
-                    className="absolute top-1/2 h-[3px] w-[3px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground/25"
-                    style={{ left: `${pages > 1 ? (start / (pages - 1)) * 100 : 0}%` }}
-                  />
-                ))}
-              </span>
+              <PageTicks starts={starts} pages={pages} />
             </div>
           </div>
         </div>
@@ -1169,6 +1177,24 @@ export function BookStage({
 function timeLeft(minutes: number): string {
   return minutes >= 60 ? `${Math.floor(minutes / 60)} hrs ${minutes % 60} mins` : `${minutes} mins`;
 }
+
+/**
+ * One tick per chapter on the scrubber. Memoized so a page change or a flight
+ * does not rebuild the whole row.
+ */
+const PageTicks = memo(function PageTicks({ starts, pages }: { starts: number[]; pages: number }) {
+  return (
+    <span aria-hidden className="pointer-events-none absolute inset-x-0 top-1/2 h-1 -translate-y-1/2">
+      {starts.map((start, index) => (
+        <span
+          key={`${start}-${index}`}
+          className="absolute top-1/2 h-[3px] w-[3px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground/25"
+          style={{ left: `${pages > 1 ? (start / (pages - 1)) * 100 : 0}%` }}
+        />
+      ))}
+    </span>
+  );
+});
 
 /** One page-turn arrow, floating at the page's edge. */
 function PageArrow({
