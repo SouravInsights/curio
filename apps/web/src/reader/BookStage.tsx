@@ -17,8 +17,8 @@ import type { BookSection } from "@/data/api";
 import { cn } from "@curio/ui/lib/utils";
 import { Markdown } from "./Markdown";
 import { BookContents } from "./BookContents";
-import { BackToPage } from "./BackToPage";
-import { PageFlight, type FlightState, type Rect } from "./PageFlight";
+import { BackToPage, type ThumbState } from "./BackToPage";
+import { PageFlight, type FlightState, type Rect, type ThumbRole } from "./PageFlight";
 import type { PageGeometry } from "./PagePreview";
 import { appearanceStyle, type Appearance } from "./ReaderAppearance";
 
@@ -124,10 +124,13 @@ export function BookStage({
   // Which side the callout is on, or none at rest. Derived in `setView` from the
   // page under the centre and the anchor; React bails out while it is unchanged.
   const [callout, setCallout] = useState<"none" | "ahead" | "behind">("none");
+  // Bumped whenever `setView` queues a flight. The flight effect runs on this,
+  // not on `callout`: a quick leave-and-return can queue an entrance without the
+  // side ever changing, and the queued flight must still be played, once.
+  const [flightTick, setFlightTick] = useState(0);
   const [pages, setPages] = useState(1);
   const [width, setWidth] = useState(0);
   const [gap, setGap] = useState(56);
-  const [pad, setPad] = useState(0);
   const [inset, setInset] = useState(0);
   const [starts, setStarts] = useState<number[]>([]);
   const [contentsOpen, setContentsOpen] = useState(false);
@@ -165,6 +168,9 @@ export function BookStage({
   // The flight that is handing the page back, so its landing can put the
   // callout away once the card has arrived.
   const returnFlight = useRef<number | null>(null);
+  // The anchor's column within its chapter, for the flights. It is computed
+  // after the render, so the ref carries it to the flight effects.
+  const anchorPageRef = useRef(0);
   // The page is on its way back: the callout stays up to hand it off, then goes.
   const [returning, setReturning] = useState(false);
 
@@ -217,7 +223,6 @@ export function BookStage({
     flow.style.columnGap = `${gutter}px`;
 
     const columns = Math.max(1, Math.round((flow.scrollWidth + gutter) / (column + gutter)));
-    setPad(margin);
     setInset(pageInset);
     setWidth(pageWidth);
     setGap(gutter);
@@ -421,17 +426,31 @@ export function BookStage({
     [cancelAnimation, paint],
   );
 
-  /** The anchor page's card, in viewport coordinates, from the transform the
-   *  strip is on right now. */
+  /**
+   * The anchor page's card, in the reading viewport's coordinates.
+   *
+   * Measured from where the flow actually is on screen, not worked out from the
+   * transform: the flow is centred by auto margins, so its real left edge is not
+   * the page margin, and a worked-out rectangle starts the ghost a few pixels
+   * off the card. The flow's own rectangle already includes the translate and
+   * the zoom, so the card is that rectangle shifted to the anchor's column.
+   */
   const anchorCardRect = useCallback((): Rect => {
+    const viewport = viewportRef.current;
+    const flow = containerRef.current;
     const s = scale.current;
+    if (!viewport || !flow) {
+      return { left: 0, top: 0, width: (width + inset * 2) * s, height: flowHeight * s };
+    }
+    const vp = viewport.getBoundingClientRect();
+    const fr = flow.getBoundingClientRect();
     return {
-      left: pad + tx.current + s * (filmAnchorRef.current * (width + gap) - inset),
-      top: ty.current,
+      left: fr.left - vp.left + s * (filmAnchorRef.current * (width + gap) - inset),
+      top: fr.top - vp.top,
       width: (width + inset * 2) * s,
       height: flowHeight * s,
     };
-  }, [pad, width, gap, inset, flowHeight]);
+  }, [width, gap, inset, flowHeight]);
 
   /** The callout's miniature, in viewport coordinates. Remembered, so a crossing
    *  that passed through the anchor can still dismiss the side it left. */
@@ -454,14 +473,36 @@ export function BookStage({
     else if (!thumbRef.current?.isConnected) thumbRef.current = null;
   }, []);
 
-  const addFlight = useCallback((from: Rect, to: Rect) => {
-    const id = ++flightId.current;
-    setFlights((prev) => [...prev, { id, from, to }]);
-    return id;
-  }, []);
+  const addFlight = useCallback(
+    (from: Rect, to: Rect, thumb: ThumbRole) => {
+      const id = ++flightId.current;
+      setFlights((prev) => [
+        ...prev,
+        {
+          id,
+          page: { appearance, width, gap, inset, flowHeight },
+          column: anchorPageRef.current,
+          contentScale: FILMSTRIP_SCALE,
+          from,
+          to,
+          thumb,
+          revealed: false,
+        },
+      ]);
+      return id;
+    },
+    [appearance, width, gap, inset, flowHeight],
+  );
 
   const endFlight = useCallback((id: number) => {
     setFlights((prev) => prev.filter((flight) => flight.id !== id));
+  }, []);
+
+  /** The ghost has nearly landed: the thumbnail may start to fade in. */
+  const revealFlight = useCallback((id: number) => {
+    setFlights((prev) =>
+      prev.map((flight) => (flight.id === id ? { ...flight, revealed: true } : flight)),
+    );
   }, []);
 
   /** The page the strip is showing, written only when it changes page. */
@@ -481,9 +522,11 @@ export function BookStage({
         } else {
           pendingEnter.current = true;
         }
+        setFlightTick((tick) => tick + 1);
       } else if ((anchor > prev) !== nextSide) {
         pendingOldThumb.current = thumbRect() ?? lastThumb.current;
         pendingFlip.current = true;
+        setFlightTick((tick) => tick + 1);
       }
       lastSide.current = nextSide;
     }
@@ -497,12 +540,17 @@ export function BookStage({
   // it, so the eye joins them into one arc.
   useLayoutEffect(() => {
     if (!mobile || !chrome) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      pendingEnter.current = false;
+      pendingFlip.current = false;
+      pendingOldThumb.current = null;
+      return;
+    }
     if (pendingEnter.current) {
       pendingEnter.current = false;
       const from = anchorCardRect();
       const to = thumbRect();
-      if (to) addFlight(from, to);
+      if (to) addFlight(from, to, "into");
     }
     if (pendingFlip.current) {
       pendingFlip.current = false;
@@ -513,10 +561,10 @@ export function BookStage({
       // A crossing replaces the flights still in the air: rapid flips should not
       // stack full-page renders on top of one another.
       setFlights([]);
-      if (old) addFlight(old, origin);
-      if (next) addFlight(origin, next);
+      if (old) addFlight(old, origin, "none");
+      if (next) addFlight(origin, next, "into");
     }
-  }, [callout, mobile, chrome, anchorCardRect, thumbRect, addFlight]);
+  }, [flightTick, mobile, chrome, anchorCardRect, thumbRect, addFlight]);
 
   // At rest the strip shows the committed page. A drag or a scrub moves the
   // view ahead of it until the release catches it up.
@@ -552,11 +600,17 @@ export function BookStage({
   }, [page, width, gap, scaleTarget, filmShift, snap, settle, centre]);
 
   // The page the reader was on when the filmstrip opened. Only on the open, not
-  // on every page while it is open.
-  // The page the reader was on when the filmstrip opened. Only on the open, not
   // on every page while it is open. A layout effect, so the first paint after
   // the chrome opens already reads the new anchor and view.
   useLayoutEffect(() => {
+    // Opening and closing both start the callout fresh. This runs before the
+    // anchor is set, so the `setView` below cannot queue a flight that this
+    // reset would then throw away.
+    pendingEnter.current = false;
+    pendingFlip.current = false;
+    pendingOldThumb.current = null;
+    lastSide.current = null;
+    lastThumb.current = null;
     if (mobile && chrome) {
       const anchor = currentPage.current;
       filmAnchorRef.current = anchor;
@@ -565,12 +619,8 @@ export function BookStage({
       // anchor even if the last open left it elsewhere.
       setView(anchor);
     }
-    // Opening and closing both start the callout fresh.
     pendingEnter.current = false;
     pendingFlip.current = false;
-    pendingOldThumb.current = null;
-    lastSide.current = null;
-    lastThumb.current = null;
     setCallout("none");
     setFlights([]);
     setReturning(false);
@@ -607,7 +657,7 @@ export function BookStage({
       setReturning(false);
       return;
     }
-    returnFlight.current = addFlight(from, anchorCardRect());
+    returnFlight.current = addFlight(from, anchorCardRect(), "out");
   }
 
   function backToAnchor() {
@@ -805,8 +855,6 @@ export function BookStage({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [turn]);
 
-
-
   // In focus mode even the page-turn arrows are off the page, and the edge they
   // live on is what brings one back. Reach for the left and the left arrow is
   // there; reach for the right and it is the right one.
@@ -868,6 +916,7 @@ export function BookStage({
     return at;
   }, [starts, filmAnchor]);
   const anchorPage = Math.max(0, filmAnchor - (starts[anchorChapter] ?? 0));
+  anchorPageRef.current = anchorPage;
   const anchorText = useMemo(() => {
     const section = sections[anchorChapter];
     return section ? sliceLines(markdown, section.startLine, section.endLine) : "";
@@ -892,6 +941,13 @@ export function BookStage({
   // it stays for the hand-off while the page is on its way back. At rest there
   // is nowhere to return to, so it is gone.
   const showBackTo = callout !== "none" || returning;
+  // The miniature is empty while a page is flying into it and fades in as the
+  // ghost lands; on the return press it fades away as the page grows out of it.
+  const thumbState: ThumbState = flights.some((f) => f.thumb === "into" && !f.revealed)
+    ? "hidden"
+    : flights.some((f) => f.thumb === "out")
+      ? "leaving"
+      : "shown";
 
   useEffect(() => {
     onProgress?.(percent);
@@ -1050,6 +1106,7 @@ export function BookStage({
                 ahead={anchorAhead}
                 bottom={footerHeight || 116}
                 thumbRef={setThumb}
+                thumbState={thumbState}
                 onClick={backToAnchor}
               >
                 {anchorContent}
@@ -1058,20 +1115,33 @@ export function BookStage({
           </AnimatePresence>
         ) : null}
 
-        {flights.map((flight) => (
-          <PageFlight
-            key={flight.id}
-            from={flight.from}
-            to={flight.to}
-            onDone={() => {
-              endFlight(flight.id);
-              if (returnFlight.current === flight.id) {
-                returnFlight.current = null;
-                setReturning(false);
-              }
-            }}
-          />
-        ))}
+        {/* The flights live in a layer the size of the reading viewport and clip
+            to it, so a ghost starts on the page's own card and can never draw
+            beyond the page area. Its coordinates are the viewport's. */}
+        {flights.length > 0 ? (
+          <div aria-hidden className="pointer-events-none absolute inset-0 z-40 overflow-hidden">
+            {flights.map((flight) => (
+              <PageFlight
+                key={flight.id}
+                page={flight.page}
+                column={flight.column}
+                contentScale={flight.contentScale}
+                from={flight.from}
+                to={flight.to}
+                onReveal={flight.thumb === "into" ? () => revealFlight(flight.id) : undefined}
+                onDone={() => {
+                  endFlight(flight.id);
+                  if (returnFlight.current === flight.id) {
+                    returnFlight.current = null;
+                    setReturning(false);
+                  }
+                }}
+              >
+                {anchorContent}
+              </PageFlight>
+            ))}
+          </div>
+        ) : null}
       </motion.div>
 
       {mobile ? (

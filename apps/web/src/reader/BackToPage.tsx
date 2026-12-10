@@ -17,6 +17,16 @@ const FRAME = 3;
 /** The crop is a page's proportion, not a full column. */
 const CROP_RATIO = 0.95;
 
+/**
+ * What the miniature is doing:
+ * - "shown": the page is in the thumbnail. Coming from "hidden" it fades in.
+ * - "hidden": the page is in flight toward the thumbnail, so the slot is empty.
+ *   This applies at once, with no fade, so the page is never seen to be in two
+ *   places.
+ * - "leaving": the page is growing out of the thumbnail, so the slot fades away.
+ */
+export type ThumbState = "shown" | "hidden" | "leaving";
+
 export interface BackToPageProps {
   page: PageGeometry;
   /** Which column of the flow the anchor page sits in. */
@@ -29,6 +39,7 @@ export interface BackToPageProps {
   bottom: number;
   children: ReactNode;
   thumbRef?: Ref<HTMLDivElement>;
+  thumbState?: ThumbState;
   onClick: () => void;
 }
 
@@ -48,6 +59,7 @@ export function BackToPage({
   bottom,
   children,
   thumbRef,
+  thumbState = "shown",
   onClick,
 }: BackToPageProps) {
   const cardWidth = page.width + page.inset * 2;
@@ -81,15 +93,27 @@ export function BackToPage({
         )}
       />
       <div className="relative overflow-hidden rounded-[2px] bg-background">
+        {/* The box always lays out, so a flight has a target to measure. Only the
+            page inside it comes and goes, and it stays mounted so it never
+            re-parses mid-gesture. */}
         <div ref={thumbRef} aria-hidden className="relative overflow-hidden" style={{ height }}>
-          {scale > 0 ? (
-            <PagePreview page={page} scale={scale} column={column}>
-              {children}
-            </PagePreview>
-          ) : null}
-          {/* The page is cropped by the card's edge, so the last line fades into
-              the paper rather than being cut through its letters. */}
-          <span className="pointer-events-none absolute inset-x-0 bottom-0 h-3 bg-gradient-to-t from-background to-transparent" />
+          <div
+            className={cn(
+              "h-full w-full",
+              thumbState === "hidden" && "opacity-0",
+              thumbState === "shown" && "opacity-100 transition-opacity duration-200 ease-out",
+              thumbState === "leaving" && "opacity-0 transition-opacity duration-150 ease-out",
+            )}
+          >
+            {scale > 0 ? (
+              <PagePreview page={page} scale={scale} column={column}>
+                {children}
+              </PagePreview>
+            ) : null}
+            {/* The page is cropped by the card's edge, so the last line fades into
+                the paper rather than being cut through its letters. */}
+            <span className="pointer-events-none absolute inset-x-0 bottom-0 h-3 bg-gradient-to-t from-background to-transparent" />
+          </div>
         </div>
         <div className="border-t border-foreground/10 px-2 py-1.5 text-center font-sans">
           <span className="block text-xs leading-none text-muted-foreground">Back to</span>
