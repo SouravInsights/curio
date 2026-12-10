@@ -1,8 +1,6 @@
 "use client";
 
 import { motion } from "motion/react";
-import type { ReactNode } from "react";
-import { PagePreview, type PageGeometry } from "./PagePreview";
 
 /** A rectangle in the reader viewport's coordinates. */
 export interface Rect {
@@ -12,77 +10,57 @@ export interface Rect {
   height: number;
 }
 
-/** One page in flight: the strip card and a callout thumbnail, the same object. */
+/** One page in flight: a flat card moving between the strip and a thumbnail. */
 export interface FlightState {
   id: number;
-  page: PageGeometry;
-  /** Which column of the flow the anchor page sits in. */
-  column: number;
-  /** How much the page is drawn down inside the flight. */
-  contentScale: number;
   from: Rect;
   to: Rect;
 }
 
 export interface PageFlightProps {
-  page: PageGeometry;
-  column: number;
-  contentScale: number;
   from: Rect;
   to: Rect;
-  children: ReactNode;
   onDone: () => void;
 }
 
 /**
- * A page moving between its place in the strip and a callout thumbnail.
+ * A faint card crossing between the strip and a callout thumbnail.
  *
- * The page is drawn once at `contentScale` and the whole box is transformed to
- * the start and end rectangles, so the shrink into a thumbnail and the growth
- * back out of it are the same object in two states. The height is animated too,
- * so the page is cropped to the thumbnail as it lands and uncropped as it
- * leaves. Both directions use the same path, which is what makes the pair read
- * as one motion when a side flip overlaps them.
+ * It is a tint, not a page: at 8% it reads as the page moving without drawing a
+ * single glyph. A scrub can mount two of these on a side flip, and a whole
+ * chapter of DOM per flight is the most expensive thing a fast scrub does. The
+ * box keeps the transform path, so the shrink into a thumbnail and the growth
+ * back out of it still read as one object.
  */
-export function PageFlight({
-  page,
-  column,
-  contentScale,
-  from,
-  to,
-  children,
-  onDone,
-}: PageFlightProps) {
-  const naturalWidth = (page.width + page.inset * 2) * contentScale;
-  const naturalHeight = page.flowHeight * contentScale;
-  const scale0 = naturalWidth > 0 ? from.width / naturalWidth : 1;
-  const scale1 = naturalWidth > 0 ? to.width / naturalWidth : 1;
-  const height0 = scale0 > 0 ? from.height / scale0 : naturalHeight;
-  const height1 = scale1 > 0 ? to.height / scale1 : naturalHeight;
+export function PageFlight({ from, to, onDone }: PageFlightProps) {
+  const scale = from.width > 0 ? to.width / from.width : 1;
+  const height = scale > 0 ? to.height / scale : from.height;
 
   return (
     <motion.div
       aria-hidden
-      className="pointer-events-none absolute z-40 overflow-hidden rounded-[2px] bg-background"
+      className="pointer-events-none absolute z-40 rounded-[2px] bg-foreground"
       style={{
         left: from.left,
         top: from.top,
-        width: naturalWidth,
-        height: height0,
+        width: from.width,
+        height: from.height,
         transformOrigin: "0 0",
-        boxShadow: "inset 0 0 0 1px var(--page-edge)",
       }}
-      initial={{ x: 0, y: 0, scale: scale0, height: height0 }}
-      animate={{ x: to.left - from.left, y: to.top - from.top, scale: scale1, height: height1 }}
-      transition={{ duration: 0.34, ease: [0.4, 0, 0.2, 1] }}
+      initial={{ x: 0, y: 0, scale: 1, height: from.height, opacity: 0 }}
+      animate={{
+        x: to.left - from.left,
+        y: to.top - from.top,
+        scale,
+        height,
+        opacity: [0, 0.08, 0.08, 0],
+      }}
+      transition={{
+        duration: 0.34,
+        ease: [0.4, 0, 0.2, 1],
+        opacity: { duration: 0.34, times: [0, 0.2, 0.65, 1], ease: "linear" },
+      }}
       onAnimationComplete={onDone}
-    >
-      <PagePreview page={page} scale={contentScale} column={column}>
-        {children}
-      </PagePreview>
-      {/* The same fade the callout's miniature has, so the page's crop does not
-          change as it lands. */}
-      <span className="pointer-events-none absolute inset-x-0 bottom-0 h-3 bg-gradient-to-t from-background to-transparent" />
-    </motion.div>
+    />
   );
 }

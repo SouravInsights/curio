@@ -164,9 +164,6 @@ export function BookStage({
   // The flight that is handing the page back, so its landing can put the
   // callout away once the card has arrived.
   const returnFlight = useRef<number | null>(null);
-  // The anchor's column within its chapter, for the flights. It is computed
-  // after the render, so the ref carries it to the flight effects.
-  const anchorPageRef = useRef(0);
   // The page is on its way back: the callout stays up to hand it off, then goes.
   const [returning, setReturning] = useState(false);
 
@@ -454,19 +451,9 @@ export function BookStage({
 
   const addFlight = useCallback((from: Rect, to: Rect) => {
     const id = ++flightId.current;
-    setFlights((prev) => [
-      ...prev,
-      {
-        id,
-        page: { appearance, width, gap, inset, flowHeight },
-        column: anchorPageRef.current,
-        contentScale: FILMSTRIP_SCALE,
-        from,
-        to,
-      },
-    ]);
+    setFlights((prev) => [...prev, { id, from, to }]);
     return id;
-  }, [appearance, width, gap, inset, flowHeight]);
+  }, []);
 
   const endFlight = useCallback((id: number) => {
     setFlights((prev) => prev.filter((flight) => flight.id !== id));
@@ -867,7 +854,6 @@ export function BookStage({
     return at;
   }, [starts, filmAnchor]);
   const anchorPage = Math.max(0, filmAnchor - (starts[anchorChapter] ?? 0));
-  anchorPageRef.current = anchorPage;
   const anchorText = useMemo(() => {
     const section = sections[anchorChapter];
     return section ? sliceLines(markdown, section.startLine, section.endLine) : "";
@@ -887,10 +873,6 @@ export function BookStage({
   // it stays for the hand-off while the page is on its way back. At rest there
   // is nowhere to return to, so it is gone.
   const showBackTo = viewPage !== filmAnchor || returning;
-  // The miniature stays empty while a page is flying into it, so the destination
-  // is not shown before the page arrives. A side flip hides both slots, since
-  // the two flights are the only pages in motion.
-  const thumbHidden = flights.length > 0;
 
   useEffect(() => {
     onProgress?.(percent);
@@ -1049,7 +1031,6 @@ export function BookStage({
                 ahead={anchorAhead}
                 bottom={footerHeight || 116}
                 thumbRef={setThumb}
-                thumbHidden={thumbHidden}
                 onClick={backToAnchor}
               >
                 {anchorContent}
@@ -1061,9 +1042,6 @@ export function BookStage({
         {flights.map((flight) => (
           <PageFlight
             key={flight.id}
-            page={flight.page}
-            column={flight.column}
-            contentScale={flight.contentScale}
             from={flight.from}
             to={flight.to}
             onDone={() => {
@@ -1073,9 +1051,7 @@ export function BookStage({
                 setReturning(false);
               }
             }}
-          >
-            {anchorContent}
-          </PageFlight>
+          />
         ))}
       </motion.div>
 

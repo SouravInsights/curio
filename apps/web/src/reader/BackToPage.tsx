@@ -29,9 +29,6 @@ export interface BackToPageProps {
   bottom: number;
   children: ReactNode;
   thumbRef?: Ref<HTMLDivElement>;
-  /** The page is in flight into this thumbnail, so the slot stays empty until
-   *  it lands. The box still lays out, so the flight has a target to measure. */
-  thumbHidden?: boolean;
   onClick: () => void;
 }
 
@@ -51,7 +48,6 @@ export function BackToPage({
   bottom,
   children,
   thumbRef,
-  thumbHidden = false,
   onClick,
 }: BackToPageProps) {
   const cardWidth = page.width + page.inset * 2;
@@ -85,13 +81,8 @@ export function BackToPage({
         )}
       />
       <div className="relative overflow-hidden rounded-[2px] bg-background">
-        <div
-          ref={thumbRef}
-          aria-hidden
-          className={cn("relative overflow-hidden", thumbHidden && "opacity-0")}
-          style={{ height }}
-        >
-          {scale > 0 && !thumbHidden ? (
+        <div ref={thumbRef} aria-hidden className="relative overflow-hidden" style={{ height }}>
+          {scale > 0 ? (
             <PagePreview page={page} scale={scale} column={column}>
               {children}
             </PagePreview>
