@@ -195,37 +195,72 @@ bars, off the screen until asked for.
 - **The turn follows the finger.** While the page is down it is the finger:
   the strip moves 1:1 on the locked horizontal axis, a vertical pull is left
   alone, and the first and last pages pull against a rubber band instead of
-  stopping dead. A drag through three pages lands three pages away. On release
-  a spring, seeded with the throw's velocity, projects where the page would
-  coast and settles on that page; grabbing it mid-settle catches it there.
+  stopping dead.
+- **The throw carries.** On release the strip coasts, and how far depends on how
+  fast the finger was going. The distance is the release speed times a short
+  coasting time, multiplied up as the throw gets harder: a slow drag lands on
+  the nearest page, a light flick turns a page or two, a hard throw runs through
+  many (never more than 40 from where it began). A spring, seeded with the
+  finger's own speed, carries it there, and it gets softer the harder the
+  throw, so the strip coasts and then eases onto its page rather than being
+  pulled onto it. It never stops dead. Grabbing it mid-settle catches it where
+  it is. Browsers do not report how hard a finger presses, so speed is the
+  measure of intent.
+- **The view follows the strip.** The page under the centre is tracked as the
+  strip moves, including through a coast, and it is a ref, not state: a scrub
+  crosses many pages and the stage does not render for any of them. Only the
+  callout reacts to it, and it owns its own state.
 - **The scrubber.** The bottom bar carries the chapter, the page count and the
   slider for a book; for an article it is a read-out of how far down the piece
   the reader is. The scroll is the article's control. A book's slider is a
-  44px-tall native range: its thumb can be caught, its value is a fractional
-  page, and the strip follows it between pages while the footer count is
-  written straight to the DOM. Release snaps to the nearest page with the same
-  spring.
+  44px-tall native range, uncontrolled so a render never resets the thumb under
+  the finger: its thumb can be caught, its value is a fractional page, and the
+  strip follows it between pages while the footer count is written straight to
+  the DOM. Release snaps to the nearest page with a spring that carries on from
+  the thumb's own speed.
 - **The page is a page.** On a phone the paper runs past the text column by the
   margin setting (capped at 6% a side) and keeps its own top and bottom air, so
   type never touches the paper's edge. Two pages are separated by a gutter of
   canvas, and their edges carry a hairline so each reads as a sheet.
+- **The ring.** The page being read carries a ring. The ring is the last page
+  read: the page the filmstrip opened on. Scrubbing, dragging and throwing
+  browse; they do not move it. It moves only when the filmstrip is opened on a
+  new page.
 - **Back to where you were.** Moving off the page the filmstrip opened on raises
-  a callout in the bottom corner, from the first frame that leaves it. It holds
-  a live miniature of the anchor page, rendered from its own chapter at the real
-  column width and scaled to fit, and the label names the number. The callout
-  takes the side the anchor lies on and its pointer faces that way, so the
-  direction is read before the number. The page being read carries a ring, and
-  the ring is the last page read, not the page under the centre: scrubbing
-  browses, it does not move the ring. On the frame the reader leaves the anchor,
-  the full-size page shrinks out of the strip and lands as the callout's
-  thumbnail. Crossing the anchor does not slide the callout across: the outgoing
-  thumbnail collapses back into the anchor page while the incoming one grows out
-  of it, the two flights sharing one source, so the hand-off reads as one arc.
-  At rest there is nowhere to return to, so the callout is gone. Pressing it
-  springs the strip to the anchor, then the thumbnail grows back out into the
-  full-size card, the exact inverse of the shrink into it: the page and its
-  miniature are one object. A book opens on the page the reader left off on; the
-  stored position is a percent, so that is the page it rounds to.
+  a callout in the bottom corner. It is a small page on an ink matte: a live
+  miniature of the anchor page, rendered from its own chapter at the real column
+  width and scaled to fit, with the number labelled beneath, and the reading
+  ring around the paper and the label together. It takes the side the anchor
+  lies on and its pointer faces that way, so the direction is read before the
+  number. At rest there is nowhere to return to, so the callout is gone.
+  - *The page lifts off.* The moment the view leaves the anchor, the page card
+    lifts off the strip as a **ghost**: a translucent copy, about half opaque,
+    with the type showing through, wearing the ring at a constant on-screen
+    thickness as it shrinks. It starts exactly on the card, flies to the corner
+    in about 0.3s on a decelerating curve, and is clipped to the reading area, so
+    it never draws beyond the page. The strip card is not touched.
+  - *The card appears around it.* No empty card waits for the page. The callout
+    is not on screen while the ghost is in flight; it fades in (120ms) as the
+    ghost lands, about 60% of the way through, and the ghost fades out into it.
+  - *Crossing the anchor.* The callout does not slide across. The outgoing card
+    fades out at once and one ghost flies from its thumbnail, touches the anchor
+    page's card and lands where the incoming card appears (about 0.4s), so the
+    hand-off reads as one arc.
+  - *Coming back.* Returning to the anchor, by pressing the callout or by
+    scrubbing back to it, lifts the callout off as the ghost, which grows out of
+    its thumbnail and flies to the page card while the strip is still scrolling
+    that card into place. The ghost follows the card's live position every frame
+    and lands on it, rather than flying to where it was. The callout fades out as
+    the ghost takes off. Pressing also springs the strip to the anchor, at the
+    same time. If the callout had not yet made it on screen when the reader
+    comes back, the flight in the air is simply cancelled.
+  - *Built once.* Both callouts and the ghost are mounted once, a moment after the
+    filmstrip opens (staggered, because the chapter inside each is parsed once),
+    and are only faded and flown afterwards. A flight never mounts a chapter, and
+    a scrub across the anchor re-renders the callout and nothing else. With
+    reduced motion there are no flights: the callout simply appears and goes.
+  - A book opens on the page the reader left off on; the stored position is a
+    percent, so that is the page it rounds to.
 
 ## Primitives
 
