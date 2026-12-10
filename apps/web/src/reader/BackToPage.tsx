@@ -2,6 +2,7 @@ import { memo } from "react";
 import type { ReactNode, Ref } from "react";
 import { cn } from "@curio/ui/lib/utils";
 import { PagePreview, type PageGeometry } from "./PagePreview";
+import { RING_COLOR } from "./PageFlight";
 
 /**
  * The return card. Small enough to stay out of the reading, wide enough that
@@ -16,15 +17,11 @@ const WIDTH_MAX = 104;
 const FRAME = 3;
 /** The crop is a page's proportion, not a full column. */
 const CROP_RATIO = 0.95;
-
-/**
- * What the miniature is doing:
- * - "shown": the page is in the thumbnail. Coming from "hidden" it fades in.
- * - "hidden": the page is in flight toward the thumbnail, so the slot is empty.
- *   This applies at once, with no fade, so the page is never seen in two places.
- * - "leaving": the page is growing out of the thumbnail, so the slot fades away.
- */
-export type ThumbState = "shown" | "hidden" | "leaving";
+/** The ring around the paper, in pixels. */
+const RING_PX = 2;
+/** How long the card takes to appear as the ghost lands, and to go as it leaves. */
+const FADE_IN_MS = 120;
+const FADE_OUT_MS = 90;
 
 export interface BackToPageProps {
   page: PageGeometry;
@@ -34,18 +31,17 @@ export interface BackToPageProps {
   pageNumber: number;
   /** Whether the anchor page lies ahead of the page in view. Fixes the side. */
   ahead: boolean;
-  /** Whether the callout is up. It stays mounted either way. */
+  /** Whether the card is up. It stays mounted either way. */
   shown: boolean;
   /** Distance from the viewport's bottom edge, in pixels. */
   bottom: number;
   children: ReactNode;
   thumbRef?: Ref<HTMLDivElement>;
-  thumbState?: ThumbState;
   onClick: () => void;
 }
 
 /**
- * The page inside the miniature. Held apart so that a callout coming and going
+ * The page inside the miniature. Held apart so that a card coming and going
  * never re-renders it: the chapter inside is the expensive part.
  */
 const Miniature = memo(function Miniature({
@@ -69,13 +65,14 @@ const Miniature = memo(function Miniature({
 /**
  * The way back to the page the filmstrip opened on.
  *
- * A small framed page, its number, and a pointer toward the side it lies on, so
- * the direction is read before the words. The miniature is the anchor page
- * cropped to a page's proportion: enough to know it at a glance, not a second
- * reading column, and never the page you are on — so it carries no reading ring.
+ * A small framed page wearing the reading ring, its number, and a pointer
+ * toward the side it lies on, so the direction is read before the words. The
+ * miniature is the anchor page cropped to a page's proportion: enough to know it
+ * at a glance, not a second reading column, and never the page you are on.
  *
- * One of these sits on each side and stays mounted while the filmstrip is open;
- * a side flip is one fading out and the other fading in, not a remount.
+ * One of these sits on each side and stays mounted while the filmstrip is open.
+ * It is not on screen while the page is in flight: the ghost lands, and the card
+ * appears around it.
  */
 export const BackToPage = memo(function BackToPage({
   page,
@@ -86,7 +83,6 @@ export const BackToPage = memo(function BackToPage({
   bottom,
   children,
   thumbRef,
-  thumbState = "shown",
   onClick,
 }: BackToPageProps) {
   const cardWidth = page.width + page.inset * 2;
@@ -104,11 +100,11 @@ export const BackToPage = memo(function BackToPage({
         width,
         ...(ahead ? { right: "0.75rem" } : { left: "0.75rem" }),
         bottom: `calc(${bottom}px + 0.75rem)`,
+        transition: reduced ? "none" : `opacity ${shown ? FADE_IN_MS : FADE_OUT_MS}ms ease-out`,
       }}
       className={cn(
         "absolute z-30 select-none rounded-[5px] bg-foreground p-[3px] shadow-float",
         shown ? "opacity-100" : "pointer-events-none opacity-0",
-        !reduced && "transition-opacity duration-150 ease-out",
       )}
     >
       {/* The pointer is the matte continuing past the card. It is drawn before
@@ -121,26 +117,16 @@ export const BackToPage = memo(function BackToPage({
         )}
       />
       <div className="relative overflow-hidden rounded-[2px] bg-background">
-        {/* The box always lays out, so a flight has a target to measure. Only the
-            page inside it comes and goes, and it stays mounted. */}
+        {/* The box always lays out, so a flight has a target to measure. */}
         <div ref={thumbRef} aria-hidden className="relative overflow-hidden" style={{ height }}>
-          <div
-            className={cn(
-              "h-full w-full",
-              thumbState === "hidden" && "opacity-0",
-              thumbState === "shown" && "opacity-100 transition-opacity duration-200 ease-out",
-              thumbState === "leaving" && "opacity-0 transition-opacity duration-150 ease-out",
-            )}
-          >
-            {scale > 0 ? (
-              <Miniature page={page} scale={scale} column={column}>
-                {children}
-              </Miniature>
-            ) : null}
-            {/* The page is cropped by the card's edge, so the last line fades into
-                the paper rather than being cut through its letters. */}
-            <span className="pointer-events-none absolute inset-x-0 bottom-0 h-3 bg-gradient-to-t from-background to-transparent" />
-          </div>
+          {scale > 0 ? (
+            <Miniature page={page} scale={scale} column={column}>
+              {children}
+            </Miniature>
+          ) : null}
+          {/* The page is cropped by the card's edge, so the last line fades into
+              the paper rather than being cut through its letters. */}
+          <span className="pointer-events-none absolute inset-x-0 bottom-0 h-3 bg-gradient-to-t from-background to-transparent" />
         </div>
         <div className="border-t border-foreground/10 px-2 py-1.5 text-center font-sans">
           <span className="block text-xs leading-none text-muted-foreground">Back to</span>
@@ -148,6 +134,13 @@ export const BackToPage = memo(function BackToPage({
             {pageNumber}
           </span>
         </div>
+        {/* The reading ring, around the page and its label together, the way the
+            ghost that landed in it wore it. */}
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-0 rounded-[2px]"
+          style={{ boxShadow: `inset 0 0 0 ${RING_PX}px ${RING_COLOR}` }}
+        />
       </div>
       {/* The miniature is block content, which cannot sit in a button, so the
           button is a transparent layer over the whole card. */}

@@ -2,7 +2,7 @@
 
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
-import { BackToPage, type ThumbState } from "./BackToPage";
+import { BackToPage } from "./BackToPage";
 import { PageGhost, type GhostHandle, type Rect } from "./PageFlight";
 import type { PageGeometry } from "./PagePreview";
 
@@ -25,12 +25,9 @@ export interface GuideHandle {
   close(): void;
   /** The page under the centre changed. Called as the strip moves. */
   view(page: number): void;
-  /** The return press: keep the callout up while the strip springs home. */
-  holdForReturn(): void;
-  /** The strip is home: the thumbnail grows back out into the page card. */
-  land(): void;
-  /** A grab took over from the return. */
-  cancelReturn(): void;
+  /** The return press: the card lifts off and flies to the page as the strip
+   *  scrolls back to it. */
+  returnHome(): void;
 }
 
 export interface FilmstripGuideProps {
@@ -44,7 +41,8 @@ export interface FilmstripGuideProps {
   contentScale: number;
   bottom: number;
   viewportRef: RefObject<HTMLElement | null>;
-  /** The anchor page's card in the viewport's coordinates, right now. */
+  /** The anchor page's card in the viewport's coordinates, right now. It is read
+   *  every frame of a return, so it follows the strip as it scrolls. */
   getAnchorRect: () => Rect;
   onReturn: () => void;
   /** The anchor's chapter, parsed once by the stage. */
@@ -52,11 +50,19 @@ export interface FilmstripGuideProps {
 }
 
 /**
- * The "Back to" callouts and the page that flies into them.
+ * The "Back to" cards and the page that flies between them and the strip.
+ *
+ * What Kindle does, and this follows:
+ * - Scrubbing away: the page card lifts off as a translucent ghost wearing the
+ *   ring, shrinks into the corner, and the card appears around it as it lands.
+ *   No empty card is ever seen waiting.
+ * - Coming back, by scrubbing or by pressing the card: the card goes as the
+ *   ghost, which grows out of it and flies to the page card while the strip is
+ *   still scrolling it into place.
  *
  * It owns its own state, so a scrub that crosses the anchor re-renders this and
- * nothing else. Both callouts and the ghost are mounted once, a moment after
- * the filmstrip opens, and are only faded and flown afterwards: the scroll never
+ * nothing else. Both cards and the ghost are mounted once, a moment after the
+ * filmstrip opens, and are only faded and flown afterwards: the scroll never
  * waits for a chapter to be laid out.
  */
 export const FilmstripGuide = forwardRef<GuideHandle, FilmstripGuideProps>(function FilmstripGuide(
@@ -64,21 +70,20 @@ export const FilmstripGuide = forwardRef<GuideHandle, FilmstripGuideProps>(funct
   ref,
 ) {
   const [stage, setStage] = useState(0);
-  const [side, setSide] = useState<Shown>("none");
-  const [thumbs, setThumbs] = useState<Record<Placed, ThumbState>>({
-    ahead: "shown",
-    behind: "shown",
-  });
+  /** Which card is on screen. It lags the side the view is on by the flight. */
+  const [lit, setLit] = useState<Shown>("none");
 
   const stageRef = useRef(0);
   const anchor = useRef<number | null>(null);
   const viewing = useRef(0);
-  /** The side the reader sees. */
+  /** The side the view is on, whether or not its card is up yet. */
   const shown = useRef<Shown>("none");
-  /** The side the callout last left, and when, for a crossing through the anchor. */
+  const litRef = useRef<Shown>("none");
+  /** Bumped by every change of plan, so a flight's late callbacks can tell. */
+  const token = useRef(0);
+  /** The side the card last left, and when, for a crossing through the anchor. */
   const lastSide = useRef<Placed | null>(null);
   const hiddenAt = useRef(0);
-  const returning = useRef(false);
   const ghost = useRef<GhostHandle>(null);
   const thumbEls = useRef<Record<Placed, HTMLDivElement | null>>({ ahead: null, behind: null });
   const anchorRect = useRef(getAnchorRect);
@@ -89,6 +94,11 @@ export const FilmstripGuide = forwardRef<GuideHandle, FilmstripGuideProps>(funct
   }, []);
   const behindRef = useCallback((el: HTMLDivElement | null) => {
     thumbEls.current.behind = el;
+  }, []);
+
+  const light = useCallback((next: Shown) => {
+    litRef.current = next;
+    setLit(next);
   }, []);
 
   // Mount the parts a little after the filmstrip opens, one at a time.
@@ -119,18 +129,13 @@ export const FilmstripGuide = forwardRef<GuideHandle, FilmstripGuideProps>(funct
     [viewportRef],
   );
 
-  const setThumb = useCallback((placed: Placed, state: ThumbState) => {
-    setThumbs((prev) => (prev[placed] === state ? prev : { ...prev, [placed]: state }));
-  }, []);
-
   const reset = useCallback(() => {
+    token.current++;
     ghost.current?.stop();
-    returning.current = false;
     shown.current = "none";
     lastSide.current = null;
-    setSide("none");
-    setThumbs({ ahead: "shown", behind: "shown" });
-  }, []);
+    light("none");
+  }, [light]);
 
   const open = useCallback(
     (page: number) => {
@@ -146,6 +151,27 @@ export const FilmstripGuide = forwardRef<GuideHandle, FilmstripGuideProps>(funct
     reset();
   }, [reset]);
 
+  /**
+   * The card goes and the page flies from it to the page card, which is still
+   * moving. If the card never made it on screen, the page was still on its way
+   * out, so the flight is simply cancelled.
+   */
+  const lift = useCallback(
+    (placed: Placed) => {
+      token.current++;
+      const wasUp = litRef.current === placed;
+      light("none");
+      if (!wasUp) {
+        ghost.current?.stop();
+        return;
+      }
+      if (reduced() || !ghost.current) return;
+      const from = thumbRect(placed);
+      if (from) ghost.current.chase(from, () => anchorRect.current());
+    },
+    [light, thumbRect],
+  );
+
   const view = useCallback(
     (next: number) => {
       const prev = viewing.current;
@@ -154,14 +180,15 @@ export const FilmstripGuide = forwardRef<GuideHandle, FilmstripGuideProps>(funct
       const at = anchor.current;
       if (at == null) return;
 
-      // Back on the anchor: there is nowhere to return to, so the callout goes,
-      // unless the page is being handed back and the callout is waiting for it.
+      // Back on the anchor: there is nowhere to return to, so the card lifts off
+      // and flies to the page it is for.
       if (next === at) {
-        if (!returning.current && shown.current !== "none") {
-          lastSide.current = shown.current;
+        const placed = shown.current;
+        if (placed !== "none") {
+          lastSide.current = placed;
           hiddenAt.current = performance.now();
           shown.current = "none";
-          setSide("none");
+          lift(placed);
         }
         return;
       }
@@ -184,13 +211,17 @@ export const FilmstripGuide = forwardRef<GuideHandle, FilmstripGuideProps>(funct
 
       shown.current = target;
       lastSide.current = target;
-      setSide(target);
+      const mine = ++token.current;
+      // The old card goes at once; the new one appears when the page lands.
+      light("none");
+      const lightUp = () => {
+        if (token.current === mine) light(target);
+      };
 
       if (reduced()) {
-        setThumb(target, "shown");
+        lightUp();
         return;
       }
-
       const into = thumbRect(target);
       if (!into || !ghost.current) {
         // Not mounted yet: mount everything now and skip this one flight.
@@ -198,7 +229,7 @@ export const FilmstripGuide = forwardRef<GuideHandle, FilmstripGuideProps>(funct
           stageRef.current = 3;
           setStage(3);
         }
-        setThumb(target, "shown");
+        lightUp();
         return;
       }
 
@@ -207,56 +238,20 @@ export const FilmstripGuide = forwardRef<GuideHandle, FilmstripGuideProps>(funct
       const origin = anchorRect.current();
       const old = dismissed ? thumbRect(dismissed) : null;
       const path = old ? [old, origin, into] : [origin, into];
-      setThumb(target, "hidden");
-      ghost.current.fly(path, { onReveal: () => setThumb(target, "shown") });
+      ghost.current.fly(path, { onReveal: lightUp });
     },
-    [setThumb, thumbRect],
+    [light, lift, thumbRect],
   );
 
-  const holdForReturn = useCallback(() => {
-    returning.current = true;
-  }, []);
-
-  const finishReturn = useCallback(() => {
-    returning.current = false;
+  const returnHome = useCallback(() => {
+    const placed = shown.current;
+    if (placed === "none") return;
     shown.current = "none";
     lastSide.current = null;
-    setSide("none");
-  }, []);
+    lift(placed);
+  }, [lift]);
 
-  const land = useCallback(() => {
-    if (!returning.current) return;
-    const placed = shown.current;
-    if (placed === "none" || reduced()) {
-      finishReturn();
-      return;
-    }
-    const from = thumbRect(placed);
-    if (!from || !ghost.current) {
-      finishReturn();
-      return;
-    }
-    setThumb(placed, "leaving");
-    ghost.current.fly([from, anchorRect.current()], { onDone: finishReturn });
-  }, [finishReturn, setThumb, thumbRect]);
-
-  const cancelReturn = useCallback(() => {
-    if (!returning.current) return;
-    returning.current = false;
-    ghost.current?.stop();
-    const placed = shown.current;
-    if (placed !== "none") setThumb(placed, "shown");
-    if (anchor.current != null && viewing.current === anchor.current) {
-      shown.current = "none";
-      setSide("none");
-    }
-  }, [setThumb]);
-
-  useImperativeHandle(
-    ref,
-    () => ({ open, close, view, holdForReturn, land, cancelReturn }),
-    [open, close, view, holdForReturn, land, cancelReturn],
-  );
+  useImperativeHandle(ref, () => ({ open, close, view, returnHome }), [open, close, view, returnHome]);
 
   if (!active) return null;
 
@@ -265,13 +260,12 @@ export const FilmstripGuide = forwardRef<GuideHandle, FilmstripGuideProps>(funct
       {stage >= 1 ? (
         <BackToPage
           ahead
-          shown={side === "ahead"}
+          shown={lit === "ahead"}
           page={geometry}
           column={column}
           pageNumber={pageNumber}
           bottom={bottom}
           thumbRef={aheadRef}
-          thumbState={thumbs.ahead}
           onClick={onReturn}
         >
           {children}
@@ -280,13 +274,12 @@ export const FilmstripGuide = forwardRef<GuideHandle, FilmstripGuideProps>(funct
       {stage >= 2 ? (
         <BackToPage
           ahead={false}
-          shown={side === "behind"}
+          shown={lit === "behind"}
           page={geometry}
           column={column}
           pageNumber={pageNumber}
           bottom={bottom}
           thumbRef={behindRef}
-          thumbState={thumbs.behind}
           onClick={onReturn}
         >
           {children}

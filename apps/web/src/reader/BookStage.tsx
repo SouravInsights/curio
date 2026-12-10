@@ -541,22 +541,18 @@ export function BookStage({
   function backToAnchor() {
     // The state has to move as well as the page, or the footer and the scrubber
     // would still name the page we just left. `settling` lets the spring own the
-    // motion instead of the sync effect snapping there. The page springs home,
-    // then the thumbnail grows back out into the card.
+    // motion instead of the sync effect snapping there. The card lifts off as the
+    // ghost at once and flies to the page card while the strip is still scrolling
+    // it into place, the way Kindle's does, rather than waiting for the spring.
     settling.current = true;
-    guideRef.current?.holdForReturn();
+    guideRef.current?.returnHome();
     setPage(filmAnchor);
-    settle(centre(filmAnchor, FILMSTRIP_SCALE), filmShift, FILMSTRIP_SCALE, 0, () =>
-      guideRef.current?.land(),
-    );
+    settle(centre(filmAnchor, FILMSTRIP_SCALE), filmShift, FILMSTRIP_SCALE);
   }
 
   function beginDrag() {
     if (!mobile) return;
     cancelAnimation();
-    // A grab mid-return takes over from the spring, so the callout stops waiting
-    // to hand the page off.
-    guideRef.current?.cancelReturn();
     dragX.current = tx.current;
     dragAxis.current = null;
     dragSelection.current = window.getSelection();
@@ -664,7 +660,6 @@ export function BookStage({
    */
   function beginScrub() {
     cancelAnimation();
-    guideRef.current?.cancelReturn();
     scrub.current = page;
     scrubMotion.current = { at: 0, x: tx.current, v: 0 };
     // The input captures the pointer on touch, but a release outside it or a

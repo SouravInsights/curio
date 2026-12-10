@@ -1,6 +1,6 @@
 "use client";
 
-import { animate, motion, useMotionValue } from "motion/react";
+import { animate, motion, useMotionValue, useTransform } from "motion/react";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from "react";
 import type { ReactNode } from "react";
 import { PagePreview, type PageGeometry } from "./PagePreview";
@@ -13,17 +13,34 @@ export interface Rect {
   height: number;
 }
 
-/** The ghost's strongest opacity. Felt more than seen. */
-const GHOST_PEAK = 0.16;
-const EASE = [0.4, 0, 0.2, 1] as const;
-/** A flight between two places, and one that passes through a third. */
-const DIRECT_SECONDS = 0.34;
-const THROUGH_SECONDS = 0.46;
-/** Where in the flight the thumbnail may start to fade in, as a share of it. */
-const REVEAL_AT = 0.7;
+/**
+ * The reading ring's colour, for the ghost and the callout's edge. Kindle draws
+ * the page it is flying with the same cyan ring the strip card has, so the
+ * ghost reads as that card lifting off. Set `--book-ring` to the colour
+ * `.book-page-ring` uses and the two will match.
+ */
+export const RING_COLOR = "var(--book-ring, #2aa5d8)";
+/** The ring's thickness on screen, in pixels, whatever the ghost's size. */
+const RING_PX = 2;
+
+/**
+ * The ghost's strongest opacity. Measured off Kindle's own flight: it is a
+ * clearly translucent page, not a faint tint, and the type shows through.
+ */
+const GHOST_PEAK = 0.5;
+/** Opacity over the flight: up fast, held, then handed to what it lands on. */
+const GHOST_OPACITY = [0, GHOST_PEAK, GHOST_PEAK, 0];
+const GHOST_TIMES = [0, 0.12, 0.7, 1];
+/** Decelerating: the page leaves quickly and eases onto its target. */
+const EASE = [0.33, 1, 0.68, 1] as const;
+const DIRECT_SECONDS = 0.3;
+/** A side flip passes through the page card on the way. */
+const THROUGH_SECONDS = 0.42;
+/** Where in the flight the thing it lands on may start to appear, as a share. */
+const REVEAL_AT = 0.62;
 
 export interface FlyOptions {
-  /** The ghost has nearly landed in a thumbnail. */
+  /** The ghost has nearly landed: whatever it lands in may start to appear. */
   onReveal?: () => void;
   /** The ghost has landed. */
   onDone?: () => void;
@@ -32,11 +49,17 @@ export interface FlyOptions {
 export interface GhostHandle {
   /**
    * Fly the page along `path`, one rectangle per stop. Two stops is a shrink
-   * into a thumbnail or a growth out of one; three is a side flip, where the
-   * page leaves one thumbnail, touches the strip card and lands in the other.
-   * A new flight replaces the one in the air.
+   * into a thumbnail; three is a side flip, where the page leaves one thumbnail,
+   * touches the strip card and lands in the other. A new flight replaces the
+   * one in the air.
    */
   fly(path: Rect[], options?: FlyOptions): void;
+  /**
+   * Fly the page to a target that is still moving. `to` is read every frame, so
+   * a page that grows out of a thumbnail lands on a strip card that is itself
+   * scrolling into place.
+   */
+  chase(from: Rect, to: () => Rect, options?: FlyOptions): void;
   stop(): void;
 }
 
@@ -49,8 +72,10 @@ export interface PageGhostProps {
   children: ReactNode;
 }
 
+const lerp = (a: number, b: number, p: number) => a + (b - a) * p;
+
 /**
- * The page as a faint ghost, moving between its place in the strip and a
+ * The page as a translucent ghost, moving between its place in the strip and a
  * callout thumbnail.
  *
  * It is mounted once and driven with motion values, never mounted per flight:
@@ -60,8 +85,7 @@ export interface PageGhostProps {
  * the same object in two states. The height is animated too, so the page is
  * cropped to the thumbnail as it lands and uncropped as it leaves.
  *
- * It has no paper and no edge: only the type is drawn, at low opacity, so it
- * reads as the page's impression rather than a second page.
+ * It wears the reading ring, kept the same thickness on screen as it shrinks.
  */
 export const PageGhost = forwardRef<GhostHandle, PageGhostProps>(function PageGhost(
   { page, column, contentScale, children },
@@ -72,6 +96,10 @@ export const PageGhost = forwardRef<GhostHandle, PageGhostProps>(function PageGh
   const scale = useMotionValue(1);
   const height = useMotionValue(0);
   const opacity = useMotionValue(0);
+  const ring = useTransform(
+    scale,
+    (s) => `inset 0 0 0 ${RING_PX / Math.max(s, 0.01)}px ${RING_COLOR}`,
+  );
 
   const naturalWidth = (page.width + page.inset * 2) * contentScale;
   const natural = useRef(naturalWidth);
@@ -88,6 +116,34 @@ export const PageGhost = forwardRef<GhostHandle, PageGhostProps>(function PageGh
     opacity.set(0);
   }, [opacity]);
 
+  const place = useCallback(
+    (rect: Rect) => {
+      const s = natural.current > 0 ? rect.width / natural.current : 1;
+      x.set(rect.left);
+      y.set(rect.top);
+      scale.set(s);
+      height.set(s > 0 ? rect.height / s : rect.height);
+    },
+    [x, y, scale, height],
+  );
+
+  const schedule = useCallback(
+    (seconds: number, options?: FlyOptions) => {
+      if (options?.onReveal) {
+        timers.current.push(setTimeout(options.onReveal, seconds * REVEAL_AT * 1000));
+      }
+      timers.current.push(
+        setTimeout(() => {
+          running.current = [];
+          timers.current = [];
+          opacity.set(0);
+          options?.onDone?.();
+        }, seconds * 1000 + 20),
+      );
+    },
+    [opacity],
+  );
+
   const fly = useCallback(
     (path: Rect[], options?: FlyOptions) => {
       stop();
@@ -102,10 +158,7 @@ export const PageGhost = forwardRef<GhostHandle, PageGhostProps>(function PageGh
       const times = path.map((_, i) => i / (path.length - 1));
       const seconds = path.length > 2 ? THROUGH_SECONDS : DIRECT_SECONDS;
 
-      x.set(path[0]!.left);
-      y.set(path[0]!.top);
-      scale.set(scales[0]!);
-      height.set(heights[0]!);
+      place(path[0]!);
       opacity.set(0);
 
       const move = { duration: seconds, ease: EASE, times };
@@ -114,28 +167,52 @@ export const PageGhost = forwardRef<GhostHandle, PageGhostProps>(function PageGh
         animate(y, path.map((rect) => rect.top), move),
         animate(scale, scales, move),
         animate(height, heights, move),
-        animate(opacity, [0, GHOST_PEAK, GHOST_PEAK, 0], {
+        animate(opacity, GHOST_OPACITY, {
           duration: seconds,
           ease: "linear",
-          times: [0, 0.2, 0.6, 1],
+          times: GHOST_TIMES,
         }),
       ];
-      if (options?.onReveal) {
-        timers.current.push(setTimeout(options.onReveal, seconds * REVEAL_AT * 1000));
-      }
-      timers.current.push(
-        setTimeout(() => {
-          running.current = [];
-          timers.current = [];
-          opacity.set(0);
-          options?.onDone?.();
-        }, seconds * 1000 + 20),
-      );
+      schedule(seconds, options);
     },
-    [stop, x, y, scale, height, opacity],
+    [stop, place, schedule, x, y, scale, height, opacity],
   );
 
-  useImperativeHandle(ref, () => ({ fly, stop }), [fly, stop]);
+  const chase = useCallback(
+    (from: Rect, to: () => Rect, options?: FlyOptions) => {
+      stop();
+      if (natural.current <= 0) {
+        options?.onReveal?.();
+        options?.onDone?.();
+        return;
+      }
+      const state = { p: 0 };
+      const apply = () => {
+        const target = to();
+        const p = state.p;
+        place({
+          left: lerp(from.left, target.left, p),
+          top: lerp(from.top, target.top, p),
+          width: lerp(from.width, target.width, p),
+          height: lerp(from.height, target.height, p),
+        });
+      };
+      apply();
+      opacity.set(0);
+      running.current = [
+        animate(state, { p: 1 }, { duration: DIRECT_SECONDS, ease: EASE, onUpdate: apply }),
+        animate(opacity, GHOST_OPACITY, {
+          duration: DIRECT_SECONDS,
+          ease: "linear",
+          times: GHOST_TIMES,
+        }),
+      ];
+      schedule(DIRECT_SECONDS, options);
+    },
+    [stop, place, schedule, opacity],
+  );
+
+  useImperativeHandle(ref, () => ({ fly, chase, stop }), [fly, chase, stop]);
   useEffect(() => stop, [stop]);
 
   return (
@@ -157,6 +234,11 @@ export const PageGhost = forwardRef<GhostHandle, PageGhostProps>(function PageGh
       <PagePreview page={page} scale={contentScale} column={column}>
         {children}
       </PagePreview>
+      {/* The ring over the paper, drawn last so the page never covers it. */}
+      <motion.span
+        className="pointer-events-none absolute inset-0 rounded-[2px]"
+        style={{ boxShadow: ring }}
+      />
     </motion.div>
   );
 });
