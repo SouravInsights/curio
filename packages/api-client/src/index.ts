@@ -30,6 +30,7 @@ import {
   type ReviewGrade,
   type ReviewStats,
   type SavedList,
+  type ShareLink,
   type SearchHit,
   type Suggestion,
   type SyncMutation,
@@ -242,6 +243,40 @@ export function createCurioApi(options: ApiClientOptions) {
             ...init,
           })
           .then((r) => r.data),
+
+      /** Mint a list's private link, or return the one it already has. */
+      share: (id: number, init?: ApiFetchInit) =>
+        client
+          .request<{ data: ShareLink }>(`/api/v1/lists/${id}/share`, { method: "POST", ...init })
+          .then((r) => r.data),
+
+      /** Revoke a list's private link. The list and its public address stay. */
+      unshare: (id: number, init?: ApiFetchInit) =>
+        client
+          .request<{ data: { ok: boolean } }>(`/api/v1/lists/${id}/share`, {
+            method: "DELETE",
+            ...init,
+          })
+          .then((r) => r.data),
+
+      /** One privately shared list, by its token. Public: the token is the key. */
+      getShared: (token: string, init?: ApiFetchInit) =>
+        client
+          .request<{ data: PublicList }>(
+            `/api/v1/lists/shared/${encodeURIComponent(token)}`,
+            init,
+          )
+          .then((r) => r.data),
+
+      /** Accept a privately shared list: every piece into the library. */
+      saveShared: (token: string, init?: ApiFetchInit) =>
+        client
+          .request<{ data: SavedList }>(
+            `/api/v1/lists/shared/${encodeURIComponent(token)}/save`,
+            { method: "POST", ...init },
+          )
+          .then((r) => r.data),
+
       /** A title and a description for the picked pieces, or null. */
       suggest: (documentIds: number[], init?: ApiFetchInit) =>
         client
@@ -747,6 +782,7 @@ export type {
   ReviewGrade,
   ReviewStats,
   SavedList,
+  ShareLink,
   SearchHit,
   Suggestion,
   SyncMutation,

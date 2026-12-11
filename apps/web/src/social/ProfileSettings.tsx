@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type CSSProperties } from "react";
-import { ArrowSquareOut, PencilSimple, Trash } from "@phosphor-icons/react";
+import { ArrowSquareOut, LinkSimple, PencilSimple, Trash } from "@phosphor-icons/react";
 import { AvatarPicker } from "@blobbies/react";
 import type { AvatarOptions } from "@blobbies/react";
 import { Button } from "@curio/ui/components/button";
@@ -14,7 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@curio/ui/components/ui/dialog";
-import { useMyLists, useUnpublishList, useUpdateMe } from "@/data/queries";
+import { useMyLists, useShareList, useUnpublishList, useUpdateMe } from "@/data/queries";
 import { ReaderAvatar } from "./ReaderAvatar";
 import { PublishListDialog } from "./PublishListDialog";
 import type { AvatarLook, Me, MyList } from "@/data/api";
@@ -35,6 +35,7 @@ export function ProfileSettings({ user }: { user: Me }) {
   const update = useUpdateMe();
   const lists = useMyLists();
   const unpublish = useUnpublishList();
+  const share = useShareList();
 
   const [name, setName] = useState(user.name);
   const [handle, setHandle] = useState(user.handle ?? "");
@@ -211,6 +212,24 @@ export function ProfileSettings({ user }: { user: Me }) {
                     }}
                   >
                     <PencilSimple className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Share the list privately"
+                    disabled={share.isPending}
+                    onClick={() =>
+                      share.mutate(list.id, {
+                        onSuccess: (link) => {
+                          const url = `${window.location.origin}${link.url}`;
+                          void navigator.clipboard.writeText(url);
+                          toast.success("Private link copied. Only people with it can open the list.");
+                        },
+                        onError: () => toast.error("Could not create a share link."),
+                      })
+                    }
+                  >
+                    <LinkSimple className="h-4 w-4" />
                   </Button>
                   {list.published ? (
                     <Button

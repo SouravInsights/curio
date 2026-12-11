@@ -6,6 +6,7 @@ import {
   Check,
   Copy,
   DotsSixVertical,
+  LinkSimple,
   MagnifyingGlass,
   PencilSimple,
   Plus,
@@ -26,7 +27,13 @@ import { cn } from "@curio/ui/lib/utils";
 import { SiteIcon } from "@/components/SiteIcon";
 import { useLocal } from "@/local/provider";
 import { useLibraryItems } from "@/local/items";
-import { useEditList, useListCopySuggestion, useMyList, usePublishList } from "@/data/queries";
+import {
+  useEditList,
+  useListCopySuggestion,
+  useMyList,
+  usePublishList,
+  useShareList,
+} from "@/data/queries";
 import type { ListInput, ListItemInput, MyList } from "@/data/api";
 
 /**
@@ -135,6 +142,7 @@ export function PublishListDialog({
   const localItems = useLibraryItems(db, {});
   const publish = usePublishList();
   const edit = useEditList();
+  const share = useShareList();
   const existing = useMyList(editing?.id ?? null);
 
   const [title, setTitle] = useState("");
@@ -142,7 +150,12 @@ export function PublishListDialog({
   const [picked, setPicked] = useState<PickedItem[]>([]);
   const [filter, setFilter] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<{ url: string; slug: string; handle: string } | null>(null);
+  const [result, setResult] = useState<{
+    url: string;
+    path: string;
+    handle: string;
+    shared: boolean;
+  } | null>(null);
   const [copied, setCopied] = useState(false);
   const titleTouched = useRef(false);
   const descriptionTouched = useRef(false);
@@ -278,7 +291,7 @@ export function PublishListDialog({
     setPicked((current) => current.map((row) => (row.key === key ? { ...row, note } : row)));
   }
 
-  async function submit() {
+  async function submit(mode: "publish" | "share") {
     setError(null);
     const cleanTitle = title.trim();
     if (picked.length === 0) {
@@ -302,13 +315,26 @@ export function PublishListDialog({
         author: row.author,
         note: row.note.trim(),
       })),
+      // Publish is public. Share is private, unless the list is already public:
+      // sharing a live list must not quietly take its page down.
+      published: mode === "publish" ? true : (editing?.published ?? false),
     };
     try {
       const saved = editing
         ? await edit.mutateAsync({ id: editing.id, body })
         : await publish.mutateAsync(body);
-      const absolute = `${window.location.origin}${saved.url}`;
-      setResult({ url: absolute, slug: saved.list.slug, handle: saved.handle });
+
+      // Sharing saves first, so the list exists and has an id, then mints the
+      // link. Publishing only needs the public address it already returned.
+      const link =
+        mode === "share" ? await share.mutateAsync(saved.list.id) : { url: saved.url };
+      const absolute = `${window.location.origin}${link.url}`;
+      setResult({
+        url: absolute,
+        path: link.url,
+        handle: saved.handle,
+        shared: mode === "share",
+      });
       void navigator.clipboard.writeText(absolute).then(
         () => setCopied(true),
         () => setCopied(false),
@@ -317,23 +343,34 @@ export function PublishListDialog({
       setError(
         cause instanceof Error && cause.message
           ? cause.message
-          : "Could not publish the list. Try again.",
+          : mode === "share"
+            ? "Could not share the list. Try again."
+            : "Could not publish the list. Try again.",
       );
     }
   }
 
-  const busy = publish.isPending || edit.isPending;
+  const publishing = publish.isPending || edit.isPending;
+  const busy = publishing || share.isPending;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex h-[min(90dvh,780px)] w-[min(94vw,900px)] max-w-none flex-col gap-0 overflow-hidden p-0">
         <DialogHeader className="shrink-0 px-5 pb-3 pt-4">
           <DialogTitle className="type-heading">
-            {result ? "Published" : editing ? "Edit list" : "Publish a list"}
+            {result
+              ? result.shared
+                ? "Shared"
+                : "Published"
+              : editing
+                ? "Edit list"
+                : "Publish a list"}
           </DialogTitle>
           <DialogDescription className="type-caption">
             {result
-              ? "The link is copied. Send it to someone."
+              ? result.shared
+                ? "The private link is copied. Only people you send it to can open the list."
+                : "The link is copied. Send it to someone."
               : "Pick the pieces, put them in reading order, and add a note if you want."}
           </DialogDescription>
         </DialogHeader>
@@ -341,7 +378,8 @@ export function PublishListDialog({
         {result ? (
           <PublishedView
             url={result.url}
-            slug={result.slug}
+            path={result.path}
+            shared={result.shared}
             handle={result.handle}
             copied={copied}
             onCopy={() =>
@@ -564,9 +602,15 @@ export function PublishListDialog({
                 <p className="type-meta text-faint-foreground">
                   Publishing is not a commitment. Edit or take it down any time.
                 </p>
-                <Button onClick={() => void submit()} disabled={busy} className="flex-none">
-                  {busy ? "Publishing…" : editing ? "Save changes" : "Publish"}
-                </Button>
+                <div className="flex flex-none items-center gap-2">
+                  <Button variant="outline" onClick={() => void submit("share")} disabled={busy}>
+                    <LinkSimple className="h-3.5 w-3.5" />
+                    {share.isPending ? "Sharing…" : "Share"}
+                  </Button>
+                  <Button onClick={() => void submit("publish")} disabled={busy}>
+                    {publishing ? "Publishing…" : editing ? "Save changes" : "Publish"}
+                  </Button>
+                </div>
               </div>
             </div>
           </>
@@ -701,7 +745,8 @@ function PickedRow({
 /** The next thing the reader wants is to send it somewhere. */
 function PublishedView({
   url,
-  slug,
+  path,
+  shared,
   handle,
   copied,
   onCopy,
@@ -709,7 +754,8 @@ function PublishedView({
   onClose,
 }: {
   url: string;
-  slug: string;
+  path: string;
+  shared: boolean;
   handle: string;
   copied: boolean;
   onCopy: () => void;
@@ -730,13 +776,16 @@ function PublishedView({
         </button>
       </div>
       <p className="type-meta text-faint-foreground">
-        Published as <span className="text-foreground">@{handle}</span>. Change the handle on your
-        profile.
+        {shared ? "Shared as" : "Published as"}{" "}
+        <span className="text-foreground">@{handle}</span>.{" "}
+        {shared
+          ? "Only people with this link can open it."
+          : "Change the handle on your profile."}
       </p>
       <div className="flex items-center gap-2">
         <Button asChild className="gap-1.5">
-          <a href={`/lists/${slug}`} target="_blank" rel="noreferrer">
-            View list
+          <a href={path} target="_blank" rel="noreferrer">
+            {shared ? "Open the shared list" : "View list"}
             <ArrowSquareOut className="h-3.5 w-3.5" />
           </a>
         </Button>

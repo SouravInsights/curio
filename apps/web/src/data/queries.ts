@@ -571,6 +571,46 @@ export function useSaveList() {
   return useMutation({ mutationFn: (slug: string) => api.saveList(slug) });
 }
 
+/** One privately shared list, by its token. Public: the token is the key. */
+export function useSharedList(token: string | null) {
+  return useQuery({
+    queryKey: ["shared-list", token],
+    queryFn: () => api.getSharedList(token as string),
+    enabled: token !== null,
+    staleTime: 60_000,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Mint a list's private link, or return the one it already has. */
+export function useShareList() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api.shareList(id),
+    onSuccess: (_, id) => {
+      void client.invalidateQueries({ queryKey: keys.myLists });
+      void client.invalidateQueries({ queryKey: keys.myList(id) });
+    },
+  });
+}
+
+/** Revoke a list's private link. The list and its public address stay. */
+export function useUnshareList() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api.unshareList(id),
+    onSuccess: (_, id) => {
+      void client.invalidateQueries({ queryKey: keys.myLists });
+      void client.invalidateQueries({ queryKey: keys.myList(id) });
+    },
+  });
+}
+
+/** Accept a privately shared list: every piece into the reader's library. */
+export function useSaveSharedList() {
+  return useMutation({ mutationFn: (token: string) => api.saveSharedList(token) });
+}
+
 /** Change the reader's public identity: name, handle, bio, avatar. */
 export function useUpdateMe() {
   const client = useQueryClient();

@@ -83,6 +83,11 @@ export interface PublishListInput {
   title: string;
   description?: string;
   items: ListItemInput[];
+  /**
+   * Whether the saved list is public. Defaults to true, so every existing caller
+   * keeps publishing. A share saves the same list private instead.
+   */
+  published?: boolean;
 }
 
 function toMyList(row: {
@@ -375,6 +380,9 @@ export async function publishList(
 
   const title = input.title.trim() || "Untitled list";
   const description = (input.description ?? "").trim();
+  // Public unless the caller says otherwise. A share builds the same artifact and
+  // saves it private, so the two audiences differ by one flag and nothing else.
+  const isPublic = input.published !== false;
   const now = new Date();
 
   let listId: number;
@@ -391,8 +399,10 @@ export async function publishList(
       .set({
         title,
         description,
-        visibility: "public",
-        publishedAt: sql`coalesce(${readingLists.publishedAt}, ${now})`,
+        visibility: isPublic ? "public" : "private",
+        ...(isPublic
+          ? { publishedAt: sql`coalesce(${readingLists.publishedAt}, ${now})` }
+          : {}),
         updatedAt: now,
       })
       .where(eq(readingLists.id, listId));
@@ -404,8 +414,8 @@ export async function publishList(
         slug: await uniqueSlug(title),
         title,
         description,
-        visibility: "public",
-        publishedAt: now,
+        visibility: isPublic ? "public" : "private",
+        publishedAt: isPublic ? now : null,
         updatedAt: now,
       })
       .returning({ id: readingLists.id });

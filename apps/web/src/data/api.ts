@@ -37,6 +37,7 @@ import {
   type ReviewGrade,
   type ReviewStats,
   type SavedList,
+  type ShareLink,
   type SearchHit,
   type Suggestion,
   type SyncMutation,
@@ -82,6 +83,7 @@ export type {
   ReviewGrade,
   ReviewStats,
   SavedList,
+  ShareLink,
   SearchHit,
   Suggestion,
   SyncMutation,
@@ -139,6 +141,9 @@ export const myListWithItems = (id: number): Promise<{ list: MyList; items: List
 /** One published list. Public — the shareable link. */
 export const getPublicList = (slug: string): Promise<PublicList> => api.lists.get(slug);
 
+/** One privately shared list, by its token. Public: the token is the key. */
+export const getSharedList = (token: string): Promise<PublicList> => api.lists.getShared(token);
+
 /** Publish a new list. */
 export const publishList = (
   body: ListInput,
@@ -153,8 +158,17 @@ export const editList = (
 /** Take the page down; the pieces stay in the library. */
 export const unpublishList = (id: number): Promise<{ ok: boolean }> => api.lists.unpublish(id);
 
+/** Mint a list's private link, or return the one it already has. */
+export const shareList = (id: number): Promise<ShareLink> => api.lists.share(id);
+
+/** Revoke a list's private link. The list and its public address stay. */
+export const unshareList = (id: number): Promise<{ ok: boolean }> => api.lists.unshare(id);
+
 /** Add every piece in a list to the reader's library. */
 export const saveList = (slug: string): Promise<SavedList> => api.lists.save(slug);
+
+/** Accept a privately shared list. */
+export const saveSharedList = (token: string): Promise<SavedList> => api.lists.saveShared(token);
 
 /**
  * The quiet model call behind the composer: a title and a one-line description

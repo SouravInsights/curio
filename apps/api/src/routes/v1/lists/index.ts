@@ -48,6 +48,8 @@ const ListBody = Type.Object({
   title: Type.String({ minLength: 1, maxLength: 200 }),
   description: Type.Optional(Type.String({ maxLength: 600 })),
   items: Type.Array(ListItemBody, { minItems: 1, maxItems: 200 }),
+  /** Defaults to true. A share saves the same list private instead. */
+  published: Type.Optional(Type.Boolean()),
 });
 
 const lists: FastifyPluginAsyncTypebox = async (fastify) => {

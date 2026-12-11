@@ -482,11 +482,19 @@ export interface ListItemInput {
   note?: string;
 }
 
+/** The private address of a shared list, minted once and revocable. */
+export interface ShareLink {
+  token: string;
+  url: string;
+}
+
 /** The body of publish and edit — the same shape, because it is the same screen. */
 export interface ListInput {
   title: string;
   description?: string;
   items: ListItemInput[];
+  /** Defaults to true. A share saves the same list private instead. */
+  published?: boolean;
 }
 
 /** What a save reports back, piece by piece. */

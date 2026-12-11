@@ -51,6 +51,7 @@ import {
   type ListItemInput,
   type MyList,
   saveList as addListToLibrary,
+  saveSharedList as acceptSharedList,
 } from "@/data/api";
 import type { AgentSource } from "@/data/agent";
 import { LibraryList } from "@/library/LibraryList";
@@ -322,6 +323,8 @@ export function Shell() {
   } | null>(null);
   /** The share link's slug, held until the reader and the local store are ready. */
   const [pendingList, setPendingList] = useState<string | null>(null);
+  /** A private share link, picked up from `/s/<token>` as `?shared=<token>`. */
+  const [pendingShare, setPendingShare] = useState<string | null>(null);
   /** The library's select mode, and the pieces picked in it, in tap order. */
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<LibraryItem[]>([]);
@@ -576,6 +579,51 @@ export function Shell() {
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingList, signedIn, sync, db]);
+
+  /**
+   * A private share arrives here as `?shared=<token>`.
+   *
+   * Its page has no session either, so its button hands the visitor to the app
+   * the same way. Accepting needs a server library, because a shared book is
+   * cloned whole rather than re-fetched; a guest has nowhere to clone it, so a
+   * guest is asked to sign in instead of failing on the book. The param is read
+   * once and dropped, so a reload does not add it twice.
+   */
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get("shared");
+    if (!token) return;
+    setPendingShare(token);
+    window.history.replaceState({}, "", window.location.pathname);
+  }, []);
+
+  useEffect(() => {
+    if (!pendingShare) return;
+    const token = pendingShare;
+    setPendingShare(null);
+
+    if (!signedIn) {
+      toast.error("Sign in to add a shared list to your library.");
+      return;
+    }
+    if (!sync) return;
+
+    void (async () => {
+      try {
+        const result = await acceptSharedList(token);
+        await sync.run();
+        chooseView("library");
+        toast.success(
+          result.added > 0
+            ? `Added ${result.added} ${result.added === 1 ? "piece" : "pieces"} from @${result.handle}.`
+            : `Everything from @${result.handle} was already in your library.`,
+        );
+      } catch {
+        toast.error("Could not open that shared list. The link may have been revoked.");
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingShare, signedIn, sync]);
 
   // A citation on the full-screen /curio page opens the reader here, at the
   // line. The params are read once and dropped, so a reload does not re-jump.
