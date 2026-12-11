@@ -14,10 +14,10 @@ import { TOOLBAR_BUTTON } from "./toolbar";
  * panel is as wide as its widest control — three margins opposite a label —
  * and no wider.
  *
- * An article changes in three ways: the face, the size, the line length. A book
- * changes in more, because it is a page rather than a column: the colour of the
- * paper, one column or a spread, and the margins. Those three appear only while
- * a book is open, under a divider.
+ * The face, the size and the paper are the reader's wherever they read, so the
+ * same three rows head both panels. What the reading *is* splits below the
+ * divider: an article is a column, so it picks a line length; a book is a page,
+ * so it picks a spread and margins.
  */
 
 export interface Appearance {
@@ -66,14 +66,14 @@ export function appearanceStyle(value: Appearance): React.CSSProperties {
 }
 
 /**
- * The papers a book can be set on, as one choice.
+ * The papers a reader can set the text on, as one choice.
  *
  * Four options in one control, the way a theme picker is normally built: Auto
  * follows the app, and the other three are colours. Auto is a word, not a
  * colour, so it cannot be a swatch — and it is not a second step either, or
  * choosing a colour and then overriding it becomes a two-part decision.
  */
-export const BOOK_THEMES: { value: Appearance["theme"]; label: string }[] = [
+export const READER_THEMES: { value: Appearance["theme"]; label: string }[] = [
   { value: "system", label: "Auto" },
   { value: "light", label: "Light" },
   { value: "sepia", label: "Sepia" },
@@ -140,19 +140,19 @@ export function ReaderAppearance({
           />
         </Row>
 
+        <div className="my-1.5 h-px bg-border" />
+
+        <Row label="Theme">
+          <SegmentedControl<Appearance["theme"]>
+            label="Theme"
+            value={value.theme}
+            onChange={(theme) => onChange({ ...value, theme })}
+            options={READER_THEMES}
+          />
+        </Row>
+
         {book ? (
           <>
-            <div className="my-1.5 h-px bg-border" />
-
-            <Row label="Page">
-              <SegmentedControl<Appearance["theme"]>
-                label="Page colour"
-                value={value.theme}
-                onChange={(theme) => onChange({ ...value, theme })}
-                options={BOOK_THEMES}
-              />
-            </Row>
-
             <Row label="Columns">
               <SegmentedControl<Appearance["columns"]>
                 label="Columns"

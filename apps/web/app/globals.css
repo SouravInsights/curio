@@ -876,28 +876,44 @@ mark.hl {
   --page-edge: rgb(0 0 0 / 0.16);
 }
 
-/* The book's paper is the app's own tokens, so the prose follows with no rule
-   of its own. */
-.book-page[data-theme="light"] {
+/* A paper is one theme, shared by the book's page and the article's column, so
+   the prose follows the reader's choice with no rule of its own. `--muted` is
+   the chip and code surface, which has to step off the paper, not off the app:
+   a light article in a dark app would otherwise draw dark code cards. */
+.book-page[data-theme="light"],
+.reader-paper[data-theme="light"] {
   --background: 0 0% 100%;
   --foreground: 0 0% 10%;
+  --muted: 0 0% 94%;
   --muted-foreground: 0 0% 42%;
   --faint-foreground: 0 0% 58%;
   --border: 0 0% 88%;
 }
-.book-page[data-theme="sepia"] {
+.book-page[data-theme="sepia"],
+.reader-paper[data-theme="sepia"] {
   --background: 39 48% 89%;
   --foreground: 32 28% 20%;
+  --muted: 36 30% 81%;
   --muted-foreground: 32 18% 38%;
   --faint-foreground: 32 14% 52%;
   --border: 34 24% 78%;
 }
-.book-page[data-theme="dark"] {
+.book-page[data-theme="dark"],
+.reader-paper[data-theme="dark"] {
   --background: 0 0% 9%;
   --foreground: 40 8% 84%;
+  --muted: 0 0% 15%;
   --muted-foreground: 40 8% 60%;
   --faint-foreground: 40 8% 48%;
   --border: 40 8% 22%;
+}
+
+/* The article's page. The book owns the whole screen; the article is a column
+   inside the app, so the paper is the column's scroll area and the chrome
+   keeps the app's own colours. */
+.reader-paper {
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
 }
 
 .book-page {

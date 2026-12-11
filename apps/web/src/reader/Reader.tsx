@@ -459,7 +459,10 @@ export function Reader({
         ref={scrollerRef}
         onScroll={handleScroll}
         onClick={mobile ? handleSurfaceTap : undefined}
-        className="scroll-contain min-h-0 flex-1 overflow-y-auto"
+        // The reader's own paper, the same four a book's page carries. Auto
+        // leaves the attribute off, so the app's own tokens show through.
+        data-theme={look.theme === "system" ? undefined : look.theme}
+        className="reader-paper scroll-contain min-h-0 flex-1 overflow-y-auto"
       >
         <article
           data-book={bookReady ? "" : undefined}

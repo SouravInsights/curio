@@ -30,7 +30,7 @@ import {
 import { TextSizeStepper } from "@/reader/TextSizeStepper";
 import { ProfileSettings } from "@/social/ProfileSettings";
 import { ROW } from "@/library/LibraryList";
-import type { Appearance } from "@/reader/ReaderAppearance";
+import { READER_THEMES, type Appearance } from "@/reader/ReaderAppearance";
 import type { ApiKey, Me } from "@/data/api";
 import { deleteAccount, exportLibrary } from "@/data/api";
 
@@ -284,6 +284,14 @@ export function SettingsRoom({
                 <TextSizeStepper
                   value={appearance.scale}
                   onChange={(scale) => onAppearance({ ...appearance, scale })}
+                />
+              </Row>
+              <Row label="Theme" description="The paper the text sits on.">
+                <SegmentedControl
+                  label="Theme"
+                  value={appearance.theme}
+                  onChange={(theme) => onAppearance({ ...appearance, theme })}
+                  options={READER_THEMES}
                 />
               </Row>
               <Row label="Column width" description="Narrow keeps the line shorter.">
