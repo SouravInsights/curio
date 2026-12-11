@@ -176,7 +176,7 @@ export function ProfileSettings({ user }: { user: Me }) {
               setPublishOpen(true);
             }}
           >
-            Publish a list
+            New list
           </Button>
         </div>
         <div className="mt-1.5 divide-y divide-border">
@@ -184,7 +184,7 @@ export function ProfileSettings({ user }: { user: Me }) {
             <p className="type-caption py-3.5 text-faint-foreground">Reading…</p>
           ) : lists.data.length === 0 ? (
             <p className="type-caption py-3.5 text-faint-foreground">
-              No lists yet. Publishing one is the fastest way to fill someone else's library.
+              No lists yet. Make one, then publish it or share it with a reader.
             </p>
           ) : (
             lists.data.map((list) => (

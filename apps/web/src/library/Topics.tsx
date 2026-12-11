@@ -141,7 +141,7 @@ function TopicDocuments({
           {items.length}
         </span>
         {onPublish && items.length > 0 ? (
-          <Button variant="ghost" size="icon-sm" aria-label="Publish as a list" onClick={publish}>
+          <Button variant="ghost" size="icon-sm" aria-label="Make a list from this topic" onClick={publish}>
             <NotePencil className="h-4 w-4" />
           </Button>
         ) : null}

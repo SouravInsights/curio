@@ -321,6 +321,7 @@ export function LibraryList({
   onExitSelect,
   onToggleSelect,
   onPublishSelected,
+  onShareSelected,
   mode = "library",
   spotlight = false,
   searching = false,
@@ -360,6 +361,8 @@ export function LibraryList({
   onExitSelect?: () => void;
   onToggleSelect?: (item: LibraryItem) => void;
   onPublishSelected?: () => void;
+  /** Hand the picked pieces to the composer in share mode. Guests have none. */
+  onShareSelected?: () => void;
   /** `search` replaces the list with a search surface, rather than a field parked above it. */
   mode?: "library" | "search";
   /** True only while a document is open next to the list — the one state in
@@ -817,14 +820,14 @@ export function LibraryList({
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label="Publish a list"
+                    aria-label="New list"
                     onClick={onPublish}
                   >
                     <NotePencil className="h-4 w-4" />
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent side="bottom" className="flex items-center gap-2">
-                  Publish a list <Kbd>{keyFor("publish")}</Kbd>
+                  New list <Kbd>{keyFor("publish")}</Kbd>
                 </TooltipContent>
               </Tooltip>
             ) : null}
@@ -884,12 +887,21 @@ export function LibraryList({
                 : `${selectedIds.length} ${selectedIds.length === 1 ? "piece" : "pieces"} selected`}
             </span>
             <Button
+              variant="outline"
+              size="sm"
+              disabled={selectedIds.length === 0}
+              onClick={onShareSelected}
+              className="flex-none"
+            >
+              Share
+            </Button>
+            <Button
               size="sm"
               disabled={selectedIds.length === 0}
               onClick={onPublishSelected}
               className="flex-none"
             >
-              Publish list
+              New list
             </Button>
           </div>
         </div>

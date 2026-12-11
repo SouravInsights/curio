@@ -20,18 +20,31 @@ import { ReaderAvatar } from "./ReaderAvatar";
  * tap rather than a handle typed from memory. Any handle works too, for a
  * reader who has not been followed yet.
  */
-export function ShareRecipients({ listId }: { listId: number }) {
+export function ShareRecipients({
+  listId,
+  ensure,
+}: {
+  /** The list to add readers to. Absent when it has not been created yet. */
+  listId?: number;
+  /** Creates the share and returns its list id, when it does not exist yet. */
+  ensure?: () => Promise<number | null>;
+}) {
   const readers = useReaders(true);
   const share = useShareList();
   const [handle, setHandle] = useState("");
 
   const following = (readers.data ?? []).filter((reader) => reader.following);
 
-  function send(raw: string) {
+  async function send(raw: string) {
     const handle = raw.trim().replace(/^@+/, "");
     if (!handle) return;
+    let id: number | null = listId ?? null;
+    if (id === null) {
+      id = (await ensure?.()) ?? null;
+    }
+    if (id === null) return;
     share.mutate(
-      { id: listId, handles: [handle] },
+      { id, handles: [handle] },
       {
         onSuccess: (link) => {
           setHandle("");
@@ -60,7 +73,7 @@ export function ShareRecipients({ listId }: { listId: number }) {
               key={reader.handle}
               type="button"
               disabled={share.isPending}
-              onClick={() => send(reader.handle)}
+              onClick={() => void send(reader.handle)}
               className="flex items-center gap-1.5 rounded-full border border-border py-1 pl-1 pr-2.5 text-[12.5px] text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground disabled:opacity-50"
             >
               <ReaderAvatar name={reader.handle} look={reader.look} size={18} />
@@ -77,7 +90,7 @@ export function ShareRecipients({ listId }: { listId: number }) {
           onKeyDown={(event) => {
             if (event.key === "Enter") {
               event.preventDefault();
-              send(handle);
+              void send(handle);
             }
           }}
           placeholder="@handle"
@@ -88,7 +101,7 @@ export function ShareRecipients({ listId }: { listId: number }) {
           variant="outline"
           size="sm"
           disabled={share.isPending || !handle.trim()}
-          onClick={() => send(handle)}
+          onClick={() => void send(handle)}
         >
           <Plus className="h-3.5 w-3.5" weight="bold" />
           Send

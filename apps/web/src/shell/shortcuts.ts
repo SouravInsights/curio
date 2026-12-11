@@ -77,7 +77,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: "read", label: "Mark read or unread", keys: "M", key: "m", group: "Document", needsDocument: true },
   { id: "archive", label: "Archive or unarchive", keys: "E", key: "e", group: "Document", needsDocument: true },
   { id: "select", label: "Select pieces to publish", keys: "X", key: "x", group: "Document" },
-  { id: "publish", label: "Publish a list", keys: "P", key: "p", group: "Document" },
+  { id: "publish", label: "New list", keys: "P", key: "p", group: "Document" },
   { id: "focus", label: "Focus mode", keys: "F", key: "f", group: "View" },
   { id: "sidebar", label: "Toggle the sidebar", keys: "⌘S", key: "s", mod: true, group: "View" },
   { id: "rail", label: "Toggle the agent rail", keys: "⌘I", key: "i", mod: true, group: "View" },

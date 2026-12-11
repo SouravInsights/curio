@@ -391,12 +391,13 @@ const lists: FastifyPluginAsyncTypebox = async (fastify) => {
       config: { rateLimit: { max: 20, timeWindow: "1 minute" } },
       schema: {
         tags: ["lists"],
-        summary: "Publish a list",
+        summary: "Make a list",
         description:
           "One screen: title, description, and the pieces in reading order. The " +
-          "handle is derived from the display name on the first publish and can " +
-          "be changed later in Settings. Publishing is not a commitment — the " +
-          "list can be edited or taken down and the link keeps working.",
+          "handle is derived from the display name on the first save and can be " +
+          "changed later in Settings. `published` defaults to true; a share saves " +
+          "the same list private. Neither is a commitment — the list can be " +
+          "edited, unshared or taken down and the public link keeps working.",
         security: [{ bearerAuth: [] }],
         body: ListBody,
         response: { ...commonErrors, 201: Type.Any() },

@@ -72,6 +72,7 @@ import { SettingsIndex, SettingsRoom, type SettingsRoomId } from "@/settings/Set
 import { DiscoverDetail, Discover, type DiscoverSelection } from "@/social/Discover";
 import { useDiscoverFeed, type DiscoverSegment } from "@/data/queries";
 import { PublishListDialog } from "@/social/PublishListDialog";
+import { SharePieceDialog, type ShareablePiece } from "@/social/SharePieceDialog";
 import { ShortcutsView } from "@/settings/ShortcutsView";
 import { CommandPalette } from "./CommandPalette";
 import { CommandSurface, type SurfaceMode } from "./CommandSurface";
@@ -320,7 +321,11 @@ export function Shell() {
     items?: ListItemInput[];
     /** Set when the publish screen is reopening an existing list to edit. */
     editing?: MyList;
+    /** Opened to share rather than publish, so Share is the loud action. */
+    share?: boolean;
   } | null>(null);
+  /** The single piece the share dialog is open for, if any. */
+  const [sharePiece, setSharePiece] = useState<ShareablePiece | null>(null);
   /** The share link's slug, held until the reader and the local store are ready. */
   const [pendingList, setPendingList] = useState<string | null>(null);
   /** A private share link, picked up from `/s/<token>` as `?shared=<token>`. */
@@ -1238,8 +1243,29 @@ export function Shell() {
     );
   }
 
+  /** One piece, in the shape the share dialog and the composer both take. */
+  function toShareable(item: {
+    id: number;
+    externalId: string;
+    kind: string;
+    title: string;
+    url: string | null;
+    site: string;
+    author: string;
+  }): ShareablePiece {
+    return {
+      documentId: item.id,
+      externalId: item.externalId,
+      kind: item.kind,
+      title: item.title || item.url || "Untitled",
+      url: item.url,
+      site: item.site,
+      author: item.author,
+    };
+  }
+
   /** Hand the picked pieces to the composer, which is where the list is finished. */
-  function publishSelection() {
+  function publishSelection(share = false) {
     if (selected.length === 0) return;
     setPublish({
       items: selected.map((item) => ({
@@ -1251,8 +1277,23 @@ export function Shell() {
         site: item.site,
         author: item.author,
       })),
+      share,
     });
     exitSelect();
+  }
+
+  /**
+   * The picker's Share. One piece opens the piece dialog; several go to the
+   * composer, because several pieces are a list and a list is what it builds.
+   */
+  function shareSelection() {
+    if (selected.length === 0) return;
+    if (selected.length === 1) {
+      setSharePiece(toShareable(selected[0]!));
+      exitSelect();
+      return;
+    }
+    publishSelection(true);
   }
 
   /**
@@ -1500,6 +1541,7 @@ export function Shell() {
         onExitSelect={exitSelect}
         onToggleSelect={toggleSelect}
         onPublishSelected={publishSelection}
+        onShareSelected={guest ? undefined : shareSelection}
       />
     );
 
@@ -1653,6 +1695,7 @@ export function Shell() {
                 onUnarchive={handleUnarchive}
                 onMarkRead={handleMarkRead}
                 onToggleFavorite={handleToggleFavorite}
+                onShare={doc ? () => setSharePiece(toShareable(doc)) : undefined}
                 appearance={appearance}
                 onAppearance={setAppearance}
                 renderToolbar={false}
@@ -1997,10 +2040,18 @@ export function Shell() {
           initialTitle={publish?.title}
           initialItems={publish?.items}
           editing={publish?.editing ?? null}
+          initialShare={publish?.share}
           onOpenLibrary={() => {
             setPublish(null);
             chooseView("library");
           }}
+        />
+        <SharePieceDialog
+          open={sharePiece !== null}
+          onOpenChange={(open) => {
+            if (!open) setSharePiece(null);
+          }}
+          piece={sharePiece}
         />
       </TooltipProvider>
     );
@@ -2127,6 +2178,7 @@ export function Shell() {
                       onUnarchive={handleUnarchive}
                       onMarkRead={handleMarkRead}
                       onToggleFavorite={handleToggleFavorite}
+                      onShare={doc ? () => setSharePiece(toShareable(doc)) : undefined}
                       appearance={appearance}
                       onAppearance={setAppearance}
                       onToggleFocus={toggleFocusMode}
@@ -2219,6 +2271,7 @@ export function Shell() {
                     onUnarchive={handleUnarchive}
                     onMarkRead={handleMarkRead}
                     onToggleFavorite={handleToggleFavorite}
+                    onShare={doc ? () => setSharePiece(toShareable(doc)) : undefined}
                     appearance={appearance}
                     onAppearance={setAppearance}
                     renderToolbar={false}
@@ -2310,10 +2363,18 @@ export function Shell() {
         initialTitle={publish?.title}
         initialItems={publish?.items}
         editing={publish?.editing ?? null}
+        initialShare={publish?.share}
         onOpenLibrary={() => {
           setPublish(null);
           chooseView("library");
         }}
+      />
+      <SharePieceDialog
+        open={sharePiece !== null}
+        onOpenChange={(open) => {
+          if (!open) setSharePiece(null);
+        }}
+        piece={sharePiece}
       />
     </TooltipProvider>
   );

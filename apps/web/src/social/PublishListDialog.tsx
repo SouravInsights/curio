@@ -32,13 +32,15 @@ import { ShareRecipients } from "./ShareRecipients";
 import type { ListInput, ListItemInput, MyList } from "@/data/api";
 
 /**
- * Publish a list — one screen, and the easiest thing in the app.
+ * A list — one screen, and the easiest thing in the app.
  *
  * The whole screen is the list: a title, a description, and the pieces in
  * reading order. There is no profile step and no handle to choose — the handle
- * is derived from the display name on the first publish and lives on the profile
- * page afterwards. Publishing is not a commitment either; the list can be edited
- * or taken down later and the link keeps working.
+ * is derived from the display name on the first save and lives on the profile
+ * page afterwards. The screen makes a list; the audience is the choice at the
+ * bottom. Publish makes it public, Share keeps it to a link and named readers.
+ * Neither is a commitment either; the list can be edited, unshared or taken
+ * down later and the public link keeps working.
  *
  * Two zones, and they are different kinds of thing. The tray is the artifact
  * being built: ordered, draggable, with a note per piece. The library below is
@@ -122,6 +124,7 @@ export function PublishListDialog({
   initialTitle,
   initialItems,
   editing,
+  initialShare = false,
   onOpenLibrary,
 }: {
   open: boolean;
@@ -131,6 +134,8 @@ export function PublishListDialog({
   initialItems?: ListItemInput[];
   /** An existing list to edit. */
   editing?: MyList | null;
+  /** Opened to share rather than publish, so Share is the loud action. */
+  initialShare?: boolean;
   onOpenLibrary?: () => void;
 }) {
   const { db } = useLocal();
@@ -361,7 +366,9 @@ export function PublishListDialog({
                 : "Published"
               : editing
                 ? "Edit list"
-                : "Publish a list"}
+                : initialShare
+                  ? "Share a list"
+                  : "New list"}
           </DialogTitle>
           <DialogDescription className="type-caption">
             {result
@@ -598,15 +605,23 @@ export function PublishListDialog({
               ) : null}
               <div className="flex items-center justify-between gap-3">
                 <p className="type-meta text-faint-foreground">
-                  Publishing is not a commitment. Edit or take it down any time.
+                  Publish for everyone, or share with one reader.
                 </p>
                 <div className="flex flex-none items-center gap-2">
-                  <Button variant="outline" onClick={() => void submit("share")} disabled={busy}>
+                  <Button
+                    variant={initialShare ? "outline" : "default"}
+                    onClick={() => void submit("publish")}
+                    disabled={busy}
+                  >
+                    {publishing ? "Publishing…" : editing ? "Save changes" : "Publish"}
+                  </Button>
+                  <Button
+                    variant={initialShare ? "default" : "outline"}
+                    onClick={() => void submit("share")}
+                    disabled={busy}
+                  >
                     <LinkSimple className="h-3.5 w-3.5" />
                     {share.isPending ? "Sharing…" : "Share"}
-                  </Button>
-                  <Button onClick={() => void submit("publish")} disabled={busy}>
-                    {publishing ? "Publishing…" : editing ? "Save changes" : "Publish"}
                   </Button>
                 </div>
               </div>

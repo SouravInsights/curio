@@ -13,6 +13,7 @@ import {
   CornersOut,
   DotsThree,
   ListBullets,
+  ShareNetwork,
   Star,
   UsersThree,
 } from "@phosphor-icons/react";
@@ -69,6 +70,7 @@ export function Reader({
   onUnarchive,
   onMarkRead,
   onToggleFavorite,
+  onShare,
   appearance,
   onAppearance,
   onBack,
@@ -103,6 +105,8 @@ export function Reader({
   onUnarchive: () => void;
   onMarkRead: () => void;
   onToggleFavorite: () => void;
+  /** Share this piece privately: a link, or one reader. */
+  onShare?: () => void;
   appearance: Appearance;
   onAppearance: (value: Appearance) => void;
   /** Mobile only: return to the list. */
@@ -347,6 +351,7 @@ export function Reader({
               onUnarchive={onUnarchive}
               onMarkRead={onMarkRead}
               onToggleFavorite={onToggleFavorite}
+              onShare={onShare}
               appearance={look}
               onAppearance={onAppearance}
             />
@@ -450,6 +455,7 @@ export function Reader({
             onUnarchive={onUnarchive}
             onMarkRead={onMarkRead}
             onToggleFavorite={onToggleFavorite}
+            onShare={onShare}
             appearance={appearance}
             onAppearance={onAppearance}
           />
@@ -661,6 +667,8 @@ export interface ReaderToolbarProps {
   onUnarchive: () => void;
   onMarkRead: () => void;
   onToggleFavorite: () => void;
+  /** Share this piece privately: a link, or one reader. */
+  onShare?: () => void;
   appearance: Appearance;
   onAppearance: (value: Appearance) => void;
   /** A book adds the paper, columns and margins to the appearance panel. */
@@ -702,6 +710,7 @@ export function ReaderToolbar({
   onUnarchive,
   onMarkRead,
   onToggleFavorite,
+  onShare,
   appearance,
   onAppearance,
   book = false,
@@ -744,6 +753,23 @@ export function ReaderToolbar({
               <a href={doc.url} target="_blank" rel="noreferrer" aria-label="Open original">
                 <ArrowSquareOut />
               </a>
+            </Button>,
+            popperOpen,
+          )
+        : null}
+
+      {onShare
+        ? tip(
+            "Share",
+            null,
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={onShare}
+              aria-label="Share this piece"
+              className={toolbarButton()}
+            >
+              <ShareNetwork />
             </Button>,
             popperOpen,
           )
