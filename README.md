@@ -1,76 +1,95 @@
 <div align="center">
   <img alt="Curio" src="apps/web/public/curio-logo.png" width="84" height="84">
   <h1>Curio</h1>
-  <p><strong>A reading companion: an app for everything you read, with an agent that never forgets a line of it.</strong></p>
-  <p>You save forty things and read four. The one line you loved is in there somewhere, and you will never find it again. Curio is the answer to both.</p>
+  <p><strong>What you read should stay with you.</strong></p>
+  <p>Curio is a quiet companion for your reading life, so the ideas that matter are there when you need them.</p>
   <p>
     <a href="https://heycurio.app">Live app</a> ·
-    <a href="https://heycurio.app/docs">Docs</a> ·
-    <a href="docs/deployment.md">Deploy on Cloud Run</a>
+    <a href="https://heycurio.app/docs">Docs</a>
   </p>
 </div>
 
 <p align="center">
-  <img alt="Curio's library: five saved pieces with bylines and reading times, beside the agent's plan for the day" src="brand/readme/library.png" width="100%">
+  <img alt="The Curio library, with an open article and a highlight" src="brand/shots/edited/library.png" width="100%">
 </p>
 
 ---
 
-You save forty things and read four. The one line you loved is in there somewhere, and you will never find it again. Curio is the answer to both: a calm place for everything you read, and an agent that does something useful with it every single day.
+A book can change your mind. An essay can find you at the right time. A line can stay with you for years. Curio is where they stay: one calm place for everything you read, with an agent that does something useful with it every day.
 
-## The app
+No key to import, read or search. No account to start.
 
-One library for all of it: articles, newsletters, books, PDFs, Kindle and Readwise imports. A focused reader with highlights that stay put. Spaced repetition brings back what you marked. It is local-first, so it is fast and works offline.
+## Everything you read, in one place
 
-And reading here is social: publish a reading list, and other people's lists can fill your pile with things worth your hours.
+- **Articles and newsletters** from a link.
+- **Books.** EPUB arrives with its chapters, table of contents and cover. Read a chapter at a time, your place kept.
+- **Your existing reading.** Browser bookmarks, Readwise exports, Kindle clippings, markdown and text files.
+- **Your own email address for newsletters.** Subscribe with it and each issue lands in your library instead of your inbox. Forward anything the same way.
+- **Download it all** whenever you want: the text, your notes and your highlights.
 
-## The agent
+## No account. No setup. Just read
 
-It works whether or not you ask.
+- Open Curio in your browser and start saving articles and highlights.
+- It works offline. Articles you have opened, your highlights and your notes are ready with no connection.
+- Make an account when you want your library to sync across devices, use the agent, and follow other readers.
 
-- **It answers with proof.** Ask "what have I read about keeping software simple?" and every claim in the answer is a passage from your library, opening on the exact line. Nothing in the library, nothing to cite; it cannot invent claims.
-- **It beats you to it each morning.** One piece to read and one highlight to remember, each with the reason it picked them, emailed at your hour in your timezone. The rule it lives by: never read in your place. It routes your attention; the reading stays yours.
-- **It has an email address of its own.** Point your newsletters there instead of at yourself; each issue arrives as reading, filed and searchable. Forward it anything. Or just email it a question, and the reply comes back with answers from your library.
-- **It goes out looking.** "Find me good writing on X" and it searches the web, reads what it finds, and puts the best few in your pile, already citable.
-- **It clears the pile with you.** One piece at a time: what it is, why it's worth your hour, why it might not be. Keep or skip, your call.
+## Read, mark, remember
 
-## Your other agents can read it too
+- **A reader with no chrome.** Focus mode, paper, columns and margins, and everything one key away with `⌘K`.
+- **Highlights and notes that stay put.** Marks anchor to the line, so they survive a re-read, and you can search your marks, not just the articles.
+- **Send the line.** Turn any highlight into a post, a story or a square, as an image with the quote and its source attached.
+- **Review.** Spaced repetition brings a highlight back on a schedule. Again, Hard, Good or Easy sets when.
+- **Topics.** Browse everything you have read by subject.
 
-Curio is not the only agent with access. The same library speaks MCP and has a CLI, so the agents you already work in can search your reading, quote your highlights, and cite your passages mid-task. Your agent's memory becomes every agent's memory.
+## Ask. Check the source.
 
-<p>
-  <img src="apps/web/public/logos/claude.svg" height="20" alt="Claude" title="Claude">&nbsp;&nbsp;
-  <img src="apps/web/public/logos/chatgpt-dark.svg" height="20" alt="ChatGPT" title="ChatGPT">&nbsp;&nbsp;
-  <img src="apps/web/public/logos/gemini.svg" height="20" alt="Gemini" title="Gemini">&nbsp;&nbsp;
-  <img src="apps/web/public/logos/cursor-light.svg" height="20" alt="Cursor" title="Cursor">
+- **Answers beside the article**, pointing to the exact lines they used.
+- **Ask across the whole library.** "What have I read about keeping software simple?" comes back with the passages to prove it.
+- **Ask for a way to read.** A triage of the pile, a quiz, a brief on one piece, connections across your library, a book review, or a recap of your reading.
+- **The agent never reads for you.** It does not replace the article with a summary, and it can only cite what is in your library. The last step is yours.
+
+## It works whether or not you ask
+
+- **Today.** One piece to read and one highlight to remember, ready at your hour and emailed to you if you want.
+- **Triage.** It clears the pile with you, one piece at a time: what it is, why it is worth your hour, and why it might not be. Keep or skip, your call.
+- **Scout.** "Find me good writing on X" and it searches the web, reads what it finds, and puts the best few in your pile, ready to cite.
+- **It reads your taste.** The more you read, the better it knows what to bring you next.
+
+## Reading together
+
+- **Publish a reading list.** A finished set of pieces in reading order, with your notes, on a public page anyone can open and save into their own library.
+- **Discover and follow.** Find a reading list, save it, and follow the person whose taste led you there. Their new lists show up under Following, and nothing else from their library is ever visible. No ranked feed.
+- **See what other readers marked.** A line someone else stopped at carries a faint mark and a count, because you are not the only one it caught. Names appear only for readers who chose a handle, and one switch turns the layer off.
+
+<p align="center">
+  <img alt="Reading lists in Discover, with a reader's list open and Save to my library" src="brand/shots/edited/discover-reading-lists.png" width="100%">
+</p>
+
+## Share privately
+
+- **Send to one reader, or to a link.** Send a list, or a single book or article, to a reader by name, or to anyone you give a private link to. No account is needed to read what you send.
+- **Nothing lands until they accept.** It waits quietly in their **Shared with you**. Their library is theirs until they choose.
+- **A shared book arrives whole.** Chapters, table of contents and cover, not a link to somewhere else.
+- **Take it back any time.** Revoke the link and it stops working. The list and its pieces stay yours.
+- **Your library stays yours.** It is never readable by another reader. Everything social is a thing you chose to publish or share.
+
+## Connect your other tools
+
+The same library, open to the tools you already use. Search it, quote it, and add to it.
+
+<p align="center">
+  <a href="https://heycurio.app/docs/connectors/claude"><img src="apps/web/public/logos/claude.svg" height="20" alt="Claude" title="Claude"></a>&nbsp;&nbsp;
+  <a href="https://heycurio.app/docs/connectors/chatgpt"><img src="apps/web/public/logos/chatgpt.svg" width="20" height="20" alt="ChatGPT" title="ChatGPT"></a>&nbsp;&nbsp;
+  <a href="https://heycurio.app/docs/connectors/local"><img src="apps/web/public/logos/gemini.svg" height="20" alt="Gemini" title="Gemini"></a>&nbsp;&nbsp;
+  <a href="https://heycurio.app/docs/connectors/local"><img src="apps/web/public/logos/cursor.svg" width="18" height="20" alt="Cursor" title="Cursor"></a>
 </p>
 
 <p align="center">
-  <img alt="Ask Curio "what have I read about keeping software simple?" and the answer arrives cited, passage by passage, with the line numbers to open" src="brand/readme/agent.png" width="100%">
+  <strong>Let what you read leave something behind.</strong><br>
+  <a href="https://heycurio.app">Start reading</a>
 </p>
 
-## Where it lives
-
-On Cloud Run, scaled to zero between reads, with the web on Vercel and Neon holding the library. Every revision names the commit it came from, so a bad deploy is one revision switch away from the one that worked.
-
-## Reading skills
-
-A skill is a named way to read: a playbook the agent loads when the moment calls for it. The same files the in-app agent uses also install into pi, Claude Code, Codex or Cursor.
-
-| Skill | What it does |
-| :--- | :--- |
-| `build-persona` | reads the library, writes the profile the others personalize with |
-| `triage` | walks the unread pile one piece at a time |
-| `quiz` | tests you on what you read, one question at a time |
-| `brief` | the argument of one piece, with line citations |
-| `connect` | places a piece against the rest of the library |
-| `book-review` | a long-form review against the wider library |
-| `recall` | spaced repetition for your own highlights |
-| `reader-recap` · `surprise-me` | your recent reading, and its hidden patterns |
-| `scout` | finds new reading on the web about a topic you name |
-| `curio-mcp` · `curio-cli` | how to use the tools, for any agent |
-
-## Quickstart
+## For developers
 
 ```bash
 cp .env.example .env          # DATABASE_URL + a model key
@@ -81,13 +100,6 @@ bun run cli -- import <path>  # import a reading list or bookmarks
 bun run mcp                   # point Claude Code, Cursor or pi at the library
 ```
 
-Deploy it the way this repo runs it, on Cloud Run and Vercel: [`docs/deployment.md`](docs/deployment.md).
-
-## Documents
-
-- [`ARCHITECTURE.md`](ARCHITECTURE.md): the system. Pipeline, retrieval, data model, tools.
-- [`docs/imports.md`](docs/imports.md): every source you can bring, and the agent's own inbox.
-- [`docs/harness.md`](docs/harness.md): the tool set, MCP, CLI, and the agent loop.
-- [`docs/deployment.md`](docs/deployment.md): Cloud Run, Vercel, secrets, and the scheduled jobs.
-- [`docs/design.md`](docs/design.md): the design system.
-- [`docs/local-first.md`](docs/local-first.md): the browser as the database, and the sync that keeps it true.
+- **API docs.** [api.heycurio.app/docs](https://api.heycurio.app/docs/). Every route, generated from the schemas, so the reference cannot drift from what the API accepts.
+- **Guides.** The [docs site](https://heycurio.app/docs) covers connecting an agent, the CLI, and the tool set.
+- **In the repo.** [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`imports`](docs/imports.md) · [`harness`](docs/harness.md) · [`deployment`](docs/deployment.md) · [`design`](docs/design.md) · [`local-first`](docs/local-first.md)
