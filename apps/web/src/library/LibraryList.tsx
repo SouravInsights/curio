@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   CaretDown,
   Compass,
   FunnelSimple,
@@ -9,7 +10,13 @@ import {
   Star,
   X,
 } from "@phosphor-icons/react";
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactElement } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactElement,
+} from "react";
 import type { LibraryCounts, LibraryItem } from "@/data/api";
 import { Button } from "@curio/ui/components/ui/button";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@curio/ui/components/ui/hover-card";
@@ -304,6 +311,7 @@ export function LibraryList({
   query,
   onQuery,
   onOpenPalette,
+  onAddBook,
   onPrefetch,
   onPublish,
   onDiscover,
@@ -333,6 +341,8 @@ export function LibraryList({
   query: string;
   onQuery: (value: string) => void;
   onOpenPalette: () => void;
+  /** Open the book picker. The importer owns everything after the choice. */
+  onAddBook: () => void;
   onPrefetch: (id: number) => void;
   /** Open the publish screen. The library header's second action. */
   onPublish?: () => void;
@@ -764,19 +774,22 @@ export function LibraryList({
               </PopoverContent>
             </Popover>
 
+            {/* One + for both ways in: the palette is where a link is typed and
+                where a book is picked, and the tooltip says so, because "add a
+                link" hid half of what the button does. */}
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  aria-label="Add a link"
+                  aria-label="Add a link or a book"
                   onClick={onOpenPalette}
                 >
                   <Plus className="h-4 w-4" />
                 </Button>
               </TooltipTrigger>
               <TooltipContent side="bottom" className="flex items-center gap-2">
-                Add a link <Kbd>{keyFor("palette")}</Kbd>
+                Add a link or a book <Kbd>{keyFor("palette")}</Kbd>
               </TooltipContent>
             </Tooltip>
 
@@ -829,9 +842,12 @@ export function LibraryList({
               counts.all === 0 && !query.trim() ? (
                 <EmptyLibrary
                   onAddLink={onOpenPalette}
+                  onAddBook={onAddBook}
                   onDiscover={onDiscover}
                   onPublish={onPublish}
                 />
+              ) : shelfMode && !query.trim() ? (
+                <EmptyShelf onAddBook={onAddBook} />
               ) : (
                 <p className="type-caption px-3 py-6">
                   {mode === "search"
@@ -840,7 +856,7 @@ export function LibraryList({
                       : query.trim()
                         ? "Nothing matched. Search runs over the contents of everything you have saved, not just titles."
                         : "Type to search everything you have saved, by meaning or by exact words."
-                    : "Nothing here. Press + to add a link, or press ⌘K."}
+                    : "Nothing here. Press + to add a link or a book."}
                 </p>
               )
             ) : shelfMode ? (
@@ -891,9 +907,11 @@ export function LibraryList({
  */
 function EmptyLibrary({
   onAddLink,
+  onAddBook,
   onDiscover,
 }: {
   onAddLink: () => void;
+  onAddBook: () => void;
   onDiscover?: () => void;
   onPublish?: () => void;
 }) {
@@ -901,8 +919,7 @@ function EmptyLibrary({
     <div className="px-3 py-8">
       <p className="type-heading">Your library is empty</p>
       <p className="type-caption mt-1.5 text-muted-foreground">
-        Start from a list another reader published, or add your first link. Once you have a few
-        pieces, you can publish a list of your own.
+        Start with a link, a book, or a list from another reader.
       </p>
       <div className="mt-5 flex flex-col gap-2">
         {onDiscover ? (
@@ -915,7 +932,33 @@ function EmptyLibrary({
           <Plus className="h-4 w-4" />
           Add a link
         </Button>
+        <Button variant="outline" onClick={onAddBook} className="justify-start gap-2">
+          <BookOpen className="h-4 w-4" />
+          Add a book
+        </Button>
       </div>
+    </div>
+  );
+}
+
+/**
+ * The Books filter with nothing behind it.
+ *
+ * This is where a reader who came for books lands when they have none, so it
+ * names both ways to put one there. A drag has no button of its own, so the
+ * sentence is the whole affordance for it.
+ */
+function EmptyShelf({ onAddBook }: { onAddBook: () => void }) {
+  return (
+    <div className="px-3 py-8">
+      <p className="type-heading">No books yet</p>
+      <p className="type-caption mt-1.5 text-muted-foreground">
+        Drop an EPUB anywhere in the window, or add one.
+      </p>
+      <Button variant="outline" onClick={onAddBook} className="mt-5 justify-start gap-2">
+        <BookOpen className="h-4 w-4" />
+        Add a book
+      </Button>
     </div>
   );
 }

@@ -4,7 +4,15 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Dialog, DialogContent } from "@curio/ui/components/ui/dialog";
 import { cn } from "@curio/ui/lib/utils";
 
-export type SurfaceMode = "palette" | "shortcuts";
+export type SurfaceMode = "palette" | "shortcuts" | "import";
+
+/** What a view reached from the palette is handed, so it can go back. */
+export interface SurfaceView {
+  /** Back to the palette, when there is one beneath. */
+  onBack?: () => void;
+  /** Whether this view is the one open; a view on its way out takes nothing. */
+  active: boolean;
+}
 
 /**
  * One panel, two jobs: the command palette and the keymap sheet.
@@ -45,6 +53,10 @@ const SIZE: Record<SurfaceMode, string> = {
   // the phone, where the sheet needs the room.
   shortcuts:
     "w-[min(92vw,28rem)] h-[min(85svh,38rem)] sm:w-[min(94vw,42rem)] sm:h-[min(85svh,33.5rem)]",
+  // A focused sheet: a header with its back row, and one zone that is both the
+  // drop target and the button. Narrower than the keymap because it has one
+  // thing in it.
+  import: "w-[min(92vw,26rem)] h-[min(85svh,20rem)]",
 };
 
 // The back row grows the header by ~28px; the panel grows with it, riding
@@ -56,13 +68,15 @@ export function CommandSurface({
   onModeChange,
   palette,
   shortcuts,
+  importBook,
 }: {
   mode: SurfaceMode | null;
   onModeChange: (mode: SurfaceMode | null) => void;
   palette: ReactNode;
-  /** Render prop: the surface alone knows whether there is a palette
-      underneath to hand the sheet a way back to. */
-  shortcuts: (onBack: (() => void) | undefined) => ReactNode;
+  /** Render props: the surface alone knows whether there is a palette
+      underneath to hand a drilled-down view a way back to. */
+  shortcuts: (view: SurfaceView) => ReactNode;
+  importBook: (view: SurfaceView) => ReactNode;
 }) {
   // The panel keeps its last shape and contents while the exit animation
   // runs — a mode of null must make it leave, not flinch.
@@ -87,8 +101,9 @@ export function CommandSurface({
   }, [mode]);
 
   useEffect(() => {
-    // cmdk focused the field when the palette mounted; a morph away must not
-    // leave keys landing in an input the sheet is now covering.
+    // cmdk focused the field when the palette mounted; the keymap sheet covers
+    // it and has no field of its own, so keys must not land in it. The import
+    // surface takes the focus for its own button instead.
     if (mode === "shortcuts" && document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
     }
@@ -98,7 +113,7 @@ export function CommandSurface({
   // keeps its back row and its taller box until the panel has left.
   const hasPaletteBeneath = shown === "shortcuts" && mounted.includes("palette");
   const onBack =
-    mode === "shortcuts" && mounted.includes("palette")
+    mode !== null && mode !== "palette" && mounted.includes("palette")
       ? () => onModeChange("palette")
       : undefined;
 
@@ -110,7 +125,13 @@ export function CommandSurface({
       }}
     >
       <DialogContent
-        aria-label={shown === "palette" ? "Command palette" : "Keyboard shortcuts"}
+        aria-label={
+          shown === "palette"
+            ? "Command palette"
+            : shown === "shortcuts"
+              ? "Keyboard shortcuts"
+              : "Add a book"
+        }
         aria-describedby={undefined}
         onEscapeKeyDown={(event) => {
           // Escape walks the stack out one layer at a time: a drill-down
@@ -138,7 +159,11 @@ export function CommandSurface({
                 : "pointer-events-none animate-[surface-view-out_110ms_var(--ease-out)_both]",
             )}
           >
-            {m === "palette" ? palette : shortcuts(m === shown ? onBack : undefined)}
+            {m === "palette"
+              ? palette
+              : m === "shortcuts"
+                ? shortcuts({ onBack: m === shown ? onBack : undefined, active: mode === m })
+                : importBook({ onBack: m === shown ? onBack : undefined, active: mode === m })}
           </div>
         ))}
       </DialogContent>

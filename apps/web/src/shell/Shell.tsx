@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
 import {
   ResizableHandle,
   ResizablePanel,
@@ -55,6 +55,10 @@ import {
 import type { AgentSource } from "@/data/agent";
 import { LibraryList } from "@/library/LibraryList";
 import { NavRail } from "./NavRail";
+import { ImportBookOverlay } from "./ImportBookOverlay";
+import { ImportBookView } from "@/library/ImportBookView";
+import { useBookImport } from "@/library/use-book-import";
+import { EPUB_ACCEPT, isEpub } from "@/library/book-file";
 import { Reader, ReaderToolbar } from "@/reader/Reader";
 import { DocumentPanel } from "@/agent/DocumentPanel";
 import { Highlights } from "@/library/Highlights";
@@ -275,6 +279,7 @@ export function Shell() {
     null,
   );
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
 
   // The palette and the keymap are one panel, not two dialogs — derive which
   // face it shows. Setting one face clears the other in the same batch, so
@@ -283,17 +288,24 @@ export function Shell() {
     ? "palette"
     : shortcutsOpen
       ? "shortcuts"
-      : null;
+      : importOpen
+        ? "import"
+        : null;
   const setSurfaceMode = (mode: SurfaceMode | null) => {
     setPaletteOpen(mode === "palette");
     setShortcutsOpen(mode === "shortcuts");
+    setImportOpen(mode === "import");
   };
   const paletteFieldRef = useRef<HTMLInputElement | null>(null);
   // cmdk only autofocuses the field on mount, and it has been mounted since
   // the session began — hand the caret back when the sheet morphs back.
   const prevSurface = useRef<SurfaceMode | null>(null);
   useEffect(() => {
-    if (surfaceMode === "palette" && prevSurface.current === "shortcuts") {
+    if (
+      surfaceMode === "palette" &&
+      prevSurface.current !== null &&
+      prevSurface.current !== "palette"
+    ) {
       paletteFieldRef.current?.focus();
     }
     prevSurface.current = surfaceMode;
@@ -327,6 +339,15 @@ export function Shell() {
 
   const addLink = useAddLink();
   const importBook = useImportBook();
+  // Book files, from wherever they arrive: the window drop, the library's menu,
+  // or the import surface. One queue, so one order and one progress.
+  const bookImport = useBookImport({
+    guest,
+    onImport: handleImportBook,
+    onSignIn: () => openAccount(),
+  });
+  const bookInputRef = useRef<HTMLInputElement>(null);
+  const pickBook = () => bookInputRef.current?.click();
   // Local truth: the list, the marks, and the outbox they write through. The
   // document body is the one thing cached separately.
   const { db, sync, content } = useLocal();
@@ -682,6 +703,11 @@ export function Shell() {
         return;
       }
 
+      // The import surface has no field of its own to swallow a key, so it is
+      // guarded here: nothing underneath may fire while it is up. Escape and
+      // the back row are the surface's own.
+      if (importOpen) return;
+
       // Escape disarms a pending G, then leaves the library's picker before
       // anything else claims it.
       if (event.key === "Escape") {
@@ -757,6 +783,9 @@ export function Shell() {
       switch (id) {
         case "palette":
           setPaletteOpen((open) => !open);
+          break;
+        case "addBook":
+          setSurfaceMode("import");
           break;
         case "undo":
           handleUndoLatest();
@@ -917,6 +946,45 @@ export function Shell() {
           : "Could not read that book. Try another copy.",
       );
     }
+  }
+
+  /**
+   * The book picker, off screen.
+   *
+   * A file input has to be in the document, and one serves every way in: the
+   * library's menu, the import surface, and the drop. It is rendered in both
+   * layouts, so whichever is on screen owns it.
+   */
+  const bookInput = (
+    <input
+      ref={bookInputRef}
+      type="file"
+      accept={EPUB_ACCEPT}
+      className="hidden"
+      onChange={bookChosen}
+    />
+  );
+
+  function bookChosen(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (file) importFiles([file]);
+  }
+
+  /**
+   * Files chosen or dropped on a surface.
+   *
+   * The surface stands down first, so the window's overlay owns the progress and
+   * the import is never two things at once. A file that is not a book leaves the
+   * surface where it is, with the reason, because nothing has started.
+   */
+  function importFiles(files: File[]) {
+    if (!guest && !files.some(isEpub)) {
+      toast.error("That is not an EPUB.");
+      return;
+    }
+    setSurfaceMode(null);
+    void bookImport.start(files);
   }
 
   /**
@@ -1354,6 +1422,7 @@ export function Shell() {
         query={query}
         onQuery={setQuery}
         onOpenPalette={() => setPaletteOpen(true)}
+        onAddBook={() => setSurfaceMode("import")}
         onPrefetch={prefetch}
         mode={view === "search" ? "search" : "library"}
         // The deep tier only: the pile's defocus holds while the reader is on
@@ -1397,7 +1466,7 @@ export function Shell() {
             chooseView("search");
           }}
           onAddLink={(url) => void handleAddLink(url)}
-          onImportBook={(file) => void handleImportBook(file)}
+          onOpenImport={() => setSurfaceMode("import")}
           onArchive={doc?.readState === "archived" ? handleUnarchive : handleArchive}
           onToggleFavorite={handleToggleFavorite}
           onMarkRead={handleMarkRead}
@@ -1424,7 +1493,15 @@ export function Shell() {
           onOpenShortcuts={() => setSurfaceMode("shortcuts")}
         />
       }
-      shortcuts={(onBack) => <ShortcutsView onBack={onBack} />}
+      shortcuts={({ onBack }) => <ShortcutsView onBack={onBack} />}
+      importBook={(view) => (
+        <ImportBookView
+          active={view.active}
+          onBack={view.onBack}
+          onFiles={importFiles}
+          onPickBook={pickBook}
+        />
+      )}
     />
   );
 
@@ -1500,6 +1577,7 @@ export function Shell() {
     const readerPushed = selectedId !== null;
     return (
       <TooltipProvider delayDuration={250}>
+        {bookInput}
         <div className="flex h-[100dvh] flex-col overflow-hidden bg-background text-foreground">
           {/* Offline is the one status worth saying. Sync is automatic, so this
               is a quiet fact, never a control. While a piece is open the reader
@@ -1875,6 +1953,7 @@ export function Shell() {
 
   return (
     <TooltipProvider delayDuration={250}>
+      {bookInput}
       <div className="flex h-[100dvh] w-full overflow-hidden bg-background text-foreground">
         {/* Focus mode is the reader and nothing else: the rail goes, the panels
             go, and the header bar over the reading column goes with them. */}
@@ -2157,6 +2236,15 @@ export function Shell() {
 
 
       {signInDialog}
+
+      {/* The whole window takes a book, on a desktop. It sits above the dialogs
+          because while a file is over the window, the window is the target. */}
+      <ImportBookOverlay
+        guest={guest}
+        run={bookImport.run}
+        start={bookImport.start}
+        enabled={surfaceMode === null}
+      />
 
       <PublishListDialog
         open={publish !== null}

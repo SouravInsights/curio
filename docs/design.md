@@ -141,7 +141,7 @@ Spacing is a 4px scale, `--space-1` (4px) to `--space-14` (44px).
   right — with the reader toolbar between them. A trigger lives here, not inside
   the panel it controls: a control that hides itself with the thing it controls
   cannot bring it back. The right trigger is the left one mirrored. Each trigger
-  moves its own panel and nothing else (`⌘B` toggles the sidebar); the sidebar
+  moves its own panel and nothing else (`⌘S` toggles the sidebar); the sidebar
   holds every destination, so it is named for the panel, not for the Library
   view.
 - Focus mode (`F`, or the palette) hides the rail, the header and both panels at

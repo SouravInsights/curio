@@ -57,6 +57,11 @@ The reader drags a file into Curio in the browser. The server converts it into
 chapters, stores the book and its chapters, and the reader shows a table of
 contents with one chapter at a time. No model runs.
 
+A desktop takes the file dropped anywhere on the window, and the whole window is
+the target while it is over. The command palette, from the library's `+` or on
+its own, opens the import surface: a drop zone and a file picker, which is the
+way in without a mouse.
+
 ```mermaid
 flowchart LR
     U["drag a file in"] --> CV["server converts it"]

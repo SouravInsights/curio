@@ -7,13 +7,16 @@
  *
  * The scheme is mnemonic, one letter per action, Gmail/reader conventions:
  * **S**tar, **M**ark read, **E**archive (the archive key everywhere),
- * **O**pen original, **F**ocus, **A**sk. Modifier keys are reserved for
- * window-level things (palette, rail, theme). Destinations use a `G` prefix,
- * the Gmail convention: `G L` for the library, `G H` for highlights, `G T` for
- * topics, `G S` for search, `G ,` for settings.
+ * **O**pen original, **F**ocus, **A**sk, **B**ook. Modifier keys are reserved
+ * for window-level things (palette, panels, theme): `⌘S` toggles the sidebar,
+ * `⌘I` the rail. Nothing in the app saves, so `⌘S` is free; a reader's `⌘S`
+ * habit toggling the list is a surprise, not a loss.
+ * Destinations use a `G` prefix, the Gmail convention: `G L` for the library,
+ * `G H` for highlights, `G T` for topics, `G S` for search, `G ,` for settings.
  */
 export type ShortcutId =
   | "palette"
+  | "addBook"
   | "undo"
   | "ask"
   | "next"
@@ -60,6 +63,7 @@ export interface Shortcut {
 
 export const SHORTCUTS: Shortcut[] = [
   { id: "palette", label: "Search or run a command", keys: "⌘K", key: "k", mod: true, alt: ["/"], group: "General" },
+  { id: "addBook", label: "Add a book", keys: "B", key: "b", group: "General" },
   { id: "undo", label: "Undo the last change", keys: "⌘Z", key: "z", mod: true, group: "General" },
   // `?` is Shift+/ on a US layout — secretly a chord. H is the no-shift door.
   { id: "help", label: "Keyboard shortcuts", keys: "?", key: "?", alt: ["h"], group: "General" },
@@ -75,7 +79,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: "select", label: "Select pieces to publish", keys: "X", key: "x", group: "Document" },
   { id: "publish", label: "Publish a list", keys: "P", key: "p", group: "Document" },
   { id: "focus", label: "Focus mode", keys: "F", key: "f", group: "View" },
-  { id: "sidebar", label: "Toggle the sidebar", keys: "⌘B", key: "b", mod: true, group: "View" },
+  { id: "sidebar", label: "Toggle the sidebar", keys: "⌘S", key: "s", mod: true, group: "View" },
   { id: "rail", label: "Toggle the agent rail", keys: "⌘I", key: "i", mod: true, group: "View" },
   { id: "theme", label: "Toggle light and dark", keys: "⌘J", key: "j", mod: true, group: "View" },
   // Destinations, in the rail's own order. G + the surface's letter, Gmail's

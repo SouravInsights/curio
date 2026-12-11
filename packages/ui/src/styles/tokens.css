@@ -202,6 +202,10 @@
      click meant for the menu. */
   --z-modal: 60;
   --z-drop: 70;
+  /* The file drop sits above both. While a file is over the window the whole
+     window is the target, so nothing underneath, not a dialog and not an open
+     menu, may show through the frame. */
+  --z-file-drop: 80;
 
   /* ── the reading column: one number, used by the article and its rail ── */
   --reader-measure: 680px;

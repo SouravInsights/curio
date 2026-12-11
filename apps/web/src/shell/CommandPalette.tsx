@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ChangeEvent, type RefObject } from "react";
+import { useState, type RefObject } from "react";
 import {
   Command,
   CommandEmpty,
@@ -55,7 +55,7 @@ export function CommandPalette({
   inputRef,
   onOpenDocument,
   onAddLink,
-  onImportBook,
+  onOpenImport,
   onSearch,
   onArchive,
   onToggleFavorite,
@@ -76,7 +76,7 @@ export function CommandPalette({
   inputRef?: RefObject<HTMLInputElement | null>;
   onOpenDocument: (id: number) => void;
   onAddLink: (url: string) => Promise<void> | void;
-  onImportBook: (file: File) => Promise<void> | void;
+  onOpenImport: () => void;
   onSearch: () => void;
   onArchive: () => void;
   onToggleFavorite: () => void;
@@ -90,21 +90,6 @@ export function CommandPalette({
   onOpenShortcuts: () => void;
 }) {
   const [query, setQuery] = useState("");
-  const fileRef = useRef<HTMLInputElement>(null);
-
-  // The picker opens over the palette, so the palette stays open until a file
-  // is chosen. Closing first would unmount the input the click needs.
-  function pickBook() {
-    fileRef.current?.click();
-  }
-
-  function bookChosen(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
-    onClose();
-    void onImportBook(file);
-  }
 
   const trimmed = query.trim();
   const looksLikeLink =
@@ -133,13 +118,6 @@ export function CommandPalette({
 
   return (
     <Command className="h-full">
-      <input
-        ref={fileRef}
-        type="file"
-        accept=".epub,application/epub+zip"
-        className="hidden"
-        onChange={bookChosen}
-      />
       {/* What these commands apply to. */}
       <div className="flex h-12 shrink-0 items-center gap-2.5 border-b border-[color:var(--field-line)] px-5">
         {host ? (
@@ -172,11 +150,10 @@ export function CommandPalette({
           </CommandItem>
         ) : null}
 
-        {/* A book arrives as a file, not a link, so it has its own row. */}
-        <CommandItem value="import a book epub" onSelect={pickBook}>
+        <CommandItem value="add import a book epub" onSelect={onOpenImport}>
           <BookOpen />
-          Import a book
-          <CommandShortcut>EPUB</CommandShortcut>
+          Add a book
+          <CommandShortcut>{keyFor("addBook")}</CommandShortcut>
         </CommandItem>
 
         {/* The open document's own commands come first. */}
