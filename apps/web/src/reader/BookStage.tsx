@@ -212,11 +212,22 @@ export function BookStage({
     setFlowHeight(flow.offsetHeight);
     setPages(Math.max(1, Math.ceil(columns / perPage)));
 
-    // Where each chapter starts: the column its heading lands in.
+    // Where each chapter starts: the column its heading lands in. A rect is in
+    // scaled pixels and the flow is scaled down while the filmstrip is open, so
+    // the offset is divided back to layout pixels before it is counted in
+    // columns. Without that the marks crowd toward the front on a phone, while
+    // the thumb and the fill, which count pages, stay put.
     const headings = [...flow.querySelectorAll("h1")];
+    const flowRect = flow.getBoundingClientRect();
+    const flowScale = flow.offsetWidth > 0 ? flowRect.width / flow.offsetWidth : 1;
     const pageOf = (element: Element) =>
-      Math.floor(Math.round(element.getBoundingClientRect().left - flow.getBoundingClientRect().left +
-        flow.scrollLeft) / (column + gutter) / perPage);
+      Math.floor(
+        Math.round(
+          (element.getBoundingClientRect().left - flowRect.left) / flowScale + flow.scrollLeft,
+        ) /
+          (column + gutter) /
+          perPage,
+      );
     setStarts(headings.map(pageOf));
   }, [appearance.columns, appearance.margin]);
 

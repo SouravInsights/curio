@@ -30,3 +30,4 @@ docs/temp/
 
 # Local test material, never committed.
 fixtures/
+/docs/tmp

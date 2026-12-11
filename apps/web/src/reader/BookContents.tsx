@@ -7,7 +7,9 @@ import type { BookSection } from "@/data/api";
  * A book's chapters, listed.
  *
  * The current one is marked, so a reader picking a book up again sees where they
- * are before they see the whole contents.
+ * are before they see the whole contents. It has no height of its own: the pane
+ * it is put in scrolls it, so the list fills the sheet instead of stopping at a
+ * cap and leaving the rest of the pane empty.
  */
 export function BookContents({
   sections,
@@ -19,7 +21,7 @@ export function BookContents({
   onPick: (index: number) => void;
 }) {
   return (
-    <nav aria-label="Contents" className="max-h-[min(60vh,26rem)] overflow-y-auto p-1">
+    <nav aria-label="Contents" className="p-1">
       {sections.map((section, index) => {
         const here = index === current;
         return (
