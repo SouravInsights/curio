@@ -1,4 +1,4 @@
-import { toMarkdownBytes } from "@firecrawl/anydoc";
+import { formatFromBytes, toMarkdownBytes } from "@firecrawl/anydoc";
 
 /**
  * A file into markdown. One seam: the caller hands bytes, the converter answers
@@ -44,6 +44,18 @@ function reasonOf(error: unknown): ConvertError {
  * converter can be told apart from a change to the reader's copy.
  */
 export const CONVERTER_VERSION = "anydoc@0.2.5";
+
+/**
+ * The format the converter sees, read from the file's own content. Null when it
+ * is not a format the converter knows.
+ *
+ * A caller asks this before opening a file a second time with a reader that
+ * speaks one format only. The format name is plain text, so no caller needs the
+ * converter's types.
+ */
+export function formatOf(bytes: Uint8Array): string | null {
+  return formatFromBytes(bytes);
+}
 
 /** Convert a file's bytes to markdown. Never throws. */
 export async function convertToMarkdown(bytes: Uint8Array): Promise<ConvertResult> {

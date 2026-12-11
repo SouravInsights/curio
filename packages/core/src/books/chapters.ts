@@ -15,8 +15,11 @@ import type { Heading, Root } from "mdast";
  * one level turns every book made the other way into a single chapter, so the
  * level is found rather than assumed.
  *
- * Some books have no usable headings at all. That is why the converter is one
- * file: the EPUB spine is the fallback.
+ * Some books have no usable headings at all; those import as one chapter. The
+ * EPUB spine cannot replace this split on its own: the converter hands back one
+ * markdown blob, and the spine is a page list that includes the cover and the
+ * title page. Splitting by it would mean converting each page's HTML with a
+ * second converter.
  */
 
 export interface Chapter {

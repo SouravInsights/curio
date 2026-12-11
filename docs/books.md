@@ -98,9 +98,12 @@ colour, so a coverless shelf does not read as broken.
 The parser unpacks a book's images to a scratch directory as a side effect of
 initializing. That directory is temporary and removed before the import returns.
 
-Chapter boundaries still come from the markdown, not the spine. If they stop
-matching the spine, swap `books/chapters.ts` to the parser's `getSpine()`, which
-reads the spine directly. Nothing outside that module changes.
+Chapter boundaries come from the converted markdown, not the spine. anydoc
+returns one markdown blob and cannot convert HTML, so reading the spine would
+mean converting each page with a second converter. The spine is also a page list
+rather than a reading list: on the books tried it carries the cover, the title
+page, the dedication and the contents page, so it needs the same filtering the
+markdown does.
 
 Tried on six real books (five Project Gutenberg, one bought). The chapters are
 at `#` in some and `##` in others, and a converted book prints its own title two
@@ -138,8 +141,8 @@ Firecrawl Parse.
 
 ### Marks survive a re-conversion
 
-Re-converting a book can shift its text: a new converter version, or a switch to
-the EPUB spine. Two rules keep marks:
+Re-converting a book can shift its text: a new converter version, or a change to
+the chapter split. Two rules keep marks:
 
 - a mark anchors by chapter and quote, not by line. The line is a display hint.
 - each book stores its content hash and converter version, so a re-conversion is

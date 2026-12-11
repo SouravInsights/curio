@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import {
   CONVERTER_VERSION,
   convertToMarkdown,
+  formatOf,
   type ConvertError,
 } from "@curio/core/adapters/convert";
 import { chaptersFromMarkdown, cleanChapters } from "@curio/core/books/chapters";
@@ -33,10 +34,11 @@ export async function importBook(
   const converted = await convertToMarkdown(input.bytes);
   if (!converted.ok) return converted;
 
-  // The file's own byline: the cover, the publisher, the year. Read from the
-  // EPUB directly, because the markdown kept only the words. Best effort — a
-  // file the parser cannot open still imports, with the title from its text.
-  const meta = await readBookMetadata(input.bytes);
+  // The file's own byline: the cover, the publisher, the year. Only an EPUB has
+  // one, so the file is read a second time only when the converter sees an EPUB.
+  // Best effort: a file the parser cannot open still imports, with the title
+  // from its text.
+  const meta = formatOf(input.bytes) === "epub" ? await readBookMetadata(input.bytes) : {};
 
   // A converted EPUB keeps empty anchors where the book linked to itself; they
   // are not text, and the reader escapes raw HTML so they print as garbage.
