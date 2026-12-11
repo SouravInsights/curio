@@ -1005,7 +1005,7 @@ export function BookStage({
         <div
           ref={footerRef}
           className={cn(
-            "absolute inset-x-0 bottom-0 z-30 border-t border-border/60 bg-background transition-[transform,opacity] duration-200 ease-out",
+            "absolute inset-x-0 bottom-0 z-30 border-t border-border/60 bg-background/95 backdrop-blur transition-[transform,opacity] duration-200 ease-out",
             chrome ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-full opacity-0",
           )}
         >
@@ -1134,7 +1134,7 @@ const PageTicks = memo(function PageTicks({ starts, pages }: { starts: number[];
       {starts.map((start, index) => (
         <span
           key={`${start}-${index}`}
-          className="absolute top-1/2 h-2 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-faint-foreground"
+          className="absolute top-1/2 h-2.5 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-faint-foreground"
           style={{ left: `${pages > 1 ? (start / (pages - 1)) * 100 : 0}%` }}
         />
       ))}

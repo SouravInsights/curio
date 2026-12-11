@@ -1015,7 +1015,8 @@ mark.hl {
  */
 .book-scrubber,
 .book-slider {
-  --thumb: 18px;
+  /* 24px across with a 3px ring: an 18px disc on a 4px rail. */
+  --thumb: 24px;
   --thumb-r: calc(var(--thumb) / 2);
   --rail: 4px;
 }
@@ -1075,15 +1076,15 @@ mark.hl {
 }
 /* Caught. The disc swells and a soft ring says the finger has it. */
 .book-slider:active::-webkit-slider-thumb {
-  transform: scale(1.22);
+  transform: scale(1.15);
   box-shadow:
-    0 0 0 5px hsl(var(--foreground) / 0.15),
+    0 0 0 6px hsl(var(--foreground) / 0.14),
     var(--shadow-card);
 }
 .book-slider:active::-moz-range-thumb {
-  transform: scale(1.22);
+  transform: scale(1.15);
   box-shadow:
-    0 0 0 5px hsl(var(--foreground) / 0.15),
+    0 0 0 6px hsl(var(--foreground) / 0.14),
     var(--shadow-card);
 }
 
