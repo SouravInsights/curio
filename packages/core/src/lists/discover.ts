@@ -77,7 +77,7 @@ async function publishedLists(filter: ReturnType<typeof sql>, limit: number): Pr
     from reading_lists l
     join libraries lib on lib.user_id = l.user_id
     join "user" u on u.id = l.user_id
-    where l.published = true and lib.handle is not null ${filter}
+    where l.visibility = 'public' and lib.handle is not null ${filter}
     order by l.published_at desc nulls last
     limit ${limit}
   `);
@@ -157,7 +157,7 @@ export async function discoverReaders(
       max(l.published_at) as latest_at
     from libraries lib
     join "user" u on u.id = lib.user_id
-    join reading_lists l on l.user_id = lib.user_id and l.published = true
+    join reading_lists l on l.user_id = lib.user_id and l.visibility = 'public'
     where lib.handle is not null ${excludeSelf}
     group by lib.user_id, lib.handle, u.name, lib.bio, lib.look
     order by max(l.published_at) desc nulls last

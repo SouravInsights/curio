@@ -595,17 +595,19 @@ export const apiKeys = pgTable(
 // ── reading lists ────────────────────────────────────────────────────────────
 
 /**
- * A published reading list — the one thing in Curio another reader can see.
+ * A reading list. Public, or shared with named readers.
  *
  * The rule the whole feature is built on: *nothing arrives that the reader did
  * not choose.* A list is a finished thing a person made, not a stream, so there
- * is no feed here, no ranking, and nothing that grows on its own. Publishing is
- * not a commitment: a list can be renamed, reordered or taken down at any time,
- * and the slug keeps working.
+ * is no feed here, no ranking, and nothing that grows on its own. Neither
+ * publishing nor sharing is a commitment: a list can be renamed, reordered,
+ * unshared or taken down at any time, and the slug keeps working.
  *
- * `slug` is the public address and is minted once from the title; renaming the
- * list does not move the link. `published` is the only thing standing between
- * the owner's private library and the public page.
+ * `slug` is the public address (`/l/<slug>`), minted once from the title;
+ * renaming the list does not move the link. `shareToken` is the private address
+ * (`/s/<token>`), minted on first share and cleared on unshare. `visibility` is
+ * the only thing standing between the owner's private library and another
+ * reader.
  */
 export const readingLists = pgTable(
   "reading_lists",
@@ -618,15 +620,30 @@ export const readingLists = pgTable(
     slug: text("slug").notNull().unique(),
     title: text("title").notNull().default(""),
     description: text("description").notNull().default(""),
-    /** Whether the public page is up. Unpublishing keeps the row and the slug. */
-    published: boolean("published").notNull().default(false),
+    /**
+     * Who may read it. `private` is the default. A private list with a
+     * `shareToken` is shared with named readers or a link; a private list
+     * without one is a draft. `public` is Discover and the profile.
+     *
+     * This replaces the old `published` boolean, which could not name a
+     * shared-but-not-public list honestly: it read `false` for a list that was
+     * live to two people.
+     */
+    visibility: text("visibility").notNull().default("private"),
+    /**
+     * The private address: `/s/<token>`. Unguessable, because it is a
+     * capability: whoever holds it may read. Minted on first share, cleared on
+     * unshare. Null for a public list and for a draft.
+     */
+    shareToken: text("share_token").unique(),
     publishedAt: timestamp("published_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
-    // Discover: published lists, newest first.
-    index("reading_lists_published_idx").on(table.published, table.publishedAt.desc()),
+    check("reading_lists_visibility_check", sql`${table.visibility} in ('private','public')`),
+    // Discover: public lists, newest first.
+    index("reading_lists_public_idx").on(table.visibility, table.publishedAt.desc()),
     // A profile: this reader's lists.
     index("reading_lists_user_idx").on(table.userId, table.updatedAt.desc()),
   ],

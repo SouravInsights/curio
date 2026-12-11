@@ -197,6 +197,20 @@
       "when": 1797001378267,
       "tag": "0027_groovy_iceman",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1797021332185,
+      "tag": "0028_reading_list_visibility",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1797021341056,
+      "tag": "0029_drop_list_published",
+      "breakpoints": true
     }
   ]
 }

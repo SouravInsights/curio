@@ -91,7 +91,7 @@ function toMyList(row: {
   slug: string;
   title: string;
   description: string;
-  published: boolean;
+  visibility: string;
   publishedAt: Date | null;
   updatedAt: Date;
   itemCount: number;
@@ -101,7 +101,7 @@ function toMyList(row: {
     slug: row.slug,
     title: row.title,
     description: row.description,
-    published: row.published,
+    published: row.visibility === "public",
     publishedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
     itemCount: row.itemCount,
     updatedAt: row.updatedAt.toISOString(),
@@ -149,13 +149,13 @@ export async function getPublicProfile(
       slug: readingLists.slug,
       title: readingLists.title,
       description: readingLists.description,
-      published: readingLists.published,
+      visibility: readingLists.visibility,
       publishedAt: readingLists.publishedAt,
       updatedAt: readingLists.updatedAt,
       itemCount: sql<number>`(select count(*)::int from ${readingListItems} where ${readingListItems.listId} = ${readingLists.id})`,
     })
     .from(readingLists)
-    .where(and(eq(readingLists.userId, row.userId), eq(readingLists.published, true)))
+    .where(and(eq(readingLists.userId, row.userId), eq(readingLists.visibility, "public")))
     .orderBy(asc(readingLists.publishedAt));
 
   const [counts] = await db
@@ -202,7 +202,7 @@ export async function myLists(scope: Scope): Promise<MyList[]> {
       slug: readingLists.slug,
       title: readingLists.title,
       description: readingLists.description,
-      published: readingLists.published,
+      visibility: readingLists.visibility,
       publishedAt: readingLists.publishedAt,
       updatedAt: readingLists.updatedAt,
       itemCount: sql<number>`(select count(*)::int from ${readingListItems} where ${readingListItems.listId} = ${readingLists.id})`,
@@ -288,7 +288,7 @@ async function rawListBySlug(slug: string) {
       slug: readingLists.slug,
       title: readingLists.title,
       description: readingLists.description,
-      published: readingLists.published,
+      visibility: readingLists.visibility,
       publishedAt: readingLists.publishedAt,
       handle: libraries.handle,
       name: user.name,
@@ -297,7 +297,7 @@ async function rawListBySlug(slug: string) {
     .from(readingLists)
     .innerJoin(libraries, eq(libraries.userId, readingLists.userId))
     .innerJoin(user, eq(user.id, readingLists.userId))
-    .where(and(eq(readingLists.slug, slug), eq(readingLists.published, true)))
+    .where(and(eq(readingLists.slug, slug), eq(readingLists.visibility, "public")))
     .limit(1);
   if (!row?.handle) return null;
   return {
@@ -344,7 +344,7 @@ export async function publishList(
       .set({
         title,
         description,
-        published: true,
+        visibility: "public",
         publishedAt: sql`coalesce(${readingLists.publishedAt}, ${now})`,
         updatedAt: now,
       })
@@ -357,7 +357,7 @@ export async function publishList(
         slug: await uniqueSlug(title),
         title,
         description,
-        published: true,
+        visibility: "public",
         publishedAt: now,
         updatedAt: now,
       })
@@ -425,7 +425,7 @@ async function myListById(userId: string, id: number): Promise<MyList | null> {
       slug: readingLists.slug,
       title: readingLists.title,
       description: readingLists.description,
-      published: readingLists.published,
+      visibility: readingLists.visibility,
       publishedAt: readingLists.publishedAt,
       updatedAt: readingLists.updatedAt,
       itemCount: sql<number>`(select count(*)::int from ${readingListItems} where ${readingListItems.listId} = ${readingLists.id})`,
@@ -442,7 +442,7 @@ export async function unpublishList(scope: Scope, id: number): Promise<{ ok: boo
   if (!userId) return { ok: false };
   const result = await db
     .update(readingLists)
-    .set({ published: false, updatedAt: new Date() })
+    .set({ visibility: "private", updatedAt: new Date() })
     .where(and(eq(readingLists.id, id), eq(readingLists.userId, userId)))
     .returning({ id: readingLists.id });
   return { ok: result.length > 0 };
