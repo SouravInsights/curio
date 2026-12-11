@@ -5,12 +5,14 @@ import { useLogger } from "evlog/fastify";
 import {
   getPublicList,
   getPublicProfile,
+  getSharedList,
   myListWithItems,
   myLists,
   publishList,
   saveList,
   unpublishList,
 } from "@curio/core/lists/lists";
+import { acceptSharedList, shareList, unshareList } from "@curio/core/lists/shares";
 import { discoverLists, discoverReaders, followingLists, setFollow } from "@curio/core/lists/discover";
 import { suggestListCopy } from "@curio/core/lists/copy";
 import { withIdentity } from "@curio/core/platform/observability";
@@ -29,6 +31,7 @@ import { commonErrors } from "../../../schemas/response";
 
 const SlugParams = Type.Object({ slug: Type.String({ minLength: 1, maxLength: 80 }) });
 const IdParams = Type.Object({ id: Type.Integer({ minimum: 1 }) });
+const TokenParams = Type.Object({ token: Type.String({ minLength: 1, maxLength: 64 }) });
 
 const ListItemBody = Type.Object({
   documentId: Type.Optional(Type.Union([Type.Integer({ minimum: 1 }), Type.Null()])),
@@ -218,6 +221,38 @@ const lists: FastifyPluginAsyncTypebox = async (fastify) => {
         });
       }
       useLogger().set({ list: { slug, pieces: data.items.length } });
+      return { data };
+    },
+  );
+
+  fastify.get(
+    "/lists/shared/:token",
+    {
+      config: { rateLimit: { max: 60, timeWindow: "1 minute" } },
+      schema: {
+        tags: ["lists"],
+        summary: "One privately shared list",
+        description:
+          "The private page. The token is the capability: whoever holds it may " +
+          "read, whether or not they are signed in. Same snapshot as the public " +
+          "page, so it carries no path into the owner's library.",
+        params: TokenParams,
+        response: { ...commonErrors, 200: Type.Any() },
+      },
+    },
+    async (request) => {
+      const { token } = request.params;
+      const data = await getSharedList(token);
+      if (!data) {
+        useLogger().set({ share: { found: false } });
+        throw createError({
+          status: 404,
+          message: "not found",
+          why: "No list behind that link, or the link was revoked",
+          fix: "Ask the sender for a fresh link.",
+        });
+      }
+      useLogger().set({ share: { pieces: data.items.length, handle: data.author.handle } });
       return { data };
     },
   );
@@ -436,6 +471,102 @@ const lists: FastifyPluginAsyncTypebox = async (fastify) => {
       const result = await unpublishList(scope, request.params.id);
       useLogger().set({ list: { id: request.params.id, unpublished: result.ok } });
       return { data: result };
+    },
+  );
+
+  fastify.post(
+    "/lists/:id/share",
+    {
+      preHandler: fastify.requireAuth,
+      config: { rateLimit: { max: 30, timeWindow: "1 minute" } },
+      schema: {
+        tags: ["lists"],
+        summary: "Share a list privately",
+        description:
+          "Mints the list's private link, or returns the one it already has, so " +
+          "sharing twice does not move a link already sent. The list is not " +
+          "published: this is for one reader or a few, not the open web.",
+        security: [{ bearerAuth: [] }],
+        params: IdParams,
+        response: { ...commonErrors, 200: Type.Any() },
+      },
+    },
+    async (request) => {
+      const { scope } = authOf(request);
+      const result = await shareList(scope, request.params.id);
+      if (!result.ok) {
+        throw createError({
+          status: 404,
+          message: result.reason,
+          why: "The list could not be shared",
+          fix: "Check that you own this list.",
+        });
+      }
+      useLogger().set({ list: { id: request.params.id, shared: true } });
+      return { data: result };
+    },
+  );
+
+  fastify.delete(
+    "/lists/:id/share",
+    {
+      preHandler: fastify.requireAuth,
+      schema: {
+        tags: ["lists"],
+        summary: "Revoke a list's private link",
+        description:
+          "Clears the token. The link stops working; the list, its pieces and " +
+          "its public address all stay.",
+        security: [{ bearerAuth: [] }],
+        params: IdParams,
+        response: { ...commonErrors, 200: Type.Any() },
+      },
+    },
+    async (request) => {
+      const { scope } = authOf(request);
+      const result = await unshareList(scope, request.params.id);
+      useLogger().set({ list: { id: request.params.id, unshared: result.ok } });
+      return { data: result };
+    },
+  );
+
+  fastify.post(
+    "/lists/shared/:token/save",
+    {
+      preHandler: fastify.requireAuth,
+      config: { rateLimit: { max: 10, timeWindow: "1 minute" } },
+      schema: {
+        tags: ["lists"],
+        summary: "Accept a privately shared list",
+        description:
+          "Adds every piece to the reader's library, through the same work a " +
+          "public save runs. Idempotent by identity, and a shared book is cloned " +
+          "whole rather than re-fetched.",
+        security: [{ bearerAuth: [] }],
+        params: TokenParams,
+        response: { ...commonErrors, 200: Type.Any() },
+      },
+    },
+    async (request) => {
+      const { scope, user } = authOf(request);
+      const result = await acceptSharedList(scope, request.params.token);
+      if (!result.ok) {
+        throw createError({
+          status: 404,
+          message: result.reason,
+          why: "The link is not live",
+          fix: "Ask the sender for a fresh link.",
+        });
+      }
+      useLogger().set({
+        user: { id: user.id },
+        saved_share: {
+          handle: result.outcome.handle,
+          added: result.outcome.added,
+          skipped: result.outcome.skipped,
+        },
+      });
+      return { data: result.outcome };
     },
   );
 
