@@ -9,10 +9,9 @@ import {
   user,
   type AvatarLook,
 } from "@curio/core/db/schema";
-import { addDocument, documentRow } from "@curio/core/ingest/add";
-import { buildDocument } from "@curio/core/documents/store";
 import { webExternalId } from "@curio/core/platform/identity";
 import { slugify } from "@curio/core/platform/text";
+import { acceptItems, type AcceptedPiece } from "@curio/core/lists/accept";
 import { userIdOf } from "@curio/core/account/users";
 import { ensureHandle, normalizeHandle } from "@curio/core/lists/profile";
 import type { Kind } from "@curio/core/documents/kinds";
@@ -257,11 +256,13 @@ async function uniqueSlug(title: string): Promise<string> {
   return `${base}-${Date.now().toString(36)}`;
 }
 
-/** The public shape of a list, or null when it is unpublished or unknown. */
-export async function getPublicList(slug: string): Promise<PublicList | null> {
-  const raw = await rawListBySlug(slug);
-  if (!raw) return null;
-  const items = await rawItems(raw.list.id);
+function toPublicList(
+  raw: {
+    list: { slug: string; title: string; description: string; publishedAt: Date | null };
+    author: ListAuthor;
+  },
+  items: Awaited<ReturnType<typeof rawItems>>,
+): PublicList {
   return {
     slug: raw.list.slug,
     title: raw.list.title,
@@ -278,6 +279,25 @@ export async function getPublicList(slug: string): Promise<PublicList | null> {
       note: item.note,
     })),
   };
+}
+
+/** The public shape of a list, or null when it is unpublished or unknown. */
+export async function getPublicList(slug: string): Promise<PublicList | null> {
+  const raw = await rawListBySlug(slug);
+  if (!raw) return null;
+  return toPublicList(raw, await rawItems(raw.list.id));
+}
+
+/**
+ * The same shape, reached by the share token instead of the public slug.
+ *
+ * The token is the capability: whoever holds it may read. A list that is also
+ * public is reachable both ways; a private one only here.
+ */
+export async function getSharedList(token: string): Promise<PublicList | null> {
+  const raw = await rawListByToken(token);
+  if (!raw) return null;
+  return toPublicList(raw, await rawItems(raw.list.id));
 }
 
 async function rawListBySlug(slug: string) {
@@ -306,12 +326,39 @@ async function rawListBySlug(slug: string) {
   };
 }
 
-async function rawItems(listId: number) {
+export async function rawItems(listId: number) {
   return db
     .select()
     .from(readingListItems)
     .where(eq(readingListItems.listId, listId))
     .orderBy(asc(readingListItems.position), asc(readingListItems.id));
+}
+
+/** One list by its share token, whatever its visibility. */
+export async function rawListByToken(token: string) {
+  const [row] = await db
+    .select({
+      id: readingLists.id,
+      userId: readingLists.userId,
+      slug: readingLists.slug,
+      title: readingLists.title,
+      description: readingLists.description,
+      visibility: readingLists.visibility,
+      publishedAt: readingLists.publishedAt,
+      handle: libraries.handle,
+      name: user.name,
+      look: libraries.look,
+    })
+    .from(readingLists)
+    .innerJoin(libraries, eq(libraries.userId, readingLists.userId))
+    .innerJoin(user, eq(user.id, readingLists.userId))
+    .where(eq(readingLists.shareToken, token))
+    .limit(1);
+  if (!row?.handle) return null;
+  return {
+    list: row,
+    author: { handle: row.handle, name: row.name, look: row.look } satisfies ListAuthor,
+  };
 }
 
 /** Publish a new list, or edit one the reader owns. */
@@ -448,13 +495,6 @@ export async function unpublishList(scope: Scope, id: number): Promise<{ ok: boo
   return { ok: result.length > 0 };
 }
 
-export interface SavedPiece {
-  title: string;
-  id: number | null;
-  created: boolean;
-  ok: boolean;
-}
-
 /**
  * Add every piece in a public list to the reader's library, through the normal
  * pipeline. Idempotent by identity: a piece already here is a no-op. The
@@ -462,7 +502,8 @@ export interface SavedPiece {
  * recommendation rather than an import.
  *
  * Small and bounded (a list is a handful of pieces), so it runs inline with a
- * little concurrency rather than as a job with a progress bar.
+ * little concurrency rather than as a job with a progress bar. The work itself
+ * is `acceptItems`, shared with a private share.
  */
 export async function saveList(
   scope: Scope,
@@ -474,46 +515,15 @@ export async function saveList(
       title: string;
       added: number;
       skipped: number;
-      pieces: SavedPiece[];
+      pieces: AcceptedPiece[];
     }
   | { ok: false; reason: string }
 > {
   const raw = await rawListBySlug(slug);
   if (!raw) return { ok: false, reason: "That list is not published." };
   const items = await rawItems(raw.list.id);
-
-  const pieces: SavedPiece[] = [];
-  const queue = [...items];
-  const worker = async () => {
-    for (;;) {
-      const item = queue.shift();
-      if (!item) return;
-      try {
-        const { id, created } = await addDocument(scope.libraryId, {
-          kind: item.kind as Kind,
-          externalId: item.externalId,
-          url: item.url ?? undefined,
-          title: item.title,
-          author: item.author || undefined,
-          sourceHandle: raw.author.handle,
-          origin: "list",
-        });
-        if (created) {
-          const row = await documentRow(id);
-          if (row) await buildDocument(row, {});
-        }
-        pieces.push({ title: item.title, id, created, ok: true });
-      } catch {
-        pieces.push({ title: item.title, id: null, created: false, ok: false });
-      }
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(3, items.length) }, worker));
-
-  const added = pieces.filter((piece) => piece.created && piece.ok).length;
-  const skipped = pieces.filter((piece) => !piece.created && piece.ok).length;
-  // Keep the reading order in the response, not the completion order.
-  const order = new Map(items.map((item, index) => [item.title, index]));
-  pieces.sort((a, b) => (order.get(a.title) ?? 0) - (order.get(b.title) ?? 0));
+  const { added, skipped, pieces } = await acceptItems(scope, raw.author.handle, items, {
+    origin: "list",
+  });
   return { ok: true, handle: raw.author.handle, title: raw.list.title, added, skipped, pieces };
 }
