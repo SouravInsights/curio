@@ -234,12 +234,20 @@ export const PageGhost = forwardRef<GhostHandle, PageGhostProps>(function PageGh
     (seconds: number, fromOpacity: number, toOpacity: number, options?: FlyOptions) => {
       progress.set(0);
       opacity.set(fromOpacity);
+      // Lifting off the page card: come up almost at once and hold, so the card
+      // is doubled only for the first instant and the curve can be read. A leg
+      // that starts with the ghost already in the air carries the opacity it
+      // has, so changing its mind does not blink it.
+      const lift = fromOpacity <= 0 && toOpacity > 0;
+      const fade = lift
+        ? { keyframes: [0, toOpacity, toOpacity], times: [0, 0.16, 1] }
+        : { keyframes: [fromOpacity, toOpacity], times: [0, 1] };
       running.current = [
         animate(progress, 1, { duration: seconds, ease: EASE }),
-        animate(opacity, [fromOpacity, toOpacity], {
+        animate(opacity, fade.keyframes, {
           duration: seconds,
           ease: FADE_EASE,
-          times: [0, 1],
+          times: fade.times,
         }),
       ];
       schedule(seconds, options);

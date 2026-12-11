@@ -190,7 +190,7 @@ export const FilmstripGuide = forwardRef<GuideHandle, FilmstripGuideProps>(funct
         return;
       }
       if (reduced() || !ghost.current) return;
-      const from = cardRect(placed);
+      const from = ghost.current.rect() ?? cardRect(placed);
       if (from) ghost.current.chase(from, () => anchorRect.current(), { fade: 0 });
     },
     [light, cardRect],
@@ -252,7 +252,11 @@ export const FilmstripGuide = forwardRef<GuideHandle, FilmstripGuideProps>(funct
       }
 
       const to = () => (target === "none" ? anchorRect.current() : cardRect(target) ?? into);
-      flying.chase(flying.rect() ?? into, to, {
+      // A leg starts where the ghost already is. At rest it is on the anchor's
+      // own card, so the page lifts off the strip it was read on rather than
+      // appearing in the corner it is travelling to.
+      const from = flying.rect() ?? anchorRect.current();
+      flying.chase(from, to, {
         fade: target === "none" ? 0 : undefined,
         onReveal: lightUp,
       });
