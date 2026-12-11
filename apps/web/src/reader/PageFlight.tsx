@@ -30,10 +30,6 @@ export const RING_COLOR = "hsl(var(--ring) / 0.55)";
 const RING_PX = 2;
 
 /**
- * The ghost's strongest opacity. Measured off Kindle's own flight: it is a
- * clearly translucent page, not a faint tint, and the type shows through.
- */
-/**
  * The ghost's strongest opacity. It is a clearly translucent page, not a faint
  * tint: you are meant to watch it travel and only miss it where it overlaps the
  * card it came from.
@@ -133,6 +129,20 @@ function rectAt(path: Rect[], p: number): Rect {
   };
 }
 
+/** What the ghost wears at one point of a flight, all of it from one rectangle. */
+interface GhostBox {
+  left: number;
+  top: number;
+  scale: number;
+  /** The box's height in the ghost's own units, so the box scales to the rect. */
+  height: number;
+  /** How much of that box the page fills, the rest being the callout's label strip. */
+  content: number;
+  ring: string;
+}
+
+const EMPTY: GhostBox = { left: 0, top: 0, scale: 0, height: 0, content: 0, ring: "none" };
+
 /**
  * The page as a translucent ghost, moving between its place in the strip and a
  * callout thumbnail.
@@ -146,22 +156,24 @@ function rectAt(path: Rect[], p: number): Rect {
  * may cap the page at a share of its box, so a ghost landing in the callout
  * keeps the strip its label sits on.
  *
+ * One value drives the flight, and everything the box wears is derived from it.
+ * Setting each of them from a per-frame callback was a React turn and five
+ * writes for every frame, which is what made the crossing look stepped; a
+ * derived value is computed and painted in the same frame the driver moves.
+ *
  * It wears the reading ring, kept the same thickness on screen as it shrinks.
  */
 export const PageGhost = forwardRef<GhostHandle, PageGhostProps>(function PageGhost(
   { page, column, contentScale, children },
   ref,
 ) {
-  const x = useMotionValue(0);
-  const y = useMotionValue(0);
-  const scale = useMotionValue(1);
-  const height = useMotionValue(0);
-  const content = useMotionValue(0);
+  /** The flight's progress, 0 to 1. The one thing a flight animates. */
+  const progress = useMotionValue(0);
   const opacity = useMotionValue(0);
-  const ring = useTransform(
-    scale,
-    (s) => `inset 0 0 0 ${RING_PX / Math.max(s, 0.01)}px ${RING_COLOR}`,
-  );
+  /** A fixed path, or a live target the ghost follows as the strip scrolls. */
+  const path = useRef<Rect[]>([]);
+  const from = useRef<Rect | null>(null);
+  const target = useRef<(() => Rect) | null>(null);
 
   const naturalWidth = (page.width + page.inset * 2) * contentScale;
   const natural = useRef(naturalWidth);
@@ -170,6 +182,43 @@ export const PageGhost = forwardRef<GhostHandle, PageGhostProps>(function PageGh
   const running = useRef<{ stop: () => void }[]>([]);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
 
+  const box = useTransform(progress, (p): GhostBox => {
+    const to = target.current;
+    let rect: Rect;
+    if (to && from.current) {
+      const a = from.current;
+      const b = to();
+      rect = {
+        left: lerp(a.left, b.left, p),
+        top: lerp(a.top, b.top, p),
+        width: lerp(a.width, b.width, p),
+        height: lerp(a.height, b.height, p),
+        crop: lerp(a.crop ?? 1, b.crop ?? 1, p),
+      };
+    } else if (path.current.length >= 2) {
+      rect = rectAt(path.current, p);
+    } else {
+      return EMPTY;
+    }
+    const s = natural.current > 0 ? rect.width / natural.current : 1;
+    const h = s > 0 ? rect.height / s : rect.height;
+    return {
+      left: rect.left,
+      top: rect.top,
+      scale: s,
+      height: h,
+      content: h * (rect.crop ?? 1),
+      ring: `inset 0 0 0 ${RING_PX / Math.max(s, 0.01)}px ${RING_COLOR}`,
+    };
+  });
+
+  const x = useTransform(box, (v) => v.left);
+  const y = useTransform(box, (v) => v.top);
+  const scale = useTransform(box, (v) => v.scale);
+  const height = useTransform(box, (v) => v.height);
+  const content = useTransform(box, (v) => v.content);
+  const ring = useTransform(box, (v) => v.ring);
+
   const stop = useCallback(() => {
     for (const animation of running.current) animation.stop();
     running.current = [];
@@ -177,19 +226,6 @@ export const PageGhost = forwardRef<GhostHandle, PageGhostProps>(function PageGh
     timers.current = [];
     opacity.set(0);
   }, [opacity]);
-
-  const place = useCallback(
-    (rect: Rect) => {
-      const s = natural.current > 0 ? rect.width / natural.current : 1;
-      const h = s > 0 ? rect.height / s : rect.height;
-      x.set(rect.left);
-      y.set(rect.top);
-      scale.set(s);
-      height.set(h);
-      content.set(h * (rect.crop ?? 1));
-    },
-    [x, y, scale, height, content],
-  );
 
   const schedule = useCallback(
     (seconds: number, options?: FlyOptions) => {
@@ -208,23 +244,12 @@ export const PageGhost = forwardRef<GhostHandle, PageGhostProps>(function PageGh
     [opacity],
   );
 
-  const fly = useCallback(
-    (path: Rect[], options?: FlyOptions) => {
-      stop();
-      if (path.length < 2 || natural.current <= 0) {
-        options?.onReveal?.();
-        options?.onDone?.();
-        return;
-      }
-      const seconds = path.length > 2 ? THROUGH_SECONDS : DIRECT_SECONDS;
-      const state = { p: 0 };
-      const apply = () => place(rectAt(path, state.p));
-
-      apply();
+  const run = useCallback(
+    (seconds: number, options?: FlyOptions) => {
+      progress.set(0);
       opacity.set(0);
-
       running.current = [
-        animate(state, { p: 1 }, { duration: seconds, ease: EASE, onUpdate: apply }),
+        animate(progress, 1, { duration: seconds, ease: EASE }),
         animate(opacity, GHOST_OPACITY, {
           duration: seconds,
           ease: FADE_EASE,
@@ -233,46 +258,39 @@ export const PageGhost = forwardRef<GhostHandle, PageGhostProps>(function PageGh
       ];
       schedule(seconds, options);
     },
-    [stop, place, schedule, opacity],
+    [progress, opacity, schedule],
+  );
+
+  const fly = useCallback(
+    (next: Rect[], options?: FlyOptions) => {
+      stop();
+      if (next.length < 2 || natural.current <= 0) {
+        options?.onReveal?.();
+        options?.onDone?.();
+        return;
+      }
+      path.current = next;
+      from.current = null;
+      target.current = null;
+      run(next.length > 2 ? THROUGH_SECONDS : DIRECT_SECONDS, options);
+    },
+    [stop, run],
   );
 
   const chase = useCallback(
-    (from: Rect, to: () => Rect, options?: FlyOptions) => {
+    (start: Rect, to: () => Rect, options?: FlyOptions) => {
       stop();
       if (natural.current <= 0) {
         options?.onReveal?.();
         options?.onDone?.();
         return;
       }
-      const state = { p: 0 };
-      const fromScale = from.width / natural.current;
-      const fromHeight = fromScale > 0 ? from.height / fromScale : from.height;
-      const apply = () => {
-        const target = to();
-        const p = state.p;
-        const toScale = target.width / natural.current;
-        const toHeight = toScale > 0 ? target.height / toScale : target.height;
-        place({
-          left: lerp(from.left, target.left, p),
-          top: lerp(from.top, target.top, p),
-          width: lerp(from.width, target.width, p),
-          height: lerp(from.height, target.height, p),
-        });
-        content.set(lerp(fromHeight * (from.crop ?? 1), toHeight * (target.crop ?? 1), p));
-      };
-      apply();
-      opacity.set(0);
-      running.current = [
-        animate(state, { p: 1 }, { duration: DIRECT_SECONDS, ease: EASE, onUpdate: apply }),
-        animate(opacity, GHOST_OPACITY, {
-          duration: DIRECT_SECONDS,
-          ease: FADE_EASE,
-          times: GHOST_TIMES,
-        }),
-      ];
-      schedule(DIRECT_SECONDS, options);
+      path.current = [];
+      from.current = start;
+      target.current = to;
+      run(DIRECT_SECONDS, options);
     },
-    [stop, place, schedule, content, opacity],
+    [stop, run],
   );
 
   useImperativeHandle(ref, () => ({ fly, chase, stop }), [fly, chase, stop]);
@@ -291,7 +309,11 @@ export const PageGhost = forwardRef<GhostHandle, PageGhostProps>(function PageGh
         width: naturalWidth,
         originX: 0,
         originY: 0,
+        // Its own layer, and no layout or paint escaping it: the flight is then
+        // a composited transform, which is what keeps it on the frame.
         willChange: "transform, opacity",
+        backfaceVisibility: "hidden",
+        contain: "layout paint",
       }}
     >
       <motion.div className="overflow-hidden" style={{ height: content }}>
