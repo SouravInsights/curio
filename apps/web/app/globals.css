@@ -1003,55 +1003,88 @@ mark.hl {
 }
 
 /*
- * The page scrubber. A native range input is the right tool: it tracks the
- * finger, the thumb has its own hit slop, and the keyboard works for free. This
- * only dresses it — a 44px-tall input for the thumb to be caught in, a 4px
- * rail, and a disc that grows while it is held.
+ * The page scrubber.
+ *
+ * A native range input is the right tool: it tracks the finger, the thumb has
+ * its own hit slop, and the keyboard works for free. The rail, the read portion
+ * and the chapter ticks are drawn behind the input instead of through the
+ * track, so all three share one geometry: the thumb is `--thumb` across, the
+ * rail is `--rail` tall, and anything that must line up with the thumb is inset
+ * by half the thumb (`--thumb-r`). The thumb is a disc with a paper-coloured
+ * ring, so it reads as sitting on the line rather than being part of it.
  */
+.book-scrubber,
+.book-slider {
+  --thumb: 18px;
+  --thumb-r: calc(var(--thumb) / 2);
+  --rail: 4px;
+}
 .book-slider {
   -webkit-appearance: none;
   appearance: none;
   background: transparent;
 }
 .book-slider::-webkit-slider-runnable-track {
-  height: 4px;
+  height: var(--rail);
   border-radius: var(--radius-pill);
-  background: hsl(var(--border));
+  background: transparent;
 }
 .book-slider::-moz-range-track {
-  height: 4px;
+  height: var(--rail);
   border-radius: var(--radius-pill);
-  background: hsl(var(--border));
+  background: transparent;
 }
 .book-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  height: 18px;
-  width: 18px;
-  /* Centred on the 4px rail: (4 − 18) / 2. */
-  margin-top: -7px;
+  box-sizing: border-box;
+  height: var(--thumb);
+  width: var(--thumb);
+  /* Centred on the rail. */
+  margin-top: calc((var(--rail) - var(--thumb)) / 2);
   border-radius: 999px;
   background: hsl(var(--foreground));
   border: 3px solid hsl(var(--background));
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.28);
+  box-shadow: var(--shadow-card);
   cursor: pointer;
-  transition: transform 160ms var(--ease-out);
-}
-.book-slider:active::-webkit-slider-thumb {
-  transform: scale(1.2);
+  transition:
+    transform var(--duration-hover) var(--ease-out),
+    box-shadow var(--duration-hover) var(--ease-out);
 }
 .book-slider::-moz-range-thumb {
-  height: 18px;
-  width: 18px;
+  box-sizing: border-box;
+  height: var(--thumb);
+  width: var(--thumb);
   border-radius: 999px;
   background: hsl(var(--foreground));
   border: 3px solid hsl(var(--background));
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.28);
+  box-shadow: var(--shadow-card);
   cursor: pointer;
-  transition: transform 160ms var(--ease-out);
+  transition:
+    transform var(--duration-hover) var(--ease-out),
+    box-shadow var(--duration-hover) var(--ease-out);
+}
+/* A pointer that can hover gets a lift; a thumb under a finger does not. */
+@media (hover: hover) and (pointer: fine) {
+  .book-slider:hover::-webkit-slider-thumb {
+    transform: scale(1.08);
+  }
+  .book-slider:hover::-moz-range-thumb {
+    transform: scale(1.08);
+  }
+}
+/* Caught. The disc swells and a soft ring says the finger has it. */
+.book-slider:active::-webkit-slider-thumb {
+  transform: scale(1.22);
+  box-shadow:
+    0 0 0 5px hsl(var(--foreground) / 0.15),
+    var(--shadow-card);
 }
 .book-slider:active::-moz-range-thumb {
-  transform: scale(1.2);
+  transform: scale(1.22);
+  box-shadow:
+    0 0 0 5px hsl(var(--foreground) / 0.15),
+    var(--shadow-card);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -612,7 +612,7 @@ export function Reader({
             <div className="h-1 flex-1 overflow-hidden rounded-full bg-border">
               <div
                 ref={footerProgressRef}
-                className="h-full origin-left scale-x-0 bg-foreground/40"
+                className="h-full origin-left scale-x-0 bg-foreground"
               />
             </div>
             <span

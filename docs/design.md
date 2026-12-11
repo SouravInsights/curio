@@ -217,7 +217,13 @@ bars, off the screen until asked for.
   the finger: its thumb can be caught, its value is a fractional page, and the
   strip follows it between pages while the footer count is written straight to
   the DOM. Release snaps to the nearest page with a spring that carries on from
-  the thumb's own speed.
+  the thumb's own speed. The rail, the read portion and the chapter marks are
+  drawn behind the input, not through the native track, so they all share the
+  thumb's geometry: the fill and the marks are inset by half the thumb, so the
+  first and last page land under the thumb rather than past it. The thumb is a
+  disc with a paper-coloured ring, so it sits on the line instead of being part
+  of it, and the chapter marks are short ticks drawn over the fill, so a
+  chapter reads whether it is ahead of the reader or behind.
 - **The page is a page.** On a phone the paper runs past the text column by the
   margin setting (capped at 6% a side) and keeps its own top and bottom air, so
   type never touches the paper's edge. Two pages are separated by a gutter of

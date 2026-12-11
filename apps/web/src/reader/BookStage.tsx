@@ -312,6 +312,7 @@ export function BookStage({
   const sliderRef = useRef<HTMLInputElement>(null);
   const pageCountRef = useRef<HTMLSpanElement>(null);
   const pagePercentRef = useRef<HTMLSpanElement>(null);
+  const fillRef = useRef<HTMLSpanElement>(null);
   // `paint` runs outside a render, so what it reads lives in refs.
   const boxWidth = useRef(0);
   boxWidth.current = width;
@@ -640,10 +641,16 @@ export function BookStage({
   /** The footer's page read-out, written straight to the DOM while scrubbing. */
   const writePageLabel = useCallback(
     (value: number) => {
-      const at = Math.min(Math.max(Math.round(value), 0), pages - 1);
-      const percent = pages > 1 ? Math.round((at / (pages - 1)) * 100) : 100;
-      if (pageCountRef.current) pageCountRef.current.textContent = `Page ${at + 1} of ${pages}`;
+      const at = Math.min(Math.max(value, 0), pages - 1);
+      const shown = Math.round(at);
+      const percent = pages > 1 ? Math.round((shown / (pages - 1)) * 100) : 100;
+      if (pageCountRef.current) pageCountRef.current.textContent = `Page ${shown + 1} of ${pages}`;
       if (pagePercentRef.current) pagePercentRef.current.textContent = `${percent}%`;
+      // The fill follows the thumb between pages, so it is written from the
+      // fractional value, not the rounded page the label names.
+      if (fillRef.current) {
+        fillRef.current.style.width = `${pages > 1 ? (at / (pages - 1)) * 100 : 100}%`;
+      }
     },
     [pages],
   );
@@ -1015,7 +1022,29 @@ export function BookStage({
             </p>
           </div>
           <div className="relative px-4 pb-[calc(env(safe-area-inset-bottom,0px)+0.875rem)] pt-3.5">
-            <div className="relative">
+            <div className="book-scrubber relative">
+              {/* The rail spans the full width; the fill and the chapter ticks
+                  sit inside it, inset by half the thumb, so a page of 0 or last
+                  lands under the thumb rather than past it. The ticks are drawn
+                  over the fill, so a chapter reads whether it is ahead of the
+                  reader or behind. */}
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-x-0 top-1/2 h-[var(--rail)] -translate-y-1/2 rounded-full bg-border"
+              />
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-x-[var(--thumb-r)] top-1/2 h-[var(--rail)] -translate-y-1/2"
+              >
+                <span
+                  ref={fillRef}
+                  className="absolute inset-y-0 left-0 block rounded-full bg-foreground"
+                  style={{ width: `${percent}%` }}
+                />
+                {/* One tick per chapter, so the scrubber shows where the
+                    chapters are, not just how far the page is. */}
+                <PageTicks starts={starts} pages={pages} />
+              </div>
               <input
                 ref={sliderRef}
                 type="range"
@@ -1046,11 +1075,8 @@ export function BookStage({
                   setPage(next);
                 }}
                 aria-label="Page"
-                className="book-slider h-11 w-full cursor-pointer touch-none appearance-none bg-transparent"
+                className="book-slider relative block h-11 w-full cursor-pointer touch-none appearance-none bg-transparent"
               />
-              {/* One tick per chapter, so the scrubber shows where the chapters
-                  are, not just how far the page is. */}
-              <PageTicks starts={starts} pages={pages} />
             </div>
           </div>
         </div>
@@ -1104,11 +1130,11 @@ function timeLeft(minutes: number): string {
  */
 const PageTicks = memo(function PageTicks({ starts, pages }: { starts: number[]; pages: number }) {
   return (
-    <span aria-hidden className="pointer-events-none absolute inset-x-0 top-1/2 h-1 -translate-y-1/2">
+    <span aria-hidden className="pointer-events-none absolute inset-0">
       {starts.map((start, index) => (
         <span
           key={`${start}-${index}`}
-          className="absolute top-1/2 h-[3px] w-[3px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground/25"
+          className="absolute top-1/2 h-2 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-faint-foreground"
           style={{ left: `${pages > 1 ? (start / (pages - 1)) * 100 : 0}%` }}
         />
       ))}
