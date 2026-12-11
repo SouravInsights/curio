@@ -27,6 +27,7 @@ import {
   type DiscoverFeed,
   type DiscoverSegment,
 } from "@/data/queries";
+import { SiteIcon } from "@/components/SiteIcon";
 import { useLocal } from "@/local/provider";
 import { guestSaveList } from "@/local/guest";
 import { ReaderAvatar } from "./ReaderAvatar";
@@ -933,12 +934,7 @@ function ListDetail({
                     {index + 1}
                   </span>
                   {host ? (
-                    <img
-                      src={`https://www.google.com/s2/favicons?sz=64&domain=${host}`}
-                      alt=""
-                      loading="lazy"
-                      className="mt-[3px] h-4 w-4 flex-none rounded-[var(--radius-sm)]"
-                    />
+                    <SiteIcon host={host} className="mt-[3px] h-4 w-4" />
                   ) : (
                     <span className="mt-[3px] h-4 w-4 flex-none rounded-[var(--radius-sm)] bg-muted" />
                   )}

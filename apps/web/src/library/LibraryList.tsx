@@ -18,6 +18,7 @@ import { Kbd } from "@curio/ui/components/ui/kbd";
 import { Popover, PopoverContent, PopoverTrigger } from "@curio/ui/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@curio/ui/components/ui/tooltip";
 import { cn } from "@curio/ui/lib/utils";
+import { SiteIcon } from "@/components/SiteIcon";
 import { keyFor } from "@/shell/shortcuts";
 import { Skeleton, SkeletonGroup, ShimmerText } from "@/shell/Skeleton";
 
@@ -99,14 +100,7 @@ function Favicon({ item }: { item: LibraryItem }) {
       </span>
     );
   }
-  return (
-    <img
-      src={`https://www.google.com/s2/favicons?sz=64&domain=${host}`}
-      alt=""
-      loading="lazy"
-      className="h-5 w-5 flex-none rounded-[var(--radius-sm)]"
-    />
-  );
+  return <SiteIcon host={host} className="h-5 w-5" />;
 }
 
 /** A stable 0–359 hue from a title, so a book without a cover always wears the

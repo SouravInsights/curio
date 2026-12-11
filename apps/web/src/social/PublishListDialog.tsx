@@ -23,6 +23,7 @@ import {
   DialogTitle,
 } from "@curio/ui/components/ui/dialog";
 import { cn } from "@curio/ui/lib/utils";
+import { SiteIcon } from "@/components/SiteIcon";
 import { useLocal } from "@/local/provider";
 import { useLibraryItems } from "@/local/items";
 import { useEditList, useListCopySuggestion, useMyList, usePublishList } from "@/data/queries";
@@ -110,14 +111,7 @@ function Favicon({ url, kind }: { url: string | null; kind: string }) {
       </span>
     );
   }
-  return (
-    <img
-      src={`https://www.google.com/s2/favicons?sz=64&domain=${host}`}
-      alt=""
-      loading="lazy"
-      className="h-5 w-5 flex-none rounded-[var(--radius-sm)]"
-    />
-  );
+  return <SiteIcon host={host} className="h-5 w-5" />;
 }
 
 export function PublishListDialog({

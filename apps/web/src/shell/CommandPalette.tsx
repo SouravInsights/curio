@@ -25,6 +25,7 @@ import {
   Sun,
 } from "@phosphor-icons/react";
 import { Curio } from "@curio/ui/components/curio/mascot";
+import { SiteIcon } from "@/components/SiteIcon";
 import { keyFor } from "@/shell/shortcuts";
 import type { LibraryItem } from "@/data/api";
 import type { ReaderDoc } from "@/local/items";
@@ -142,11 +143,7 @@ export function CommandPalette({
       {/* What these commands apply to. */}
       <div className="flex h-12 shrink-0 items-center gap-2.5 border-b border-[color:var(--field-line)] px-5">
         {host ? (
-          <img
-            src={`https://www.google.com/s2/favicons?sz=64&domain=${host}`}
-            alt=""
-            className="h-4 w-4 flex-none rounded-[var(--radius-sm)]"
-          />
+          <SiteIcon host={host} className="h-4 w-4" />
         ) : (
           <span className="flex-none text-green-600 dark:text-green-500">
             <Curio size={18} still />

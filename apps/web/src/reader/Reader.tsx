@@ -19,6 +19,7 @@ import {
 import { Kbd } from "@curio/ui/components/ui/kbd";
 import { cn } from "@curio/ui/lib/utils";
 import { TOOLBAR_ACTIVE, TOOLBAR_BUTTON } from "./toolbar";
+import { SiteIcon } from "@/components/SiteIcon";
 import { keyFor } from "@/shell/shortcuts";
 import type { LocalAnnotation, UndoRow } from "@/local/db";
 import type { ReaderDoc } from "@/local/items";
@@ -548,18 +549,7 @@ export function Reader({
                     className="mb-0 mt-2 inline-flex items-center gap-1.5 type-caption font-medium text-green-600 underline-offset-2 hover:underline dark:text-green-500"
                   >
                     {host ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        // `sz=64` so a 2x display still has a real image to downscale.
-                        src={`https://www.google.com/s2/favicons?sz=64&domain=${host}`}
-                        alt=""
-                        width={16}
-                        height={16}
-                        loading="lazy"
-                        decoding="async"
-                        referrerPolicy="no-referrer"
-                        className="h-4 w-4 shrink-0 rounded-[3px] bg-muted object-cover ring-1 ring-inset ring-black/5 dark:ring-white/10"
-                      />
+                      <SiteIcon host={host} className="h-4 w-4 shrink-0 rounded-[3px]" />
                     ) : null}
                     {doc.site || host}
                   </a>

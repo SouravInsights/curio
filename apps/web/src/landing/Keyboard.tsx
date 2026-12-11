@@ -3,6 +3,7 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { CornersOut, Star } from "@phosphor-icons/react";
 import { Kbd } from "@curio/ui/components/ui/kbd";
+import { SiteIcon } from "@/components/SiteIcon";
 import { keyFor } from "@/shell/shortcuts";
 import { Markdown } from "@/reader/Markdown";
 import { APPEARANCE_DEFAULT, appearanceStyle } from "@/reader/ReaderAppearance";
@@ -336,17 +337,7 @@ export function Keyboard() {
                   target="_blank"
                   rel="noreferrer"
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={`https://www.google.com/s2/favicons?sz=64&domain=${host}`}
-                    alt=""
-                    width={16}
-                    height={16}
-                    loading="lazy"
-                    decoding="async"
-                    referrerPolicy="no-referrer"
-                    className="h-4 w-4 shrink-0 rounded-[3px] bg-muted object-cover ring-1 ring-inset ring-black/5 dark:ring-white/10"
-                  />
+                  <SiteIcon host={host} className="h-4 w-4 shrink-0 rounded-[3px]" />
                   {source}
                 </a>
                 <p className="mb-0 mt-1 type-caption text-faint-foreground">{meta}</p>
