@@ -688,6 +688,40 @@ export const readingListItems = pgTable(
   (table) => [index("reading_list_items_list_idx").on(table.listId, table.position)],
 );
 
+/**
+ * One reader a list is shared with, by name.
+ *
+ * The tray is a place, not a notification: a named share sits here until the
+ * reader accepts it into their library or dismisses it. A list can reach people
+ * two ways and they are independent: this table is the named audience, and
+ * `reading_lists.share_token` is the link audience.
+ *
+ * `state` is what the tray reads. Accepting leaves the row, so the same list is
+ * not offered twice and the reader can still see where a piece came from.
+ */
+export const listRecipients = pgTable(
+  "list_recipients",
+  {
+    id: bigint("id", { mode: "number" }).generatedAlwaysAsIdentity().primaryKey(),
+    listId: bigint("list_id", { mode: "number" })
+      .notNull()
+      .references(() => readingLists.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** pending | accepted | dismissed */
+    state: text("state").notNull().default("pending"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    // A second share to the same reader is a no-op, the shape `follows` uses.
+    unique("list_recipients_pair_unique").on(table.listId, table.userId),
+    // The tray: this reader's pending shares, newest first.
+    index("list_recipients_user_idx").on(table.userId, table.state, table.createdAt.desc()),
+    check("list_recipients_state_check", sql`${table.state} in ('pending','accepted','dismissed')`),
+  ],
+);
+
 // ── follows ──────────────────────────────────────────────────────────────────
 
 /**

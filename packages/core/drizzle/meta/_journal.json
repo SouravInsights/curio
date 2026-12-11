@@ -211,6 +211,13 @@
       "when": 1797021341056,
       "tag": "0029_drop_list_published",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1797022538969,
+      "tag": "0030_list_recipients",
+      "breakpoints": true
     }
   ]
 }

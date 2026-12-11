@@ -27,13 +27,8 @@ import { cn } from "@curio/ui/lib/utils";
 import { SiteIcon } from "@/components/SiteIcon";
 import { useLocal } from "@/local/provider";
 import { useLibraryItems } from "@/local/items";
-import {
-  useEditList,
-  useListCopySuggestion,
-  useMyList,
-  usePublishList,
-  useShareList,
-} from "@/data/queries";
+import { useEditList, useListCopySuggestion, useMyList, usePublishList, useShareList } from "@/data/queries";
+import { ShareRecipients } from "./ShareRecipients";
 import type { ListInput, ListItemInput, MyList } from "@/data/api";
 
 /**
@@ -151,6 +146,7 @@ export function PublishListDialog({
   const [filter, setFilter] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{
+    listId: number;
     url: string;
     path: string;
     handle: string;
@@ -327,9 +323,10 @@ export function PublishListDialog({
       // Sharing saves first, so the list exists and has an id, then mints the
       // link. Publishing only needs the public address it already returned.
       const link =
-        mode === "share" ? await share.mutateAsync(saved.list.id) : { url: saved.url };
+        mode === "share" ? await share.mutateAsync({ id: saved.list.id }) : { url: saved.url };
       const absolute = `${window.location.origin}${link.url}`;
       setResult({
+        listId: saved.list.id,
         url: absolute,
         path: link.url,
         handle: saved.handle,
@@ -377,6 +374,7 @@ export function PublishListDialog({
 
         {result ? (
           <PublishedView
+            listId={result.listId}
             url={result.url}
             path={result.path}
             shared={result.shared}
@@ -744,6 +742,7 @@ function PickedRow({
 
 /** The next thing the reader wants is to send it somewhere. */
 function PublishedView({
+  listId,
   url,
   path,
   shared,
@@ -753,6 +752,7 @@ function PublishedView({
   onOpenLibrary,
   onClose,
 }: {
+  listId: number;
   url: string;
   path: string;
   shared: boolean;
@@ -782,6 +782,8 @@ function PublishedView({
           ? "Only people with this link can open it."
           : "Change the handle on your profile."}
       </p>
+
+      {shared ? <ShareRecipients listId={listId} /> : null}
       <div className="flex items-center gap-2">
         <Button asChild className="gap-1.5">
           <a href={path} target="_blank" rel="noreferrer">

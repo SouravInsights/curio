@@ -219,7 +219,9 @@ export function ProfileSettings({ user }: { user: Me }) {
                     aria-label="Share the list privately"
                     disabled={share.isPending}
                     onClick={() =>
-                      share.mutate(list.id, {
+                      share.mutate(
+                        { id: list.id },
+                        {
                         onSuccess: (link) => {
                           const url = `${window.location.origin}${link.url}`;
                           void navigator.clipboard.writeText(url);

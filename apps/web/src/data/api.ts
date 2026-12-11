@@ -38,6 +38,7 @@ import {
   type ReviewStats,
   type SavedList,
   type ShareLink,
+  type ReceivedShare,
   type SearchHit,
   type Suggestion,
   type SyncMutation,
@@ -84,6 +85,7 @@ export type {
   ReviewStats,
   SavedList,
   ShareLink,
+  ReceivedShare,
   SearchHit,
   Suggestion,
   SyncMutation,
@@ -159,7 +161,20 @@ export const editList = (
 export const unpublishList = (id: number): Promise<{ ok: boolean }> => api.lists.unpublish(id);
 
 /** Mint a list's private link, or return the one it already has. */
-export const shareList = (id: number): Promise<ShareLink> => api.lists.share(id);
+export const shareList = (
+  id: number,
+  handles: string[] = [],
+): Promise<ShareLink & { shared: number }> => api.lists.share(id, handles);
+
+/** Lists other readers shared with this reader, not yet accepted or dismissed. */
+export const receivedShares = (): Promise<ReceivedShare[]> => api.lists.received();
+
+/** Accept a named share: every piece into the library. */
+export const acceptReceivedShare = (id: number): Promise<SavedList> => api.lists.acceptShare(id);
+
+/** Dismiss a named share: it leaves the tray. */
+export const dismissReceivedShare = (id: number): Promise<{ ok: boolean }> =>
+  api.lists.dismissShare(id);
 
 /** Revoke a list's private link. The list and its public address stay. */
 export const unshareList = (id: number): Promise<{ ok: boolean }> => api.lists.unshare(id);

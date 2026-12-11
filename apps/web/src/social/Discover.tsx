@@ -10,6 +10,7 @@ import {
   Check,
   Compass,
   Plus,
+  ShareNetwork,
   UserPlus,
   Users,
 } from "@phosphor-icons/react";
@@ -17,7 +18,9 @@ import { Button } from "@curio/ui/components/button";
 import { toast } from "@curio/ui/components/toast";
 import { cn } from "@curio/ui/lib/utils";
 import {
+  useAcceptShare,
   useDiscoverLists,
+  useDismissShare,
   useFollowReader,
   useMe,
   useMyLists,
@@ -32,7 +35,7 @@ import { useLocal } from "@/local/provider";
 import { guestSaveList } from "@/local/guest";
 import { ReaderAvatar } from "./ReaderAvatar";
 import { Skeleton, SkeletonGroup } from "@/shell/Skeleton";
-import type { DiscoverList, MyList, ReaderCard } from "@/data/api";
+import type { DiscoverList, MyList, ReaderCard, ReceivedShare } from "@/data/api";
 
 /**
  * Discover, the way every other destination works: an index in the list pane,
@@ -55,12 +58,14 @@ import type { DiscoverList, MyList, ReaderCard } from "@/data/api";
 export type DiscoverSelection =
   | { kind: "list"; slug: string }
   | { kind: "reader"; handle: string }
+  | { kind: "share"; listId: number }
   | null;
 
 const SEGMENTS: { value: DiscoverSegment; label: string }[] = [
   { value: "lists", label: "Lists" },
   { value: "people", label: "People" },
   { value: "following", label: "Following" },
+  { value: "shared", label: "Shared" },
 ];
 
 /** The list pane: segments in the header, then the rows for the segment. */
@@ -91,22 +96,28 @@ export function Discover({
 }) {
   const activeHandle = selection?.kind === "reader" ? selection.handle : null;
   const activeSlug = selection?.kind === "list" ? selection.slug : null;
-  const segments = guest ? SEGMENTS.filter((item) => item.value !== "following") : SEGMENTS;
+  const activeShare = selection?.kind === "share" ? selection.listId : null;
+  // Following and Shared both need an account, so neither tab is offered to a guest.
+  const segments = guest
+    ? SEGMENTS.filter((item) => item.value !== "following" && item.value !== "shared")
+    : SEGMENTS;
 
   // The first row of the active segment, as a primitive, so the effect below
   // fires when the data arrives and not on every render.
   const firstHandle = segment === "people" ? (feed.readers[0]?.handle ?? null) : null;
   const firstSlug =
-    segment === "people"
+    segment === "people" || segment === "shared"
       ? null
       : ((segment === "following" ? feed.following[0]?.slug : feed.lists[0]?.slug) ?? null);
+  const firstShare = segment === "shared" ? (feed.shared[0]?.listId ?? null) : null;
 
   useEffect(() => {
     if (!autoSelect || selection) return;
     if (firstHandle) onSelect({ kind: "reader", handle: firstHandle });
     else if (firstSlug) onSelect({ kind: "list", slug: firstSlug });
+    else if (firstShare) onSelect({ kind: "share", listId: firstShare });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoSelect, selection, firstHandle, firstSlug]);
+  }, [autoSelect, selection, firstHandle, firstSlug, firstShare]);
 
   return (
     <aside className="flex h-full min-w-0 flex-col bg-sidebar">
@@ -165,6 +176,13 @@ export function Discover({
             selectedSlug={activeSlug}
             onSelect={onSelect}
             onFindPeople={() => onSegment("people")}
+          />
+        ) : segment === "shared" ? (
+          <SharedList
+            shares={feed.shared}
+            loading={feed.loading}
+            selectedListId={activeShare}
+            onSelect={onSelect}
           />
         ) : (
           <ListsList
@@ -453,6 +471,189 @@ function FollowButton({
   );
 }
 
+/**
+ * Lists addressed to this reader by name, waiting to be accepted.
+ *
+ * A place, not a feed: it only holds shares someone aimed at this reader, and a
+ * share leaves it once it is added or dismissed. Accept is the whole point, so
+ * it lives in the detail; the row is quiet.
+ */
+function SharedList({
+  shares,
+  loading,
+  selectedListId,
+  onSelect,
+}: {
+  shares: ReceivedShare[];
+  loading: boolean;
+  selectedListId: number | null;
+  onSelect: (next: DiscoverSelection) => void;
+}) {
+  if (loading) return <RowsSkeleton />;
+  if (shares.length === 0) {
+    return (
+      <EmptyIndex
+        icon={<ShareNetwork className="h-4 w-4" weight="bold" />}
+        title="Nothing shared with you"
+        body="When another reader shares a list with you by name, it waits here until you add it to your library."
+      />
+    );
+  }
+  return (
+    <>
+      {shares.map((share) => (
+        <SharedRow
+          key={share.listId}
+          share={share}
+          active={share.listId === selectedListId}
+          onSelect={() => onSelect({ kind: "share", listId: share.listId })}
+        />
+      ))}
+    </>
+  );
+}
+
+/** The same row language as a list, with the sharer named and no count churn. */
+function SharedRow({
+  share,
+  active,
+  onSelect,
+}: {
+  share: ReceivedShare;
+  active: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      aria-current={active}
+      className={cn(
+        "flex w-full items-start gap-3 border-b border-border/35 px-3 py-3 text-left transition-colors last:border-b-0",
+        active ? "bg-foreground/[0.06]" : "hover:bg-foreground/[0.03]",
+      )}
+    >
+      <ReaderAvatar name={share.handle} look={share.look} size={30} className="flex-none" />
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="type-body line-clamp-2 text-foreground">{share.title}</span>
+        {share.description ? (
+          <span className="type-caption line-clamp-2 text-muted-foreground">
+            {share.description}
+          </span>
+        ) : null}
+        <span className="flex w-full items-baseline justify-between gap-3">
+          <span className="type-meta fade-truncate min-w-0 flex-1 text-faint-foreground">
+            from @{share.handle}
+          </span>
+          <span className="type-meta flex-none tabular-nums text-faint-foreground">
+            {share.itemCount} {share.itemCount === 1 ? "piece" : "pieces"}
+          </span>
+        </span>
+      </span>
+    </button>
+  );
+}
+
+/**
+ * A named share, opened. The preview is what the sharer chose, and the one
+ * action adds every piece to the library. Nothing arrives before that tap.
+ */
+function SharedDetail({
+  share,
+  onBack,
+  onOpenLibrary,
+}: {
+  share: ReceivedShare | null;
+  onBack?: () => void;
+  onOpenLibrary: () => void;
+}) {
+  const accept = useAcceptShare();
+  const dismiss = useDismissShare();
+  const { sync } = useLocal();
+
+  return (
+    <div className="scroll-contain scroll-thin h-full overflow-y-auto bg-background">
+      {onBack ? <DetailHeader title={share?.title ?? "Shared with you"} onBack={onBack} /> : null}
+
+      {!share ? (
+        <EmptyState
+          icon={<ShareNetwork className="h-5 w-5" weight="bold" />}
+          title="Nothing open"
+          body="Pick a shared list on the left to see what someone sent you."
+        />
+      ) : (
+        <div className="mx-auto w-full max-w-[640px] px-5 pb-20 pt-8 md:px-10 md:pt-12">
+          <p className="type-label text-faint-foreground">Shared with you</p>
+          <h1 className="type-title mt-2 text-balance">{share.title}</h1>
+
+          <div className="mt-5 flex items-center gap-3">
+            <ReaderAvatar name={share.handle} look={share.look} size={36} />
+            <div className="min-w-0">
+              <p className="type-body truncate text-foreground">{share.name || `@${share.handle}`}</p>
+              <p className="type-meta text-faint-foreground">
+                @{share.handle} · {share.itemCount} {share.itemCount === 1 ? "piece" : "pieces"}
+              </p>
+            </div>
+          </div>
+
+          {share.description ? (
+            <p className="type-body mt-5 text-muted-foreground">{share.description}</p>
+          ) : null}
+
+          <ol className="mt-8 flex flex-col gap-2.5">
+            {share.preview.map((title, index) => (
+              <li key={`${title}-${index}`} className="flex gap-3">
+                <span className="type-meta w-5 flex-none text-right tabular-nums text-faint-foreground">
+                  {index + 1}
+                </span>
+                <span className="type-body min-w-0 text-foreground">{title}</span>
+              </li>
+            ))}
+          </ol>
+
+          <div className="mt-10 flex items-center gap-2 border-t border-border pt-6">
+            <Button
+              disabled={accept.isPending}
+              onClick={() =>
+                accept.mutate(share.listId, {
+                  onSuccess: (result) => {
+                    toast.success(
+                      result.added > 0
+                        ? `Added ${result.added} ${result.added === 1 ? "piece" : "pieces"} to your library.`
+                        : "Everything on that list was already in your library.",
+                    );
+                    void sync?.run();
+                    onOpenLibrary();
+                  },
+                  onError: () => toast.error("Could not add that list. Try again."),
+                })
+              }
+            >
+              <Plus className="h-4 w-4" weight="bold" />
+              Add to my library
+            </Button>
+            <Button
+              variant="ghost"
+              disabled={dismiss.isPending}
+              onClick={() =>
+                dismiss.mutate(share.listId, {
+                  onSuccess: () => toast.success("Dismissed. The list stays where it is."),
+                  onError: () => toast.error("Could not dismiss that list."),
+                })
+              }
+            >
+              Dismiss
+            </Button>
+          </div>
+          <p className="type-meta mt-3 text-faint-foreground">
+            Nothing enters your library until you add it.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function RowsSkeleton() {
   return (
     <SkeletonGroup label="Finding readers and lists">
@@ -480,6 +681,7 @@ export function DiscoverDetail({
   count,
   loading,
   selection,
+  share,
   onNavigate,
   onOpenLibrary,
   onEdit,
@@ -495,6 +697,8 @@ export function DiscoverDetail({
   /** The index is still fetching, so "nothing here" would be a lie. */
   loading: boolean;
   selection: DiscoverSelection;
+  /** The share the selection points at, when the segment is Shared. */
+  share?: ReceivedShare | null;
   onNavigate: (next: DiscoverSelection) => void;
   onOpenLibrary: () => void;
   /** Reopen the publish screen when the list is the reader's own. */
@@ -523,6 +727,11 @@ export function DiscoverDetail({
         guest={guest}
         onSignIn={onSignIn}
       />
+    );
+  }
+  if (selection.kind === "share") {
+    return (
+      <SharedDetail share={share ?? null} onBack={onBack} onOpenLibrary={onOpenLibrary} />
     );
   }
   return (
@@ -554,6 +763,15 @@ function EmptyDetail({
   count: number;
   onFindPeople?: () => void;
 }) {
+  if (segment === "shared" && count === 0) {
+    return (
+      <EmptyState
+        icon={<ShareNetwork className="h-5 w-5" weight="bold" />}
+        title="Nothing shared with you"
+        body="When another reader shares a list with you by name, it waits here until you add it to your library."
+      />
+    );
+  }
   if (segment === "following" && count === 0) {
     return (
       <EmptyState

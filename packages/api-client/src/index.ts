@@ -31,6 +31,7 @@ import {
   type ReviewStats,
   type SavedList,
   type ShareLink,
+  type ReceivedShare,
   type SearchHit,
   type Suggestion,
   type SyncMutation,
@@ -245,9 +246,36 @@ export function createCurioApi(options: ApiClientOptions) {
           .then((r) => r.data),
 
       /** Mint a list's private link, or return the one it already has. */
-      share: (id: number, init?: ApiFetchInit) =>
+      share: (id: number, handles: string[] = [], init?: ApiFetchInit) =>
         client
-          .request<{ data: ShareLink }>(`/api/v1/lists/${id}/share`, { method: "POST", ...init })
+          .request<{ data: ShareLink & { shared: number } }>(`/api/v1/lists/${id}/share`, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ handles }),
+            ...init,
+          })
+          .then((r) => r.data),
+
+      /** Lists other readers shared with this reader, not yet accepted or dismissed. */
+      received: (init?: ApiFetchInit) =>
+        client.request<{ data: ReceivedShare[] }>("/api/v1/shares", init).then((r) => r.data),
+
+      /** Accept a named share: every piece into the library. */
+      acceptShare: (id: number, init?: ApiFetchInit) =>
+        client
+          .request<{ data: SavedList }>(`/api/v1/shares/${id}/accept`, {
+            method: "POST",
+            ...init,
+          })
+          .then((r) => r.data),
+
+      /** Dismiss a named share: it leaves the tray. */
+      dismissShare: (id: number, init?: ApiFetchInit) =>
+        client
+          .request<{ data: { ok: boolean } }>(`/api/v1/shares/${id}/dismiss`, {
+            method: "POST",
+            ...init,
+          })
           .then((r) => r.data),
 
       /** Revoke a list's private link. The list and its public address stay. */
@@ -783,6 +811,7 @@ export type {
   ReviewStats,
   SavedList,
   ShareLink,
+  ReceivedShare,
   SearchHit,
   Suggestion,
   SyncMutation,

@@ -12,7 +12,14 @@ import {
   saveList,
   unpublishList,
 } from "@curio/core/lists/lists";
-import { acceptSharedList, shareList, unshareList } from "@curio/core/lists/shares";
+import {
+  acceptReceivedShare,
+  acceptSharedList,
+  dismissReceivedShare,
+  receivedShares,
+  shareList,
+  unshareList,
+} from "@curio/core/lists/shares";
 import { discoverLists, discoverReaders, followingLists, setFollow } from "@curio/core/lists/discover";
 import { suggestListCopy } from "@curio/core/lists/copy";
 import { withIdentity } from "@curio/core/platform/observability";
@@ -485,17 +492,23 @@ const lists: FastifyPluginAsyncTypebox = async (fastify) => {
         tags: ["lists"],
         summary: "Share a list privately",
         description:
-          "Mints the list's private link, or returns the one it already has, so " +
-          "sharing twice does not move a link already sent. The list is not " +
-          "published: this is for one reader or a few, not the open web.",
+          "Mints the list's private link, or returns the one it already has, and " +
+          "adds the named readers to their tray. Sharing twice does not move a " +
+          "link already sent. The list is not published: this is for one reader " +
+          "or a few, not the open web.",
         security: [{ bearerAuth: [] }],
         params: IdParams,
+        body: Type.Object({
+          handles: Type.Optional(
+            Type.Array(Type.String({ minLength: 1, maxLength: 32 }), { maxItems: 100 }),
+          ),
+        }),
         response: { ...commonErrors, 200: Type.Any() },
       },
     },
     async (request) => {
       const { scope } = authOf(request);
-      const result = await shareList(scope, request.params.id);
+      const result = await shareList(scope, request.params.id, request.body.handles ?? []);
       if (!result.ok) {
         throw createError({
           status: 404,
@@ -528,6 +541,84 @@ const lists: FastifyPluginAsyncTypebox = async (fastify) => {
       const { scope } = authOf(request);
       const result = await unshareList(scope, request.params.id);
       useLogger().set({ list: { id: request.params.id, unshared: result.ok } });
+      return { data: result };
+    },
+  );
+
+  fastify.get(
+    "/shares",
+    {
+      preHandler: fastify.requireAuth,
+      schema: {
+        tags: ["lists"],
+        summary: "Lists other readers shared with me",
+        description:
+          "The tray. Only shares addressed to this reader by name, and only the " +
+          "ones not yet accepted or dismissed. A place, not a feed.",
+        security: [{ bearerAuth: [] }],
+        response: { ...commonErrors, 200: Type.Any() },
+      },
+    },
+    async (request) => {
+      const { scope } = authOf(request);
+      const data = await receivedShares(scope);
+      useLogger().set({ shares: { count: data.length } });
+      return { data };
+    },
+  );
+
+  fastify.post(
+    "/shares/:id/accept",
+    {
+      preHandler: fastify.requireAuth,
+      config: { rateLimit: { max: 20, timeWindow: "1 minute" } },
+      schema: {
+        tags: ["lists"],
+        summary: "Accept a list shared with me",
+        description:
+          "Adds every piece to the library, the same work a public save runs, and " +
+          "closes the tray entry. A shared book is cloned whole.",
+        security: [{ bearerAuth: [] }],
+        params: IdParams,
+        response: { ...commonErrors, 200: Type.Any() },
+      },
+    },
+    async (request) => {
+      const { scope, user } = authOf(request);
+      const result = await acceptReceivedShare(scope, request.params.id);
+      if (!result.ok) {
+        throw createError({
+          status: 404,
+          message: result.reason,
+          why: "That list was not shared with you",
+          fix: "Check the tray for the lists you can accept.",
+        });
+      }
+      useLogger().set({
+        user: { id: user.id },
+        accepted_share: { listId: request.params.id, added: result.outcome.added },
+      });
+      return { data: result.outcome };
+    },
+  );
+
+  fastify.post(
+    "/shares/:id/dismiss",
+    {
+      preHandler: fastify.requireAuth,
+      schema: {
+        tags: ["lists"],
+        summary: "Dismiss a list shared with me",
+        description: "It leaves the tray. The list itself is untouched.",
+        security: [{ bearerAuth: [] }],
+        params: IdParams,
+        response: { ...commonErrors, 200: Type.Any() },
+      },
+    },
+    async (request) => {
+      const { scope } = authOf(request);
+      const result = await dismissReceivedShare(scope, request.params.id);
+      useLogger().set({ share: { listId: request.params.id, dismissed: result.ok } });
       return { data: result };
     },
   );

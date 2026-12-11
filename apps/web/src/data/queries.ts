@@ -10,6 +10,7 @@ import type {
   PublicProfile,
   ReaderCard,
   ReadingPlanState,
+  ReceivedShare,
   ReviewGrade,
 } from "@/data/api";
 import { clearSnapshots, useSnapshottedQuery, writeSnapshot } from "@/shell/snapshot";
@@ -44,6 +45,7 @@ export const keys = {
   profile: (handle: string) => ["profile", handle] as const,
   myLists: ["my-lists"] as const,
   myList: (id: number) => ["my-list", id] as const,
+  receivedShares: ["received-shares"] as const,
   sections: (id: number) => ["sections", id] as const,
 };
 
@@ -400,14 +402,16 @@ export function useFollowingLists(enabled = true) {
   });
 }
 
-/** The three ways to look at Discover. */
-export type DiscoverSegment = "lists" | "people" | "following";
+/** The ways to look at Discover, plus the shares addressed to this reader. */
+export type DiscoverSegment = "lists" | "people" | "following" | "shared";
 
 /** Everything the Discover panes read, fetched once and handed down. */
 export interface DiscoverFeed {
   lists: DiscoverList[];
   readers: ReaderCard[];
   following: DiscoverList[];
+  /** Lists other readers shared with this reader by name, still pending. */
+  shared: ReceivedShare[];
   /** The reader's own list slugs, so a feed row can say "yours". */
   myListSlugs: Set<string>;
   /** How many rows the active segment has. */
@@ -417,13 +421,18 @@ export interface DiscoverFeed {
 
 /**
  * Discover's data, for the segment that is showing. Only the active segment
- * fetches; the other two are idle, so switching tabs is the only thing that
- * costs a request.
+ * fetches; the others are idle, so switching tabs is the only thing that costs
+ * a request.
  */
-export function useDiscoverFeed(segment: DiscoverSegment, enabled = true, signedIn = true): DiscoverFeed {
+export function useDiscoverFeed(
+  segment: DiscoverSegment,
+  enabled = true,
+  signedIn = true,
+): DiscoverFeed {
   const lists = useDiscoverLists(enabled && segment === "lists");
   const readers = useReaders(enabled && segment === "people");
   const following = useFollowingLists(enabled && segment === "following" && signedIn);
+  const shared = useReceivedShares(enabled && segment === "shared" && signedIn);
   // Your own lists need a session; a guest has none, and the group is simply absent.
   const mine = useMyLists(enabled && signedIn);
 
@@ -432,7 +441,9 @@ export function useDiscoverFeed(segment: DiscoverSegment, enabled = true, signed
       ? (lists.data?.length ?? 0)
       : segment === "people"
         ? (readers.data?.length ?? 0)
-        : (following.data?.length ?? 0);
+        : segment === "following"
+          ? (following.data?.length ?? 0)
+          : (shared.data?.length ?? 0);
   // `isPending`, not `isLoading`: a query starts fetching in an effect, so its
   // very first render is neither loading nor done. `isLoading` is false for
   // that frame, which flashes the empty state before the skeleton. `isPending`
@@ -442,12 +453,15 @@ export function useDiscoverFeed(segment: DiscoverSegment, enabled = true, signed
       ? lists.isPending
       : segment === "people"
         ? readers.isPending
-        : following.isPending;
+        : segment === "following"
+          ? following.isPending
+          : shared.isPending;
 
   return {
     lists: lists.data ?? [],
     readers: readers.data ?? [],
     following: following.data ?? [],
+    shared: shared.data ?? [],
     myListSlugs: new Set((mine.data ?? []).map((list) => list.slug)),
     count,
     loading,
@@ -586,8 +600,9 @@ export function useSharedList(token: string | null) {
 export function useShareList() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (id: number) => api.shareList(id),
-    onSuccess: (_, id) => {
+    mutationFn: ({ id, handles = [] }: { id: number; handles?: string[] }) =>
+      api.shareList(id, handles),
+    onSuccess: (_, { id }) => {
       void client.invalidateQueries({ queryKey: keys.myLists });
       void client.invalidateQueries({ queryKey: keys.myList(id) });
     },
@@ -609,6 +624,33 @@ export function useUnshareList() {
 /** Accept a privately shared list: every piece into the reader's library. */
 export function useSaveSharedList() {
   return useMutation({ mutationFn: (token: string) => api.saveSharedList(token) });
+}
+
+/** Lists other readers shared with this reader, waiting in the tray. */
+export function useReceivedShares(enabled = true) {
+  return useQuery({
+    queryKey: keys.receivedShares,
+    queryFn: () => api.receivedShares(),
+    enabled,
+  });
+}
+
+/** Accept a named share. The tray entry closes and the pieces land. */
+export function useAcceptShare() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api.acceptReceivedShare(id),
+    onSuccess: () => void client.invalidateQueries({ queryKey: keys.receivedShares }),
+  });
+}
+
+/** Dismiss a named share. It leaves the tray. */
+export function useDismissShare() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api.dismissReceivedShare(id),
+    onSuccess: () => void client.invalidateQueries({ queryKey: keys.receivedShares }),
+  });
 }
 
 /** Change the reader's public identity: name, handle, bio, avatar. */

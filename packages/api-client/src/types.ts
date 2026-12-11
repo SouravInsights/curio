@@ -488,6 +488,20 @@ export interface ShareLink {
   url: string;
 }
 
+/** A list waiting in the reader's tray, from another reader. */
+export interface ReceivedShare {
+  listId: number;
+  slug: string;
+  title: string;
+  description: string;
+  handle: string;
+  name: string;
+  look: AvatarLook | null;
+  itemCount: number;
+  preview: string[];
+  sharedAt: string;
+}
+
 /** The body of publish and edit — the same shape, because it is the same screen. */
 export interface ListInput {
   title: string;

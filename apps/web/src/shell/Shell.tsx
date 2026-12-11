@@ -339,6 +339,12 @@ export function Shell() {
   // Discover's rows, fetched once here and handed to both panes, so the middle
   // column knows how much is behind the segment it is describing.
   const discoverFeed = useDiscoverFeed(discoverSegment, view === "discover", signedIn);
+  // The share the open selection points at. Null once it is accepted or
+  // dismissed and leaves the feed, which the detail reads as "nothing open".
+  const discoverShare =
+    discover?.kind === "share"
+      ? (discoverFeed.shared.find((row) => row.listId === discover.listId) ?? null)
+      : null;
 
   const addLink = useAddLink();
   const importBook = useImportBook();
@@ -1726,6 +1732,7 @@ export function Shell() {
                   count={discoverFeed.count}
                   loading={discoverFeed.loading}
                   selection={discover}
+                  share={discoverShare}
                   onOpenLibrary={() => chooseView("library")}
                   onNavigate={setDiscover}
                   onEdit={(list) => setPublish({ editing: list })}
@@ -2191,6 +2198,7 @@ export function Shell() {
                     count={discoverFeed.count}
                     loading={discoverFeed.loading}
                     selection={discover}
+                    share={discoverShare}
                     onOpenLibrary={() => chooseView("library")}
                     onNavigate={setDiscover}
                     onEdit={(list) => setPublish({ editing: list })}
