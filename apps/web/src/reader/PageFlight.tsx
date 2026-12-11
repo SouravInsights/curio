@@ -98,6 +98,42 @@ export interface PageGhostProps {
 const lerp = (a: number, b: number, p: number) => a + (b - a) * p;
 
 /**
+ * The ghost's rectangle partway along a flight.
+ *
+ * Two stops are a straight line. Three are a crossing: the middle stop is the
+ * anchor page's card, and the three are read as one rounded arc through it
+ * rather than two straight legs meeting at a corner. A corner is what made the
+ * hand-off between the two callouts read as a zag instead of one move.
+ */
+function rectAt(path: Rect[], p: number): Rect {
+  const crop = (rect: Rect) => rect.crop ?? 1;
+  if (path.length === 2) {
+    const [a, b] = path as [Rect, Rect];
+    return {
+      left: lerp(a.left, b.left, p),
+      top: lerp(a.top, b.top, p),
+      width: lerp(a.width, b.width, p),
+      height: lerp(a.height, b.height, p),
+      crop: lerp(crop(a), crop(b), p),
+    };
+  }
+  const [a, m, b] = path as [Rect, Rect, Rect];
+  // A quadratic through the three stops, with the middle one at the half: the
+  // control point is placed so the curve passes exactly through it.
+  const arc = (u: number, v: number, w: number) => {
+    const c = 2 * v - 0.5 * (u + w);
+    return (1 - p) * (1 - p) * u + 2 * (1 - p) * p * c + p * p * w;
+  };
+  return {
+    left: arc(a.left, m.left, b.left),
+    top: arc(a.top, m.top, b.top),
+    width: arc(a.width, m.width, b.width),
+    height: arc(a.height, m.height, b.height),
+    crop: arc(crop(a), crop(m), crop(b)),
+  };
+}
+
+/**
  * The page as a translucent ghost, moving between its place in the strip and a
  * callout thumbnail.
  *
@@ -175,28 +211,20 @@ export const PageGhost = forwardRef<GhostHandle, PageGhostProps>(function PageGh
   const fly = useCallback(
     (path: Rect[], options?: FlyOptions) => {
       stop();
-      const width = natural.current;
-      if (path.length < 2 || width <= 0) {
+      if (path.length < 2 || natural.current <= 0) {
         options?.onReveal?.();
         options?.onDone?.();
         return;
       }
-      const scales = path.map((rect) => rect.width / width);
-      const heights = path.map((rect, i) => (scales[i]! > 0 ? rect.height / scales[i]! : rect.height));
-      const contents = path.map((rect, i) => heights[i]! * (rect.crop ?? 1));
-      const times = path.map((_, i) => i / (path.length - 1));
       const seconds = path.length > 2 ? THROUGH_SECONDS : DIRECT_SECONDS;
+      const state = { p: 0 };
+      const apply = () => place(rectAt(path, state.p));
 
-      place(path[0]!);
+      apply();
       opacity.set(0);
 
-      const move = { duration: seconds, ease: EASE, times };
       running.current = [
-        animate(x, path.map((rect) => rect.left), move),
-        animate(y, path.map((rect) => rect.top), move),
-        animate(scale, scales, move),
-        animate(height, heights, move),
-        animate(content, contents, move),
+        animate(state, { p: 1 }, { duration: seconds, ease: EASE, onUpdate: apply }),
         animate(opacity, GHOST_OPACITY, {
           duration: seconds,
           ease: FADE_EASE,
@@ -205,7 +233,7 @@ export const PageGhost = forwardRef<GhostHandle, PageGhostProps>(function PageGh
       ];
       schedule(seconds, options);
     },
-    [stop, place, schedule, x, y, scale, height, content, opacity],
+    [stop, place, schedule, opacity],
   );
 
   const chase = useCallback(

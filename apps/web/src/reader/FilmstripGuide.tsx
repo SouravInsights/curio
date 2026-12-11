@@ -84,6 +84,12 @@ export const FilmstripGuide = forwardRef<GuideHandle, FilmstripGuideProps>(funct
   /** The side the card last left, and when, for a crossing through the anchor. */
   const lastSide = useRef<Placed | null>(null);
   const hiddenAt = useRef(0);
+  /**
+   * The reader pressed the callout: the ghost is on its way to the page card and
+   * the strip is scrolling that card in. Every page the strip crosses on the way
+   * is the journey, not a new choice, so none of them starts a flight.
+   */
+  const home = useRef(false);
   const ghost = useRef<GhostHandle>(null);
   const thumbEls = useRef<Record<Placed, HTMLDivElement | null>>({ ahead: null, behind: null });
   const cardEls = useRef<Record<Placed, HTMLDivElement | null>>({ ahead: null, behind: null });
@@ -150,6 +156,7 @@ export const FilmstripGuide = forwardRef<GuideHandle, FilmstripGuideProps>(funct
 
   const reset = useCallback(() => {
     token.current++;
+    home.current = false;
     ghost.current?.stop();
     shown.current = "none";
     lastSide.current = null;
@@ -198,6 +205,19 @@ export const FilmstripGuide = forwardRef<GuideHandle, FilmstripGuideProps>(funct
       viewing.current = next;
       const at = anchor.current;
       if (at == null) return;
+
+      // The callout was pressed. The ghost is already flying to the page card
+      // and the strip is scrolling it in; the pages in between are the journey,
+      // not a new choice. A move away from the anchor is the reader taking over
+      // again, so that one is a real change and gets a flight.
+      if (home.current) {
+        const closing = Math.abs(next - at) < Math.abs(prev - at);
+        if (closing) {
+          if (next === at) home.current = false;
+          return;
+        }
+        home.current = false;
+      }
 
       // Back on the anchor: there is nowhere to return to, so the card lifts off
       // and flies to the page it is for.
@@ -265,6 +285,7 @@ export const FilmstripGuide = forwardRef<GuideHandle, FilmstripGuideProps>(funct
   const returnHome = useCallback(() => {
     const placed = shown.current;
     if (placed === "none") return;
+    home.current = true;
     shown.current = "none";
     lastSide.current = null;
     lift(placed);

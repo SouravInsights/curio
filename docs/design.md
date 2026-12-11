@@ -249,16 +249,20 @@ bars, off the screen until asked for.
     about 55% of the way through, and the ghost fades out into it.
   - *Crossing the anchor.* The callout does not slide across. The outgoing card
     fades out at once and one ghost flies from its card, touches the anchor
-    page's card and lands where the incoming card appears (about 0.56s), so the
-    hand-off reads as one arc.
+    page's card and lands where the incoming card appears (about 0.56s). The
+    three stops are read as one rounded arc through the page card, not two
+    straight legs meeting at a corner, so the hand-off is a single move rather
+    than a zag that halts on arrival.
   - *Coming back.* Returning to the anchor, by pressing the callout or by
     scrubbing back to it, lifts the callout off as the ghost, which grows out of
     its card and flies to the page card while the strip is still scrolling
     that card into place. The ghost follows the card's live position every frame
     and lands on it, rather than flying to where it was. The callout fades out as
     the ghost takes off. Pressing also springs the strip to the anchor, at the
-    same time. If the callout had not yet made it on screen when the reader
-    comes back, the flight in the air is simply cancelled.
+    same time; the pages the strip crosses on the way are the journey, not a new
+    choice, so none of them starts a flight of its own. If the callout had not
+    yet made it on screen when the reader comes back, the flight in the air is
+    simply cancelled.
   - *Built once.* Both callouts and the ghost are mounted once, a moment after the
     filmstrip opens (staggered, because the chapter inside each is parsed once),
     and are only faded and flown afterwards. A flight never mounts a chapter, and
