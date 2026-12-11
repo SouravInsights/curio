@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type CSSProperties } from "react";
-import { ArrowSquareOut, LinkSimple, PencilSimple, Trash } from "@phosphor-icons/react";
+import { ArrowSquareOut, LinkBreak, LinkSimple, PencilSimple, Trash } from "@phosphor-icons/react";
 import { AvatarPicker } from "@blobbies/react";
 import type { AvatarOptions } from "@blobbies/react";
 import { Button } from "@curio/ui/components/button";
@@ -14,7 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@curio/ui/components/ui/dialog";
-import { useMyLists, useShareList, useUnpublishList, useUpdateMe } from "@/data/queries";
+import { useMyLists, useShareList, useUnpublishList, useUnshareList, useUpdateMe } from "@/data/queries";
 import { ReaderAvatar } from "./ReaderAvatar";
 import { PublishListDialog } from "./PublishListDialog";
 import type { AvatarLook, Me, MyList } from "@/data/api";
@@ -28,14 +28,16 @@ import type { AvatarLook, Me, MyList } from "@/data/api";
  * never opens the picker still has a stable face.
  *
  * Your lists live here too, because this is the page that owns "what other
- * people can see". Edit reopens the same publish screen; unpublish takes the
- * page down and leaves the pieces in the library.
+ * people can see". Edit reopens the same publish screen; Share copies a private
+ * link; revoke clears it; unpublish takes the page down and leaves the pieces
+ * in the library.
  */
 export function ProfileSettings({ user }: { user: Me }) {
   const update = useUpdateMe();
   const lists = useMyLists();
   const unpublish = useUnpublishList();
   const share = useShareList();
+  const unshare = useUnshareList();
 
   const [name, setName] = useState(user.name);
   const [handle, setHandle] = useState(user.handle ?? "");
@@ -191,7 +193,9 @@ export function ProfileSettings({ user }: { user: Me }) {
                   <p className="type-body truncate text-foreground">{list.title}</p>
                   <p className="type-meta text-faint-foreground">
                     {list.itemCount} {list.itemCount === 1 ? "piece" : "pieces"} ·{" "}
-                    {list.published ? "published" : "not published"}
+                    {[list.published ? "published" : null, list.shared ? "shared" : null]
+                      .filter(Boolean)
+                      .join(" · ") || "not published"}
                   </p>
                 </div>
                 <div className="flex flex-none items-center gap-0.5">
@@ -233,6 +237,26 @@ export function ProfileSettings({ user }: { user: Me }) {
                   >
                     <LinkSimple className="h-4 w-4" />
                   </Button>
+                  {list.shared ? (
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label="Revoke the private link"
+                      disabled={unshare.isPending}
+                      onClick={() =>
+                        unshare.mutate(list.id, {
+                          onSuccess: () =>
+                            toast.success(
+                              "Link revoked. Anyone who had it can no longer open the list.",
+                            ),
+                          onError: () => toast.error("Could not revoke the link."),
+                        })
+                      }
+                      className="text-muted-foreground"
+                    >
+                      <LinkBreak className="h-4 w-4" />
+                    </Button>
+                  ) : null}
                   {list.published ? (
                     <Button
                       variant="ghost"

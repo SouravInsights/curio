@@ -465,6 +465,8 @@ export interface MyList {
   title: string;
   description: string;
   published: boolean;
+  /** Whether a private link exists. Never exposed on someone else's profile. */
+  shared: boolean;
   publishedAt: string | null;
   itemCount: number;
   updatedAt: string;

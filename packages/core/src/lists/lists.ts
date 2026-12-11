@@ -61,6 +61,8 @@ export interface MyList {
   title: string;
   description: string;
   published: boolean;
+  /** Whether a private link exists. Never exposed on someone else's profile. */
+  shared: boolean;
   publishedAt: string | null;
   itemCount: number;
   updatedAt: string;
@@ -96,6 +98,8 @@ function toMyList(row: {
   title: string;
   description: string;
   visibility: string;
+  /** Absent on a public profile read, where a private link is not the viewer's business. */
+  shareToken?: string | null;
   publishedAt: Date | null;
   updatedAt: Date;
   itemCount: number;
@@ -106,6 +110,7 @@ function toMyList(row: {
     title: row.title,
     description: row.description,
     published: row.visibility === "public",
+    shared: Boolean(row.shareToken),
     publishedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
     itemCount: row.itemCount,
     updatedAt: row.updatedAt.toISOString(),
@@ -207,6 +212,7 @@ export async function myLists(scope: Scope): Promise<MyList[]> {
       title: readingLists.title,
       description: readingLists.description,
       visibility: readingLists.visibility,
+      shareToken: readingLists.shareToken,
       publishedAt: readingLists.publishedAt,
       updatedAt: readingLists.updatedAt,
       itemCount: sql<number>`(select count(*)::int from ${readingListItems} where ${readingListItems.listId} = ${readingLists.id})`,
@@ -483,6 +489,7 @@ async function myListById(userId: string, id: number): Promise<MyList | null> {
       title: readingLists.title,
       description: readingLists.description,
       visibility: readingLists.visibility,
+      shareToken: readingLists.shareToken,
       publishedAt: readingLists.publishedAt,
       updatedAt: readingLists.updatedAt,
       itemCount: sql<number>`(select count(*)::int from ${readingListItems} where ${readingListItems.listId} = ${readingLists.id})`,
