@@ -133,7 +133,19 @@ interface Props {
   children?: ReactNode;
 }
 
-const isDark = () => document.documentElement.classList.contains("dark");
+/**
+ * Whether the text a mark sits on sits on dark paper.
+ *
+ * The app's own `.dark` class is not the answer: a reader can set a Light or
+ * Sepia paper while the app is dark, or the reverse, and the ink has to follow
+ * the paper, not the chrome around it. The paper is the nearest ancestor that
+ * carries a `data-theme`; with none, the app's own theme decides.
+ */
+function paperIsDark(container: HTMLElement | null): boolean {
+  const paper = container?.closest<HTMLElement>("[data-theme]");
+  if (paper) return paper.dataset.theme === "dark";
+  return document.documentElement.classList.contains("dark");
+}
 
 export function Highlight({
   containerRef,
@@ -195,14 +207,20 @@ export function Highlight({
     [containerRef],
   );
 
-  // Theme flips repaint every mark's ink/wash.
+  // Theme flips repaint every mark's ink/wash: the app's own class, and the
+  // paper under the text, which can be a different theme altogether.
   useEffect(() => {
-    const update = () => setDark(document.documentElement.classList.contains("dark"));
+    const update = () => setDark(paperIsDark(containerRef.current));
     update();
     const observer = new MutationObserver(update);
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    observer.observe(document.documentElement, {
+      attributes: true,
+      subtree: true,
+      attributeFilter: ["data-theme"],
+    });
     return () => observer.disconnect();
-  }, []);
+  }, [containerRef]);
 
   /*
    * Paragraph registry: every text block in the article gets ko-rning off (so a
@@ -262,7 +280,7 @@ export function Highlight({
     let n: Node | null;
     while ((n = walker.nextNode())) nodes.push(n as Text);
 
-    const p = paint(mark.hue, isDark());
+    const p = paint(mark.hue, paperIsDark(containerRef.current));
     let offset = 0;
     const segments: { node: Text; from: number; to: number; at: number }[] = [];
     for (const node of nodes) {
