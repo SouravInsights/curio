@@ -108,7 +108,15 @@ const sync: FastifyPluginAsyncTypebox = async (fastify) => {
       for (const mutation of request.body.mutations) {
         try {
           if (mutation.entity === "document") {
-            await applyDocumentPatch(scope, Number(mutation.id), mutation.payload);
+            const matched = await applyDocumentPatch(scope, Number(mutation.id), mutation.payload);
+            if (!matched) {
+              failed.push({
+                seq: mutation.seq,
+                code: "not_found",
+                message: "That document is not in this library.",
+              });
+              continue;
+            }
             applied.push(mutation.seq);
             continue;
           }

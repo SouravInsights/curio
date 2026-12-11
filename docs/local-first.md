@@ -212,16 +212,17 @@ the server no longer has:
    local row the server did not return, so a stale row repairs itself the moment
    the reader opens the app: no one is asked to do anything, and there is no
    window in which the library is quietly wrong. A full pull is a page of
-   metadata, not a page of text, so it is cheap enough to do every time. Two
+   metadata, not a page of text, so it is cheap enough on open. Two
    things keep it safe: it walks from the beginning and not from the cursor,
    because pruning against a prefix deletes live rows; and it prunes only after
    a walk that reached the end, for the same reason. A cursor pull cannot report
    a deleted row, and an installed app can stay open for days, so the open is
-   not enough on its own: a foreground return reconciles too, at most once every
-   30 seconds, so a removal reaches every device without waiting for the hourly
-   clock or a reload. A failed pass retries on the next trigger, so the reader
-   is never asked to do anything; the only status the app shows is `offline`,
-   which says the browser has no network and clears itself when it comes back.
+   not enough on its own. A foreground return reconciles too, at most once an
+   hour, and the same hourly clock runs in a long-lived window. Between those, a
+   return to the app is a cheap cursor pull, which covers edits. A failed pass
+   retries on the next trigger, so the reader is never asked to do anything; the
+   only status the app shows is `offline`, which says the browser has no network
+   and clears itself when it comes back.
 
 Boot order is "render from disk, verify in the background", not the conventional
 "authenticate, then fetch, then render":

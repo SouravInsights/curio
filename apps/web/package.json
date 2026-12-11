@@ -8,7 +8,8 @@
     "start": "next start --port 3000",
     "postinstall": "fumadocs-mdx",
     "typecheck": "tsc --noEmit",
-    "pwa:assets": "bun scripts/generate-pwa-assets.ts"
+    "pwa:assets": "bun scripts/generate-pwa-assets.ts",
+    "test": "bun test"
   },
   "dependencies": {
     "@better-auth/oauth-provider": "^1.7.29",
@@ -46,11 +47,13 @@
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",
     "@tailwindcss/typography": "^0.5.20",
+    "@types/bun": "^1.4.5",
     "@types/mdx": "^2.0.14",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.7.0",
+    "fake-indexeddb": "^6.2.9",
     "postcss": "^8.5.33",
     "sharp": "^0.35.5",
     "tailwindcss": "^4",

@@ -143,7 +143,7 @@ export async function applyDocumentPatch(
   scope: Scope,
   id: number,
   patch: { readState?: string; favorite?: boolean; readProgress?: number },
-) {
+): Promise<boolean> {
   const set: {
     readState?: string;
     favorite?: boolean;
@@ -159,8 +159,13 @@ export async function applyDocumentPatch(
     set.readProgress = Math.max(0, Math.min(100, Math.round(patch.readProgress)));
     set.lastReadAt = new Date();
   }
-  await db
+  const updated = await db
     .update(documents)
     .set(set)
-    .where(and(eq(documents.id, id), eq(documents.libraryId, scope.libraryId)));
+    .where(and(eq(documents.id, id), eq(documents.libraryId, scope.libraryId)))
+    .returning({ id: documents.id });
+  // False means no row matched: the id is not in this library. The caller must
+  // report that as a failure, or the outbox keeps a patch the server will never
+  // accept and the row it names never exists.
+  return updated.length > 0;
 }

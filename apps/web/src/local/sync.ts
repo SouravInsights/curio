@@ -1,5 +1,4 @@
 import type { AnnotationChange, DocumentChange, SyncMutation } from "@/data/api";
-import { syncPush, syncPullAnnotations, syncPullDocuments } from "@/data/api";
 import {
   META_CURSOR,
   META_ITEMS_CURSOR,
@@ -7,6 +6,27 @@ import {
   type LocalAnnotation,
   type LocalItem,
 } from "./db";
+
+/**
+ * The server calls the loop makes. Injected so the loop can be tested without a
+ * network, and so the engine does not depend on the app's data layer.
+ */
+export interface SyncApi {
+  push(mutations: SyncMutation[]): Promise<{
+    applied: number[];
+    failed: { seq: number; code: string; message: string }[];
+  }>;
+  pullAnnotations(cursor: string | null): Promise<{
+    cursor: string | null;
+    hasMore: boolean;
+    annotations: AnnotationChange[];
+  }>;
+  pullDocuments(cursor: string | null): Promise<{
+    cursor: string | null;
+    hasMore: boolean;
+    documents: DocumentChange[];
+  }>;
+}
 
 /**
  * The sync loop.
@@ -25,13 +45,6 @@ const PULL_PAGE_LIMIT = 50;
 /** A mutation the server keeps rejecting is dropped and logged, not retried forever. */
 const MAX_ATTEMPTS = 5;
 
-/** The last step that failed, for a caller that wants to show the reader. */
-export interface SyncFailure {
-  step: string;
-  message: string;
-  at: number;
-}
-
 export class SyncEngine {
   private timer: ReturnType<typeof setInterval> | null = null;
   private running = false;
@@ -41,9 +54,6 @@ export class SyncEngine {
   /** When the last full reconcile started, so a foreground return does not repeat one. */
   private lastReconcileAt = 0;
   private reconcileTimer: ReturnType<typeof setInterval> | null = null;
-  private readonly listeners = new Set<() => void>();
-  /** The last step that failed, or null when the last pass was clean. */
-  private failure: SyncFailure | null = null;
   /** Documents the server removed in this pass, whose marks are now orphaned. */
   private readonly removedDocuments = new Set<number>();
   /** True while the next document pull should also delete rows it does not return. */
@@ -57,13 +67,16 @@ export class SyncEngine {
   private static readonly BACKGROUND_GAP_MS = 15_000;
   /**
    * A foreground return reconciles at most this often. A cursor pull cannot
-   * report a row the server deleted — only a full walk can — so coming back to
-   * the app has to be able to notice one. Half a minute keeps a tab switch
-   * cheap while making a deletion felt on the next look.
+   * report a row the server deleted; only a full walk can. The cold open and the
+   * hourly timer already cover that, so a return to the app is left to the cheap
+   * cursor pull.
    */
-  private static readonly FOREGROUND_RECONCILE_GAP_MS = 30_000;
+  private static readonly FOREGROUND_RECONCILE_GAP_MS = 60 * 60 * 1000;
 
-  constructor(private readonly db: CurioDb) {}
+  constructor(
+    private readonly db: CurioDb,
+    private readonly api: SyncApi,
+  ) {}
 
   /** A write happened — flush soon. Cheap to call on every keystroke. */
   kick(): void {
@@ -95,17 +108,6 @@ export class SyncEngine {
     window.removeEventListener("online", this.onNetwork);
     window.removeEventListener("focus", this.onFocus);
     document.removeEventListener("visibilitychange", this.onVisible);
-  }
-
-  /** Subscribe to "the stores changed" so a caller can re-run a live query. */
-  subscribe(listener: () => void): () => void {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
-  }
-
-  /** The last failed step, or null. Read after a `subscribe` notification. */
-  get lastFailure(): SyncFailure | null {
-    return this.failure;
   }
 
   /**
@@ -162,9 +164,9 @@ export class SyncEngine {
     this.running = true;
     // Each step is independent: a failed push must not stop the pull, and a
     // failed pull must not stop the other entity. Offline, all of them fail
-    // fast and the outbox keeps the writes for the next trigger. But a failure
-    // is recorded and logged, never swallowed: a sync that dies quietly is how
-    // one device keeps stale data and the reader has no way to know.
+    // fast and the outbox keeps the writes for the next trigger. A failure is
+    // logged, never swallowed: a sync that dies quietly is how one device keeps
+    // stale data and the reader has no way to know.
     // A resync reconciles both entities: a full pull that also deletes local
     // rows the server did not return.
     const reconcile = this.reconcile;
@@ -181,24 +183,13 @@ export class SyncEngine {
     }
   }
 
-  /** Run one step, recording and logging a failure instead of hiding it. */
+  /** Run one step, logging a failure instead of hiding it. */
   private async step(name: string, fn: () => Promise<void>): Promise<void> {
     try {
       await fn();
-      if (this.failure?.step === name) {
-        this.failure = null;
-        this.emit();
-      }
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      this.failure = { step: name, message, at: Date.now() };
       console.error(`[sync] ${name} failed:`, error);
-      this.emit();
     }
-  }
-
-  private emit(): void {
-    for (const listener of this.listeners) listener();
   }
 
   /** Drain the outbox in order. Idempotent on each mutation's id. */
@@ -256,7 +247,7 @@ export class SyncEngine {
     if (skipped.length) await this.db.outbox.bulkDelete(skipped);
     if (!mutations.length) return;
 
-    const result = await syncPush(mutations);
+    const result = await this.api.push(mutations);
 
     // An applied row is done. A write that landed while the request was in
     // flight is a mutation of its own, queued behind this one, so nothing is
@@ -311,12 +302,14 @@ export class SyncEngine {
     if (!this.removedDocuments.size) return;
     const ids = [...this.removedDocuments];
     this.removedDocuments.clear();
-    const pending = new Set((await this.db.outbox.toArray()).map((row) => row.id));
-    const orphans = (await this.db.annotations.where("documentId").anyOf(ids).toArray()).filter(
-      (row) => !pending.has(row.clientId),
-    );
-    if (!orphans.length) return;
-    await this.db.annotations.bulkDelete(orphans.map((row) => row.clientId));
+    await this.db.transaction("rw", this.db.annotations, this.db.outbox, async () => {
+      const pending = new Set((await this.db.outbox.toArray()).map((row) => row.id));
+      const orphans = (await this.db.annotations.where("documentId").anyOf(ids).toArray()).filter(
+        (row) => !pending.has(row.clientId),
+      );
+      if (!orphans.length) return;
+      await this.db.annotations.bulkDelete(orphans.map((row) => row.clientId));
+    });
   }
 
   /** Walk the annotation cursor forward until the server has nothing newer. */
@@ -325,7 +318,7 @@ export class SyncEngine {
     let cursor = reconcile ? null : await this.meta(META_CURSOR);
     let complete = false;
     for (let page = 0; page < PULL_PAGE_LIMIT; page++) {
-      const result = await syncPullAnnotations(cursor);
+      const result = await this.api.pullAnnotations(cursor);
       await this.apply(result.annotations, seen);
       cursor = result.cursor;
       await this.setMeta(META_CURSOR, cursor);
@@ -348,7 +341,7 @@ export class SyncEngine {
     let cursor = reconcile ? null : await this.meta(META_ITEMS_CURSOR);
     let complete = false;
     for (let page = 0; page < PULL_PAGE_LIMIT; page++) {
-      const result = await syncPullDocuments(cursor);
+      const result = await this.api.pullDocuments(cursor);
       await this.applyItems(result.documents, seen);
       cursor = result.cursor;
       await this.setMeta(META_ITEMS_CURSOR, cursor);
@@ -371,11 +364,15 @@ export class SyncEngine {
    */
   async apply(changes: AnnotationChange[], seen?: Set<string> | null): Promise<void> {
     if (!changes.length) return;
-    const pending = new Set((await this.db.outbox.toArray()).map((row) => row.id));
-    await this.db.transaction("rw", this.db.annotations, async () => {
+    // The outbox is read in the same transaction as the write, so a local write
+    // that lands while this runs is seen, not overwritten by the pulled row.
+    await this.db.transaction("rw", this.db.annotations, this.db.outbox, async () => {
+      const pending = new Set((await this.db.outbox.toArray()).map((row) => row.id));
       for (const change of changes) {
         if (change.deleted) {
-          await this.db.annotations.delete(change.clientId);
+          // A local change not yet sent wins over the server's delete, the same
+          // as everywhere else. Its pending row also protects it from the prune.
+          if (!pending.has(change.clientId)) await this.db.annotations.delete(change.clientId);
           continue;
         }
         seen?.add(change.clientId);
@@ -383,7 +380,6 @@ export class SyncEngine {
         await this.db.annotations.put(toLocal(change));
       }
     });
-    for (const listener of this.listeners) listener();
   }
 
   /**
@@ -399,13 +395,15 @@ export class SyncEngine {
     seen?: Set<number> | null,
   ): Promise<void> {
     if (!changes.length) return;
-    const pending = new Map<number, Set<string>>();
-    for (const row of await this.db.outbox.where("entity").equals("document").toArray()) {
-      const fields = pending.get(Number(row.id)) ?? new Set<string>();
-      for (const field of Object.keys(row.payload ?? {})) fields.add(field);
-      pending.set(Number(row.id), fields);
-    }
-    await this.db.transaction("rw", this.db.items, async () => {
+    // The outbox is read in the same transaction as the write, so a local write
+    // that lands while this runs is seen, not overwritten by the pulled row.
+    await this.db.transaction("rw", this.db.items, this.db.outbox, async () => {
+      const pending = new Map<number, Set<string>>();
+      for (const row of await this.db.outbox.where("entity").equals("document").toArray()) {
+        const fields = pending.get(Number(row.id)) ?? new Set<string>();
+        for (const field of Object.keys(row.payload ?? {})) fields.add(field);
+        pending.set(Number(row.id), fields);
+      }
       for (const change of changes) {
         if (change.hidden) {
           this.removedDocuments.add(change.id);
@@ -430,7 +428,6 @@ export class SyncEngine {
         });
       }
     });
-    for (const listener of this.listeners) listener();
   }
 
   /** Delete the local rows a full pull did not return. */
@@ -450,11 +447,13 @@ export class SyncEngine {
    * server no longer has.
    */
   private async deleteMissingMarks(seen: Set<string>): Promise<void> {
-    const pending = new Set((await this.db.outbox.toArray()).map((row) => row.id));
-    const local = (await this.db.annotations.toCollection().primaryKeys()) as string[];
-    const orphans = local.filter((id) => !seen.has(id) && !pending.has(id));
-    if (!orphans.length) return;
-    await this.db.annotations.bulkDelete(orphans);
+    await this.db.transaction("rw", this.db.annotations, this.db.outbox, async () => {
+      const pending = new Set((await this.db.outbox.toArray()).map((row) => row.id));
+      const local = (await this.db.annotations.toCollection().primaryKeys()) as string[];
+      const orphans = local.filter((id) => !seen.has(id) && !pending.has(id));
+      if (!orphans.length) return;
+      await this.db.annotations.bulkDelete(orphans);
+    });
   }
 
   private async meta(key: string): Promise<string | null> {

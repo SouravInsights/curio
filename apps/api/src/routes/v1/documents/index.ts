@@ -131,10 +131,14 @@ const documents: FastifyPluginAsyncTypebox = async (fastify) => {
         response: { ...commonErrors, 200: Type.Any() },
       },
     },
-    async (request) => {
+    async (request, reply) => {
       const { scope } = authOf(request);
       const { id } = request.params;
-      await applyDocumentPatch(scope, id, request.body);
+      const matched = await applyDocumentPatch(scope, id, request.body);
+      if (!matched) {
+        reply.code(404);
+        return { error: { code: "not_found", message: "That document is not in your library." } };
+      }
       useLogger().set({
         document: {
           id,

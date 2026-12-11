@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useRef } from "react";
 import { useMe } from "@/data/queries";
+import { syncPullAnnotations, syncPullDocuments, syncPush } from "@/data/api";
 import { dropDb, openDb, type CurioDb } from "./db";
 import {
   clearBodyLoader,
@@ -10,7 +11,7 @@ import {
   setBodyLoader,
   type ContentDb,
 } from "./content";
-import { SyncEngine, type SyncFailure } from "./sync";
+import { SyncEngine } from "./sync";
 import { GUEST_ID, loadGuestBody } from "./guest";
 import { clearSnapshots } from "@/shell/snapshot";
 
@@ -40,9 +41,6 @@ export interface SyncLike {
   resync(): Promise<void>;
   start(): void;
   stop(): void;
-  subscribe(listener: () => void): () => void;
-  /** The last failed step, or null. Undefined for a guest, which never syncs. */
-  lastFailure?: SyncFailure | null;
   /** False when there is nowhere to push. The write paths skip the outbox then. */
   durable?: boolean;
 }
@@ -53,7 +51,6 @@ const guestSync: SyncLike = {
   async resync() {},
   start() {},
   stop() {},
-  subscribe: () => () => {},
   durable: false,
 };
 
@@ -92,7 +89,15 @@ export function LocalProvider({ children }: { children: React.ReactNode }) {
       setBodyLoader(GUEST_ID, loadGuestBody);
       return { db, sync: guestSync, content };
     }
-    return { db, sync: new SyncEngine(db), content };
+    return {
+      db,
+      sync: new SyncEngine(db, {
+        push: syncPush,
+        pullAnnotations: syncPullAnnotations,
+        pullDocuments: syncPullDocuments,
+      }),
+      content,
+    };
   }, [identity]);
 
   // Ask the browser to keep this origin's storage. Best effort: if it says no,
