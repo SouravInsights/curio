@@ -415,7 +415,11 @@ export function Reader({
       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[3px]">
         <div
           ref={progressRef}
-          className="h-full origin-left scale-x-0 bg-foreground/25 transition-transform duration-100 ease-out"
+          // The scroll writes `transform`; the start is `scaleX(0)` here, not a
+          // Tailwind `scale-x-0` utility, which would set the separate `scale`
+          // property and multiply the scroll's transform down to nothing.
+          style={{ transform: "scaleX(0)" }}
+          className="h-full origin-left bg-foreground/25 transition-transform duration-100 ease-out"
         />
       </div>
       {mobile ? (
@@ -612,7 +616,8 @@ export function Reader({
             <div className="h-1 flex-1 overflow-hidden rounded-full bg-border">
               <div
                 ref={footerProgressRef}
-                className="h-full origin-left scale-x-0 bg-foreground"
+                style={{ transform: "scaleX(0)" }}
+                className="h-full origin-left bg-foreground"
               />
             </div>
             <span
