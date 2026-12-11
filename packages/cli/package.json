@@ -1,6 +1,6 @@
 {
   "name": "@curioapp/cli",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Curio from the terminal: search, ask and save in your reading library, and connect local agents over MCP.",
   "type": "module",
   "license": "MIT",
