@@ -867,6 +867,9 @@ mark.hl {
 .book-page {
   background: hsl(var(--background));
   color: hsl(var(--foreground));
+  /* Another reader's mark is half this page's own ink, so the dotted rule
+     follows the paper the way the mark's ink does. */
+  --reader-highlight: hsl(var(--foreground) / 0.5);
   /* The surface a page sits on in the filmstrip. A step away from the paper, so
      a page reads as a card on a canvas rather than as the whole screen. */
   --canvas: var(--reader-canvas);
@@ -914,6 +917,7 @@ mark.hl {
 .reader-paper {
   background: hsl(var(--background));
   color: hsl(var(--foreground));
+  --reader-highlight: hsl(var(--foreground) / 0.5);
 }
 
 .book-page {
