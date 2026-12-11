@@ -3,7 +3,7 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
 import { BackToPage } from "./BackToPage";
-import { PageGhost, type GhostHandle, type Rect } from "./PageFlight";
+import { GHOST_PEAK, PageGhost, type GhostHandle, type Rect } from "./PageFlight";
 import type { PageGeometry } from "./PagePreview";
 
 type Placed = "ahead" | "behind";
@@ -191,7 +191,9 @@ export const FilmstripGuide = forwardRef<GuideHandle, FilmstripGuideProps>(funct
       }
       if (reduced() || !ghost.current) return;
       const from = ghost.current.rect() ?? cardRect(placed);
-      if (from) ghost.current.chase(from, () => anchorRect.current(), { fade: 0 });
+      // The callout is up and the ghost is not, so the ghost comes in at full
+      // and fades out as it grows into the page card: the card is what is left.
+      if (from) ghost.current.chase(from, () => anchorRect.current(), { from: GHOST_PEAK, fade: 0 });
     },
     [light, cardRect],
   );

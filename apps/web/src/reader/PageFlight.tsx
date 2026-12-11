@@ -34,7 +34,7 @@ const RING_PX = 2;
  * tint: you are meant to watch it travel and only miss it where it overlaps the
  * card it came from.
  */
-const GHOST_PEAK = 0.6;
+export const GHOST_PEAK = 0.6;
 /**
  * The transform curve, measured off Kindle's own flight. It leaves gently and
  * settles, so the shrink is spread across the travel. A departure curve spends
@@ -53,6 +53,12 @@ export interface FlyOptions {
   onReveal?: () => void;
   /** The ghost has landed. */
   onDone?: () => void;
+  /**
+   * The opacity it starts at. Lifting off the page card, the ghost comes up
+   * from nothing; leaving the callout it is already there to be seen, so it
+   * starts at full and fades out as it lands.
+   */
+  from?: number;
   /**
    * The opacity it ends at. A raise fades up from nothing; a leg of a longer
    * journey picks up where the ghost is, so a page that changes its mind
@@ -240,7 +246,7 @@ export const PageGhost = forwardRef<GhostHandle, PageGhostProps>(function PageGh
       // has, so changing its mind does not blink it.
       const lift = fromOpacity <= 0 && toOpacity > 0;
       const fade = lift
-        ? { keyframes: [0, toOpacity, toOpacity], times: [0, 0.16, 1] }
+        ? { keyframes: [0, toOpacity, toOpacity], times: [0, 0.06, 1] }
         : { keyframes: [fromOpacity, toOpacity], times: [0, 1] };
       running.current = [
         animate(progress, 1, { duration: seconds, ease: EASE }),
@@ -265,7 +271,7 @@ export const PageGhost = forwardRef<GhostHandle, PageGhostProps>(function PageGh
       }
       from.current = start;
       target.current = to;
-      run(DIRECT_SECONDS, opacity.get(), options?.fade ?? GHOST_PEAK, options);
+      run(DIRECT_SECONDS, options?.from ?? opacity.get(), options?.fade ?? GHOST_PEAK, options);
     },
     [stop, run, opacity],
   );
