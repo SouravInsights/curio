@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { MutableRefObject } from "react";
+import type { MutableRefObject, Ref } from "react";
 import { animate, motion } from "motion/react";
 import { CaretLeft, CaretRight, ListBullets } from "@phosphor-icons/react";
 import {
@@ -1023,28 +1023,7 @@ export function BookStage({
           </div>
           <div className="relative px-4 pb-[calc(env(safe-area-inset-bottom,0px)+0.875rem)] pt-3.5">
             <div className="book-scrubber relative">
-              {/* The rail spans the full width; the fill and the chapter ticks
-                  sit inside it, inset by half the thumb, so a page of 0 or last
-                  lands under the thumb rather than past it. The ticks are drawn
-                  over the fill, so a chapter reads whether it is ahead of the
-                  reader or behind. */}
-              <div
-                aria-hidden
-                className="pointer-events-none absolute inset-x-0 top-1/2 h-[var(--rail)] -translate-y-1/2 rounded-full bg-border"
-              />
-              <div
-                aria-hidden
-                className="pointer-events-none absolute inset-x-[var(--thumb-r)] top-1/2 h-[var(--rail)] -translate-y-1/2"
-              >
-                <span
-                  ref={fillRef}
-                  className="absolute inset-y-0 left-0 block rounded-full bg-foreground"
-                  style={{ width: `${percent}%` }}
-                />
-                {/* One tick per chapter, so the scrubber shows where the
-                    chapters are, not just how far the page is. */}
-                <PageTicks starts={starts} pages={pages} />
-              </div>
+              <ScrubberRail fillRef={fillRef} percent={percent} starts={starts} pages={pages} />
               <input
                 ref={sliderRef}
                 type="range"
@@ -1082,22 +1061,27 @@ export function BookStage({
         </div>
       ) : (
         <div className="flex shrink-0 items-center gap-4 px-6 py-3">
-          <span className="hidden shrink-0 type-caption tabular-nums text-faint-foreground sm:block">
+          {/* Fixed columns. The times change width as the reader moves; without
+              a reserved width the rail would breathe in and out with them. */}
+          <span className="hidden w-44 shrink-0 truncate type-caption tabular-nums text-faint-foreground sm:block">
             {chapterLeft != null ? `${timeLeft(chapterLeft)} left in chapter` : ""}
           </span>
-          <input
-            type="range"
-            min={0}
-            max={Math.max(pages - 1, 0)}
-            value={page}
-            onChange={(event) => setPage(Number(event.target.value))}
-            aria-label="Page"
-            className="book-slider h-11 flex-1 cursor-pointer appearance-none bg-transparent"
-          />
-          <span className="shrink-0 type-caption tabular-nums text-faint-foreground">
+          <div className="book-scrubber relative min-w-0 flex-1">
+            <ScrubberRail percent={percent} starts={starts} pages={pages} />
+            <input
+              type="range"
+              min={0}
+              max={Math.max(pages - 1, 0)}
+              value={page}
+              onChange={(event) => setPage(Number(event.target.value))}
+              aria-label="Page"
+              className="book-slider relative block h-11 w-full cursor-pointer appearance-none bg-transparent"
+            />
+          </div>
+          <span className="w-40 shrink-0 truncate text-right type-caption tabular-nums text-faint-foreground">
             Page {page + 1} of {pages} · {percent}%
           </span>
-          <span className="hidden shrink-0 type-caption tabular-nums text-faint-foreground sm:block">
+          <span className="hidden w-44 shrink-0 truncate text-right type-caption tabular-nums text-faint-foreground sm:block">
             {bookLeft != null ? `${timeLeft(bookLeft)} left in book` : ""}
           </span>
         </div>
@@ -1119,9 +1103,56 @@ export function BookStage({
   );
 }
 
-/** "28 mins" or "1 hrs 28 mins". */
+/** "28 mins", "2 hrs", or "1 hr 28 mins". */
 function timeLeft(minutes: number): string {
-  return minutes >= 60 ? `${Math.floor(minutes / 60)} hrs ${minutes % 60} mins` : `${minutes} mins`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (hours === 0) return `${rest} mins`;
+  const label = `${hours} ${hours === 1 ? "hr" : "hrs"}`;
+  return rest === 0 ? label : `${label} ${rest} mins`;
+}
+
+/**
+ * The rail behind a page scrubber: the track, the read portion, and one mark
+ * per chapter. Both layouts use it so the fill and the marks keep the same
+ * relationship to the thumb anywhere the scrubber appears. The fill is inset by
+ * half the thumb, so the first and last page land under the thumb, never past
+ * it. The marks are drawn over the fill, so a chapter reads whether it is ahead
+ * of the reader or behind.
+ *
+ * `fillRef` is for the phone, where a scrub writes the fill from the finger;
+ * a desk's fill is redrawn from the page on every render.
+ */
+function ScrubberRail({
+  fillRef,
+  percent,
+  starts,
+  pages,
+}: {
+  fillRef?: Ref<HTMLSpanElement>;
+  percent: number;
+  starts: number[];
+  pages: number;
+}) {
+  return (
+    <>
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-1/2 h-[var(--rail)] -translate-y-1/2 rounded-full bg-border"
+      />
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-[var(--thumb-r)] top-1/2 h-[var(--rail)] -translate-y-1/2"
+      >
+        <span
+          ref={fillRef}
+          className="absolute inset-y-0 left-0 block rounded-full bg-foreground"
+          style={{ width: `${percent}%` }}
+        />
+        <PageTicks starts={starts} pages={pages} />
+      </div>
+    </>
+  );
 }
 
 /**
