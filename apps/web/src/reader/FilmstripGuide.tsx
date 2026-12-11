@@ -9,8 +9,6 @@ import type { PageGeometry } from "./PagePreview";
 type Placed = "ahead" | "behind";
 type Shown = Placed | "none";
 
-/** A crossing through the anchor counts as one move if it is this quick, in ms. */
-const CROSS_WINDOW = 500;
 /** When each part mounts after the filmstrip opens, in ms. The chapter inside
  *  each is parsed once, so they are staggered rather than paid for at the open. */
 const WARM_UP = [350, 550, 750];
@@ -56,6 +54,10 @@ export interface FilmstripGuideProps {
  * - Scrubbing away: the page card lifts off as a translucent ghost wearing the
  *   ring, shrinks into the corner, and the card appears around it as it lands.
  *   No empty card is ever seen waiting.
+ * - Crossing the anchor: the ghost is the anchor page, so it travels from the
+ *   callout it was in, across the page card, into the callout on the other side,
+ *   starting each leg from where the last one got to. Nothing restarts, so the
+ *   thumbnail is never in two places at once.
  * - Coming back, by scrubbing or by pressing the card: the card goes as the
  *   ghost, which grows out of it and flies to the page card while the strip is
  *   still scrolling it into place.
@@ -81,9 +83,6 @@ export const FilmstripGuide = forwardRef<GuideHandle, FilmstripGuideProps>(funct
   const litRef = useRef<Shown>("none");
   /** Bumped by every change of plan, so a flight's late callbacks can tell. */
   const token = useRef(0);
-  /** The side the card last left, and when, for a crossing through the anchor. */
-  const lastSide = useRef<Placed | null>(null);
-  const hiddenAt = useRef(0);
   /**
    * The reader pressed the callout: the ghost is on its way to the page card and
    * the strip is scrolling that card in. Every page the strip crosses on the way
@@ -159,7 +158,6 @@ export const FilmstripGuide = forwardRef<GuideHandle, FilmstripGuideProps>(funct
     home.current = false;
     ghost.current?.stop();
     shown.current = "none";
-    lastSide.current = null;
     light("none");
   }, [light]);
 
@@ -193,7 +191,7 @@ export const FilmstripGuide = forwardRef<GuideHandle, FilmstripGuideProps>(funct
       }
       if (reduced() || !ghost.current) return;
       const from = cardRect(placed);
-      if (from) ghost.current.chase(from, () => anchorRect.current());
+      if (from) ghost.current.chase(from, () => anchorRect.current(), { fade: 0 });
     },
     [light, cardRect],
   );
@@ -219,50 +217,31 @@ export const FilmstripGuide = forwardRef<GuideHandle, FilmstripGuideProps>(funct
         home.current = false;
       }
 
-      // Back on the anchor: there is nowhere to return to, so the card lifts off
-      // and flies to the page it is for.
-      if (next === at) {
-        const placed = shown.current;
-        if (placed !== "none") {
-          lastSide.current = placed;
-          hiddenAt.current = performance.now();
-          shown.current = "none";
-          lift(placed);
-        }
-        return;
-      }
-
-      const target: Placed = at > next ? "ahead" : "behind";
+      // The ghost is the anchor page. It belongs on the page card while the
+      // reader is on the anchor, and in the callout on the side the anchor lies
+      // when they are not. It always travels to there from wherever it is:
+      // crossing the anchor is then one move across the page, not a flight that
+      // ends at one callout and a second that starts from it, which is what made
+      // the thumbnail appear in several places at once.
+      const target: Shown = next === at ? "none" : at > next ? "ahead" : "behind";
       if (shown.current === target) return;
-
-      // The side being left: the one on screen, or the one just left if the
-      // reader is crossing through the anchor in one motion.
-      const now = performance.now();
-      let dismissed: Placed | null = null;
-      if (shown.current !== "none") dismissed = shown.current;
-      else if (
-        lastSide.current &&
-        lastSide.current !== target &&
-        now - hiddenAt.current < CROSS_WINDOW
-      ) {
-        dismissed = lastSide.current;
-      }
-
       shown.current = target;
-      lastSide.current = target;
+
       const mine = ++token.current;
       // The old card goes at once; the new one appears when the page lands.
       light("none");
       const lightUp = () => {
-        if (token.current === mine) light(target);
+        if (token.current === mine && target !== "none") light(target);
       };
 
       if (reduced()) {
         lightUp();
         return;
       }
-      const into = cardRect(target);
-      if (!into || !ghost.current) {
+
+      const into = target === "none" ? anchorRect.current() : cardRect(target);
+      const flying = ghost.current;
+      if (!into || !flying) {
         // Not mounted yet: mount everything now and skip this one flight.
         if (stageRef.current < 3) {
           stageRef.current = 3;
@@ -272,14 +251,13 @@ export const FilmstripGuide = forwardRef<GuideHandle, FilmstripGuideProps>(funct
         return;
       }
 
-      // A raise is origin to card. A flip is the old card into the origin and
-      // out to the new one, as one path, so the hand-off keeps its arc.
-      const origin = anchorRect.current();
-      const old = dismissed ? cardRect(dismissed) : null;
-      const path = old ? [old, origin, into] : [origin, into];
-      ghost.current.fly(path, { onReveal: lightUp });
+      const to = () => (target === "none" ? anchorRect.current() : cardRect(target) ?? into);
+      flying.chase(flying.rect() ?? into, to, {
+        fade: target === "none" ? 0 : undefined,
+        onReveal: lightUp,
+      });
     },
-    [light, lift, cardRect],
+    [light, cardRect],
   );
 
   const returnHome = useCallback(() => {
@@ -287,7 +265,6 @@ export const FilmstripGuide = forwardRef<GuideHandle, FilmstripGuideProps>(funct
     if (placed === "none") return;
     home.current = true;
     shown.current = "none";
-    lastSide.current = null;
     lift(placed);
   }, [lift]);
 

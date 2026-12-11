@@ -247,22 +247,22 @@ bars, off the screen until asked for.
   - *The card appears around it.* No empty card waits for the page. The callout
     is not on screen while the ghost is in flight; it fades in (120ms) from
     about 55% of the way through, and the ghost fades out into it.
-  - *Crossing the anchor.* The callout does not slide across. The outgoing card
-    fades out at once and one ghost flies from its card, touches the anchor
-    page's card and lands where the incoming card appears (about 0.56s). The
-    three stops are read as one rounded arc through the page card, not two
-    straight legs meeting at a corner, so the hand-off is a single move rather
-    than a zag that halts on arrival.
+  - *Crossing the anchor.* The callout does not slide across, and the ghost is
+    not re-flown. The ghost is the anchor page: it belongs on the page card while
+    the reader is on the anchor and in the callout on the side the anchor lies
+    when they are not, and it always travels to there from wherever it already
+    is. Scrubbing across the anchor is therefore one move across the page, out of
+    one callout and into the other through the card, not a flight that ends at a
+    callout and a second that restarts from it. The outgoing card fades out at
+    once and the incoming one appears as the page arrives.
   - *Coming back.* Returning to the anchor, by pressing the callout or by
     scrubbing back to it, lifts the callout off as the ghost, which grows out of
     its card and flies to the page card while the strip is still scrolling
-    that card into place. The ghost follows the card's live position every frame
-    and lands on it, rather than flying to where it was. The callout fades out as
-    the ghost takes off. Pressing also springs the strip to the anchor, at the
-    same time; the pages the strip crosses on the way are the journey, not a new
-    choice, so none of them starts a flight of its own. If the callout had not
-    yet made it on screen when the reader comes back, the flight in the air is
-    simply cancelled.
+    that card into place, fading out as it lands. The ghost follows the card's
+    live position every frame and lands on it, rather than flying to where it
+    was. Pressing also springs the strip to the anchor, at the same time; the
+    pages the strip crosses on the way are the journey, not a new choice, so none
+    of them starts a flight of its own.
   - *Built once.* Both callouts and the ghost are mounted once, a moment after the
     filmstrip opens (staggered, because the chapter inside each is parsed once),
     and are only faded and flown afterwards. A flight never mounts a chapter, and

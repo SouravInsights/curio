@@ -36,14 +36,6 @@ const RING_PX = 2;
  */
 const GHOST_PEAK = 0.6;
 /**
- * Opacity over the flight. It comes up almost at once, holds for the whole
- * travel so the curve can be read, then hands off to the callout at the end. It
- * is faint only for the first instant, where it would otherwise double the strip
- * card it lifted from.
- */
-const GHOST_OPACITY = [0, GHOST_PEAK, GHOST_PEAK, 0];
-const GHOST_TIMES = [0, 0.16, 0.86, 1];
-/**
  * The transform curve, measured off Kindle's own flight. It leaves gently and
  * settles, so the shrink is spread across the travel. A departure curve spends
  * most of the shrink in the first frames and reads as a snap however long the
@@ -53,8 +45,6 @@ const EASE = [0.2, 0, 0, 1] as const;
 const FADE_EASE = "easeInOut" as const;
 /** Long enough to read the travel, not just the landing. */
 const DIRECT_SECONDS = 0.46;
-/** A crossing passes through the page card on the way, so it runs a little longer. */
-const THROUGH_SECONDS = 0.56;
 /** Where in the flight the thing it lands on may start to appear, as a share. */
 const REVEAL_AT = 0.55;
 
@@ -63,22 +53,27 @@ export interface FlyOptions {
   onReveal?: () => void;
   /** The ghost has landed. */
   onDone?: () => void;
+  /**
+   * The opacity it ends at. A raise fades up from nothing; a leg of a longer
+   * journey picks up where the ghost is, so a page that changes its mind
+   * mid-flight does not blink.
+   */
+  fade?: number;
 }
 
 export interface GhostHandle {
-  /**
-   * Fly the page along `path`, one rectangle per stop. Two stops is a shrink
-   * into a thumbnail; three is a side flip, where the page leaves one thumbnail,
-   * touches the strip card and lands in the other. A new flight replaces the
-   * one in the air.
-   */
-  fly(path: Rect[], options?: FlyOptions): void;
   /**
    * Fly the page to a target that is still moving. `to` is read every frame, so
    * a page that grows out of a thumbnail lands on a strip card that is itself
    * scrolling into place.
    */
   chase(from: Rect, to: () => Rect, options?: FlyOptions): void;
+  /**
+   * Where the ghost is right now. A flight that has to change its mind starts
+   * from here, so it keeps travelling instead of snapping back to the stop it
+   * set out from.
+   */
+  rect(): Rect | null;
   stop(): void;
 }
 
@@ -94,42 +89,6 @@ export interface PageGhostProps {
 const lerp = (a: number, b: number, p: number) => a + (b - a) * p;
 
 /**
- * The ghost's rectangle partway along a flight.
- *
- * Two stops are a straight line. Three are a crossing: the middle stop is the
- * anchor page's card, and the three are read as one rounded arc through it
- * rather than two straight legs meeting at a corner. A corner is what made the
- * hand-off between the two callouts read as a zag instead of one move.
- */
-function rectAt(path: Rect[], p: number): Rect {
-  const crop = (rect: Rect) => rect.crop ?? 1;
-  if (path.length === 2) {
-    const [a, b] = path as [Rect, Rect];
-    return {
-      left: lerp(a.left, b.left, p),
-      top: lerp(a.top, b.top, p),
-      width: lerp(a.width, b.width, p),
-      height: lerp(a.height, b.height, p),
-      crop: lerp(crop(a), crop(b), p),
-    };
-  }
-  const [a, m, b] = path as [Rect, Rect, Rect];
-  // A quadratic through the three stops, with the middle one at the half: the
-  // control point is placed so the curve passes exactly through it.
-  const arc = (u: number, v: number, w: number) => {
-    const c = 2 * v - 0.5 * (u + w);
-    return (1 - p) * (1 - p) * u + 2 * (1 - p) * p * c + p * p * w;
-  };
-  return {
-    left: arc(a.left, m.left, b.left),
-    top: arc(a.top, m.top, b.top),
-    width: arc(a.width, m.width, b.width),
-    height: arc(a.height, m.height, b.height),
-    crop: arc(crop(a), crop(m), crop(b)),
-  };
-}
-
-/**
  * What the ghost wears at one point of a flight, all of it from one rectangle.
  *
  * The page is a fixed-size box moved and scaled by `transform`; the visible
@@ -143,6 +102,7 @@ interface GhostBox {
   width: number;
   height: number;
   scale: number;
+  crop: number;
   /** What the box shows: the page and the strip the callout's label sits on. */
   clip: string;
   /** What the page inside it shows, which stops above that strip. */
@@ -155,6 +115,7 @@ const EMPTY: GhostBox = {
   width: 0,
   height: 0,
   scale: 0,
+  crop: 1,
   clip: "inset(0 0 100% 0)",
   page: "inset(0 0 100% 0)",
 };
@@ -166,7 +127,7 @@ const EMPTY: GhostBox = {
  * It is mounted once and driven with motion values, never mounted per flight:
  * a chapter of DOM per flight is what stopped the scroll on a side flip. The
  * page is drawn once at `contentScale`, in a box of its natural size, and the
- * box is moved and scaled to each rectangle, so the shrink into a thumbnail and
+ * box is moved and scaled towards a target, so the shrink into a thumbnail and
  * the growth back out of it are the same object in two states. What is left
  * over is clipped away, so the page is cropped to the callout's paper as it
  * lands and uncropped as it leaves.
@@ -182,8 +143,11 @@ export const PageGhost = forwardRef<GhostHandle, PageGhostProps>(function PageGh
   /** The flight's progress, 0 to 1. The one thing a flight animates. */
   const progress = useMotionValue(0);
   const opacity = useMotionValue(0);
-  /** A fixed path, or a live target the ghost follows as the strip scrolls. */
-  const path = useRef<Rect[]>([]);
+  /**
+   * A flight is a rectangle to travel from and a target to travel to. The target
+   * is read every frame, so a leg can land on a card that is still scrolling and
+   * a new leg can be set from wherever the ghost has got to.
+   */
   const from = useRef<Rect | null>(null);
   const target = useRef<(() => Rect) | null>(null);
 
@@ -197,22 +161,16 @@ export const PageGhost = forwardRef<GhostHandle, PageGhostProps>(function PageGh
 
   const box = useTransform(progress, (p): GhostBox => {
     const to = target.current;
-    let rect: Rect;
-    if (to && from.current) {
-      const a = from.current;
-      const b = to();
-      rect = {
-        left: lerp(a.left, b.left, p),
-        top: lerp(a.top, b.top, p),
-        width: lerp(a.width, b.width, p),
-        height: lerp(a.height, b.height, p),
-        crop: lerp(a.crop ?? 1, b.crop ?? 1, p),
-      };
-    } else if (path.current.length >= 2) {
-      rect = rectAt(path.current, p);
-    } else {
-      return EMPTY;
-    }
+    const a = from.current;
+    if (!to || !a) return EMPTY;
+    const b = to();
+    const rect: Rect = {
+      left: lerp(a.left, b.left, p),
+      top: lerp(a.top, b.top, p),
+      width: lerp(a.width, b.width, p),
+      height: lerp(a.height, b.height, p),
+      crop: lerp(a.crop ?? 1, b.crop ?? 1, p),
+    };
     const s = natural.current.width > 0 ? rect.width / natural.current.width : 1;
     const full = natural.current.height * s;
     const shown = full > 0 ? Math.min(Math.max(rect.height / full, 0), 1) : 1;
@@ -224,6 +182,7 @@ export const PageGhost = forwardRef<GhostHandle, PageGhostProps>(function PageGh
       width: rect.width,
       height: rect.height,
       scale: s,
+      crop: rect.crop ?? 1,
       clip: `inset(0 0 ${(1 - shown) * 100}% 0)`,
       page: `inset(0 0 ${(1 - paper) * 100}% 0)`,
     };
@@ -238,6 +197,13 @@ export const PageGhost = forwardRef<GhostHandle, PageGhostProps>(function PageGh
   const ringTop = useTransform(box, (v) => v.top);
   const ringWidth = useTransform(box, (v) => v.width);
   const ringHeight = useTransform(box, (v) => v.height);
+
+  /** The ghost's rectangle right now, for a flight that has to change its mind. */
+  const rect = useCallback((): Rect | null => {
+    const v = box.get();
+    if (v.scale <= 0) return null;
+    return { left: v.left, top: v.top, width: v.width, height: v.height, crop: v.crop };
+  }, [box]);
 
   const stop = useCallback(() => {
     for (const animation of running.current) animation.stop();
@@ -265,36 +231,20 @@ export const PageGhost = forwardRef<GhostHandle, PageGhostProps>(function PageGh
   );
 
   const run = useCallback(
-    (seconds: number, options?: FlyOptions) => {
+    (seconds: number, fromOpacity: number, toOpacity: number, options?: FlyOptions) => {
       progress.set(0);
-      opacity.set(0);
+      opacity.set(fromOpacity);
       running.current = [
         animate(progress, 1, { duration: seconds, ease: EASE }),
-        animate(opacity, GHOST_OPACITY, {
+        animate(opacity, [fromOpacity, toOpacity], {
           duration: seconds,
           ease: FADE_EASE,
-          times: GHOST_TIMES,
+          times: [0, 1],
         }),
       ];
       schedule(seconds, options);
     },
     [progress, opacity, schedule],
-  );
-
-  const fly = useCallback(
-    (next: Rect[], options?: FlyOptions) => {
-      stop();
-      if (next.length < 2 || natural.current.width <= 0) {
-        options?.onReveal?.();
-        options?.onDone?.();
-        return;
-      }
-      path.current = next;
-      from.current = null;
-      target.current = null;
-      run(next.length > 2 ? THROUGH_SECONDS : DIRECT_SECONDS, options);
-    },
-    [stop, run],
   );
 
   const chase = useCallback(
@@ -305,15 +255,14 @@ export const PageGhost = forwardRef<GhostHandle, PageGhostProps>(function PageGh
         options?.onDone?.();
         return;
       }
-      path.current = [];
       from.current = start;
       target.current = to;
-      run(DIRECT_SECONDS, options);
+      run(DIRECT_SECONDS, opacity.get(), options?.fade ?? GHOST_PEAK, options);
     },
-    [stop, run],
+    [stop, run, opacity],
   );
 
-  useImperativeHandle(ref, () => ({ fly, chase, stop }), [fly, chase, stop]);
+  useImperativeHandle(ref, () => ({ chase, stop, rect }), [chase, stop, rect]);
   useEffect(() => stop, [stop]);
 
   return (
