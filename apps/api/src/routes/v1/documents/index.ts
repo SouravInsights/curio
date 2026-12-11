@@ -5,6 +5,7 @@ import { useLogger } from "evlog/fastify";
 import { getDocument, listLibrary } from "@curio/core/documents/library";
 import { getDocumentForReader, getDocumentMarkdown } from "@curio/core/documents/reader";
 import { listSections } from "@curio/core/books/sections";
+import { loadCover } from "@curio/core/books/covers";
 import { applyDocumentPatch } from "@curio/core/documents/sync";
 import { upsertAnnotation, type AnnotationInput } from "@curio/core/annotations/marks";
 import { connectionsFor } from "@curio/core/annotations/connections";
@@ -200,6 +201,36 @@ const documents: FastifyPluginAsyncTypebox = async (fastify) => {
       }
       useLogger().set({ document: { id, cached: false } });
       return { data: { markdown: row.markdown } };
+    },
+  );
+
+  fastify.get(
+    "/documents/:id/cover",
+    {
+      preHandler: fastify.requireAuth,
+      schema: {
+        tags: ["documents"],
+        summary: "A book's cover image",
+        description:
+          "The cover the book's own file carried, served as an image. The library " +
+          "list names this route on a row that has one; a book without a cover " +
+          "answers 404 and the row draws one from its title.",
+        security: [{ bearerAuth: [] }],
+        params: IdParams,
+      },
+    },
+    async (request, reply) => {
+      const { scope } = authOf(request);
+      const { id } = request.params;
+      const cover = await loadCover(scope.libraryId, id);
+      if (!cover) {
+        reply.code(404);
+        return { error: { message: "no cover" } };
+      }
+      // The cover is a property of the file, and a book's identity is its file,
+      // so this image does not change under a reader. Let the browser keep it.
+      reply.header("Cache-Control", "private, max-age=604800, immutable");
+      return reply.type(cover.mediaType).send(Buffer.from(cover.data));
     },
   );
 

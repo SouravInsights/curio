@@ -23,6 +23,11 @@ export async function addDocument(
     title?: string;
     author?: string;
     description?: string;
+    /** The bibliographic fields a book carries: publisher, year, language, ISBN. */
+    publisher?: string;
+    publishedYear?: number;
+    language?: string;
+    isbn?: string;
     markdown?: string;
     /** The handle whose list this piece arrived from, when it came from one. */
     sourceHandle?: string;
@@ -61,6 +66,12 @@ export async function addDocument(
       .set({
         ...(input.title ? { title: input.title } : {}),
         ...(input.url ? { url: input.url } : {}),
+        ...(input.author ? { author: input.author } : {}),
+        ...(input.description ? { description: input.description } : {}),
+        ...(input.publisher ? { publisher: input.publisher } : {}),
+        ...(input.publishedYear !== undefined ? { publishedYear: input.publishedYear } : {}),
+        ...(input.language ? { language: input.language } : {}),
+        ...(input.isbn ? { isbn: input.isbn } : {}),
         ...(input.markdown ? { markdown: input.markdown } : {}),
         ...(input.sourceHandle ? { sourceHandle: input.sourceHandle } : {}),
         ...(input.origin ? { origin: input.origin } : {}),
@@ -88,6 +99,10 @@ export async function addDocument(
       title: input.title ?? "",
       author: input.author ?? "",
       description: input.description ?? "",
+      publisher: input.publisher ?? null,
+      publishedYear: input.publishedYear ?? null,
+      language: input.language ?? null,
+      isbn: input.isbn ?? null,
       markdown: input.markdown ?? null,
       sourceHandle: input.sourceHandle ?? null,
       origin: input.origin ?? null,

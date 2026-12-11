@@ -57,6 +57,12 @@ export interface LibraryItem {
   url: string | null;
   site: string;
   author: string;
+  /** The bibliographic fields a book carries; null on everything else. */
+  publisher: string | null;
+  publishedYear: number | null;
+  language: string | null;
+  /** Whether a cover image is stored; the bytes are served from the document's route. */
+  hasCover: boolean;
   kind: string;
   readState: string;
   favorite: boolean;
@@ -368,6 +374,12 @@ export type DocumentChange =
       url: string | null;
       site: string;
       author: string;
+      /** The bibliographic fields a book carries; null on everything else. */
+      publisher: string | null;
+      publishedYear: number | null;
+      language: string | null;
+      /** Whether a cover image is stored; the bytes are served from its route. */
+      hasCover: boolean;
       kind: string;
       readState: string;
       favorite: boolean;

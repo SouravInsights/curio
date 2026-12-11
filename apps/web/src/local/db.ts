@@ -47,6 +47,12 @@ export interface LocalItem {
   url: string | null;
   site: string;
   author: string;
+  /** The bibliographic fields a book carries; null on everything else. */
+  publisher: string | null;
+  publishedYear: number | null;
+  language: string | null;
+  /** Whether a cover image is stored, served from the document's cover route. */
+  hasCover: boolean;
   kind: string;
   readState: string;
   favorite: boolean;

@@ -9,7 +9,7 @@ import {
   Star,
   X,
 } from "@phosphor-icons/react";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactElement } from "react";
 import type { LibraryCounts, LibraryItem } from "@/data/api";
 import { Button } from "@curio/ui/components/ui/button";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@curio/ui/components/ui/hover-card";
@@ -107,6 +107,96 @@ function Favicon({ item }: { item: LibraryItem }) {
       className="h-5 w-5 flex-none rounded-[var(--radius-sm)]"
     />
   );
+}
+
+/** A stable 0–359 hue from a title, so a book without a cover always wears the
+ *  same colour and two books rarely share one. */
+function hueOf(seed: string): number {
+  let hue = 0;
+  for (let i = 0; i < seed.length; i++) hue = (hue * 31 + seed.charCodeAt(i)) % 360;
+  return hue;
+}
+
+/** The first letters of a title, for the cover drawn when a book has none. */
+function initialsOf(title: string): string {
+  const words = title.trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return "B";
+  return words
+    .slice(0, 2)
+    .map((word) => word[0]!)
+    .join("")
+    .toUpperCase();
+}
+
+/**
+ * A book's face.
+ *
+ * The cover the file carried when it has one, served from the document's own
+ * route. When it does not, a drawn one: the title's initials on a panel shaded
+ * from the title's hue, with a darker spine down the left so it reads as a book
+ * and not a broken image. A blank grey box is what would make half a shelf look
+ * broken; this makes the missing cover a deliberate-looking fallback.
+ */
+export function BookCover({ item, className }: { item: LibraryItem; className?: string }) {
+  const [failed, setFailed] = useState(false);
+  const seed = item.title || String(item.id);
+  const show = item.hasCover && !failed;
+  const hue = hueOf(seed);
+  return (
+    <span
+      className={cn(
+        "relative block flex-none overflow-hidden rounded-[var(--radius-sm)] bg-muted [container-type:inline-size]",
+        className,
+      )}
+      style={
+        show
+          ? undefined
+          : {
+              backgroundImage: `linear-gradient(150deg, hsl(${hue} 30% 44%), hsl(${(hue + 45) % 360} 34% 26%))`,
+            }
+      }
+    >
+      {show ? (
+        <img
+          src={`/api/v1/documents/${item.id}/cover`}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailed(true)}
+          className="h-full w-full object-cover"
+        />
+      ) : (
+        <>
+          <span aria-hidden className="absolute inset-y-0 left-0 w-[7%] bg-black/25" />
+          <span
+            className="absolute inset-0 grid place-items-center px-1 text-center font-semibold uppercase text-white/90"
+            style={{ fontFamily: "var(--font-reading)", letterSpacing: "0.1em", fontSize: "26cqw" }}
+          >
+            {initialsOf(seed)}
+          </span>
+        </>
+      )}
+      {/* The hairline that keeps a white cover from bleeding into the pane. */}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-0 rounded-[inherit] ring-1 ring-inset ring-black/10 dark:ring-white/10"
+      />
+    </span>
+  );
+}
+
+/** A book's byline. The publisher is not repeated here — the imprint line
+ *  below already carries it — so a book with no author has no byline. */
+function bookBylineOf(item: LibraryItem): string | null {
+  return item.author || null;
+}
+
+/** A book's imprint line: the publisher and the year, when it states either. */
+function bookImprintOf(item: LibraryItem): string | null {
+  const parts = [item.publisher, item.publishedYear ? String(item.publishedYear) : null].filter(
+    Boolean,
+  );
+  return parts.length ? parts.join(" · ") : null;
 }
 
 /**
@@ -283,6 +373,9 @@ export function LibraryList({
 }) {
   const active = FILTERS.find((f) => f.id === state) ?? FILTERS[0]!;
   const activeKind = KINDS.find((k) => k.id === kind);
+  // The Books filter is a shelf, not a list: a cover carries more than a title
+  // line, and two covers fit side by side in the pane.
+  const shelfMode = kind === "book";
   const asideRef = useRef<HTMLElement>(null);
   const hoverCapable = useHoverCapable();
 
@@ -325,6 +418,260 @@ export function LibraryList({
     event.preventDefault();
     const item = items[to];
     if (item && item.id !== selectedId) onSelect(item.id);
+  };
+
+  /**
+   * One row of the pile.
+   *
+   * A book is dressed as a book: a cover, a byline, an imprint — because a
+   * shelf of identical title lines cannot tell one from an article, and a book
+   * is the one thing here a reader chose to keep whole. When the Books filter
+   * is on the list becomes a shelf and each book is its cover.
+   */
+  const renderItem = (item: LibraryItem, i: number): ReactElement => {
+    const order = selectedIds.indexOf(item.id) + 1;
+    const picked = selectMode && order > 0;
+    const read = item.readState === "read";
+    const selected = !selectMode && item.id === selectedId;
+    // The quiet and its deep tier, the same for a row and a card.
+    const quiet = mode === "library" && selectedId !== null && !selected && !selectMode;
+    const defocused = quiet && spotlight;
+    const beforeSelected = mode === "library" && !selectMode && items[i + 1]?.id === selectedId;
+    const book = item.kind === "book";
+    const shelf = book && kind === "book";
+
+    const chrome = {
+      onClick: () => (selectMode ? onToggleSelect?.(item) : onSelect(item.id)),
+      onMouseEnter: () => !selectMode && onPrefetch(item.id),
+      onFocus: () => !selectMode && onPrefetch(item.id),
+      "aria-current": !selectMode && item.id === selectedId ? (true as const) : undefined,
+      "aria-pressed": selectMode ? picked : undefined,
+      "data-row-id": item.id,
+      // One Tab stop for the whole pile: the slab, or the first row while
+      // nothing is open. The picker keeps native tabbing, because there every
+      // row is a decision.
+      tabIndex: selectMode
+        ? undefined
+        : item.id === selectedId || (selectedId === null && i === 0)
+          ? 0
+          : -1,
+    };
+
+    const badge = selectMode ? (
+      <span
+        className={cn(
+          "grid h-5 w-5 flex-none place-items-center rounded-full text-[11px] font-semibold tabular-nums transition-colors",
+          picked ? "bg-foreground text-background" : "border border-border text-faint-foreground",
+        )}
+      >
+        {picked ? order : <Plus className="h-3 w-3" weight="bold" />}
+      </span>
+    ) : null;
+
+    const progress = (inset: string) =>
+      item.readProgress > 0 && item.readProgress < 100 ? (
+        <span
+          aria-hidden="true"
+          className={cn(
+            "absolute h-[2px] overflow-hidden rounded-full bg-foreground/[0.08] transition-opacity duration-250",
+            inset,
+            defocused ? DEFOCUSED_PROGRESS : quiet && QUIET_PROGRESS,
+          )}
+        >
+          <span
+            className="block h-full rounded-full bg-green-600/70 dark:bg-green-500/70"
+            style={{ width: `${item.readProgress}%` }}
+          />
+        </span>
+      ) : null;
+
+    const withPreview = (node: ReactElement): ReactElement => {
+      if (!hoverCapable) return node;
+      return (
+        // The preview is a HoverCard: Radix owns the delay and the positioning,
+        // and the panel is portaled so the list's scroll container cannot clip
+        // it. Suppressed while picking, because a preview opening under the
+        // pointer is noise. It shows what the row cannot: a taste of the piece.
+        <HoverCard key={item.id} openDelay={350} closeDelay={80} open={selectMode ? false : undefined}>
+          <HoverCardTrigger asChild>{node}</HoverCardTrigger>
+          <HoverCardContent side="right" className="flex flex-col gap-2.5">
+            <p className="type-heading line-clamp-2">{item.title || item.url}</p>
+            <p className="type-caption line-clamp-3 text-muted-foreground">
+              {item.summary || "No summary yet."}
+            </p>
+            {item.topics?.length ? (
+              <p className="type-meta text-faint-foreground">
+                {item.topics.slice(0, 3).join(" · ")}
+              </p>
+            ) : null}
+          </HoverCardContent>
+        </HoverCard>
+      );
+    };
+
+    // The shelf: a book is its cover. Two up, the cover carrying the weight and
+    // the title and byline beneath it.
+    if (shelf) {
+      return withPreview(
+        <button
+          key={item.id}
+          {...chrome}
+          className={cn(
+            "relative flex w-full flex-col gap-2 rounded-[var(--radius-card)] p-1.5 text-left transition-colors",
+            !selected && "hover:bg-foreground/[0.03]",
+            selected && "bg-foreground/[0.04]",
+            picked && "bg-foreground/[0.06]",
+          )}
+        >
+          <span
+            className={cn(
+              "relative block aspect-[2/3] w-full overflow-hidden rounded-[var(--radius-row)] transition-[opacity,filter] duration-250",
+              defocused ? DEFOCUSED : quiet && QUIET,
+            )}
+          >
+            <BookCover item={item} className="h-full w-full rounded-[var(--radius-row)]" />
+            {item.readProgress > 0 && item.readProgress < 100 ? (
+              <span aria-hidden className="absolute inset-x-0 bottom-0 h-1 bg-black/30">
+                <span
+                  className="block h-full bg-white/85"
+                  style={{ width: `${item.readProgress}%` }}
+                />
+              </span>
+            ) : null}
+            {item.favorite ? (
+              <Star
+                weight="fill"
+                aria-label="Starred"
+                className="absolute right-1.5 top-1.5 h-3.5 w-3.5 text-[var(--favorite)] drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]"
+              />
+            ) : null}
+            {badge ? <span className="absolute left-1.5 top-1.5">{badge}</span> : null}
+          </span>
+          <span className="flex min-w-0 flex-col gap-0.5 px-0.5 pb-0.5">
+            <span
+              className={cn(
+                "type-body line-clamp-2 leading-snug",
+                read ? "text-muted-foreground" : "text-foreground",
+              )}
+            >
+              {item.title || "Untitled"}
+            </span>
+            {bookBylineOf(item) ? (
+              <span className="type-meta fade-truncate text-muted-foreground">
+                {bookBylineOf(item)}
+              </span>
+            ) : null}
+          </span>
+        </button>,
+      );
+    }
+
+    // A book in the mixed pile: the same row as everything else, but it leads
+    // with its cover and names its author and house instead of a host and a
+    // read time alone.
+    if (book) {
+      return withPreview(
+        <button
+          key={item.id}
+          {...chrome}
+          className={cn(
+            ROW,
+            !selected && "hover:bg-foreground/[0.03]",
+            (selected || beforeSelected) && "border-transparent",
+            selected && "isolate bg-background shadow-lift",
+            picked && "bg-foreground/[0.06]",
+          )}
+        >
+          <span
+            className={cn(
+              "flex w-full items-center gap-3 transition-[opacity,filter] duration-250",
+              defocused ? DEFOCUSED : quiet && QUIET,
+            )}
+          >
+            <BookCover item={item} className="h-[64px] w-[44px]" />
+            <span className="flex min-w-0 flex-1 flex-col justify-center gap-0.5">
+              <span className="flex items-center gap-2">
+                {item.favorite ? (
+                  <Star
+                    weight="fill"
+                    aria-label="Starred"
+                    className="h-3.5 w-3.5 flex-none text-[var(--favorite)]"
+                  />
+                ) : null}
+                <span
+                  className={cn(
+                    "type-body line-clamp-2 min-w-0 leading-snug",
+                    read ? "text-muted-foreground" : "text-foreground",
+                  )}
+                >
+                  {item.title || "Untitled"}
+                </span>
+                {badge ? <span className="ml-auto">{badge}</span> : null}
+              </span>
+              {bookBylineOf(item) ? (
+                <span className="type-meta fade-truncate text-muted-foreground">
+                  {bookBylineOf(item)}
+                </span>
+              ) : null}
+              <span className="flex w-full items-baseline justify-between gap-3">
+                <span className="type-meta fade-truncate min-w-0 flex-1 text-faint-foreground">
+                  {bookImprintOf(item)}
+                </span>
+                {readingTimeOf(item) ? (
+                  <span className="type-meta flex-none tabular-nums text-muted-foreground">
+                    {readingTimeOf(item)}
+                  </span>
+                ) : null}
+              </span>
+            </span>
+          </span>
+          {progress("inset-x-3 bottom-1.5")}
+        </button>,
+      );
+    }
+
+    return withPreview(
+      <button
+        key={item.id}
+        {...chrome}
+        className={cn(
+          ROW,
+          !selected && "hover:bg-foreground/[0.03]",
+          (selected || beforeSelected) && "border-transparent",
+          selected && "isolate bg-background shadow-lift",
+          picked && "bg-foreground/[0.06]",
+        )}
+      >
+        <span
+          className={cn(
+            "flex w-full flex-col justify-center gap-1 transition-[opacity,filter] duration-250",
+            defocused ? DEFOCUSED : quiet && QUIET,
+          )}
+        >
+          <span className="flex w-full items-center gap-2.5">
+            <Favicon item={item} />
+            {item.favorite ? (
+              <Star
+                weight="fill"
+                aria-label="Starred"
+                className="h-3.5 w-3.5 flex-none text-[var(--favorite)]"
+              />
+            ) : null}
+            <span
+              className={cn(
+                "type-body fade-truncate min-w-0 flex-1",
+                read ? "text-muted-foreground" : "text-foreground",
+              )}
+            >
+              {item.title || item.url || "Untitled"}
+            </span>
+            {badge}
+          </span>
+          <MetaLine item={item} />
+        </span>
+        {progress("inset-x-3 bottom-2")}
+      </button>,
+    );
   };
 
   return (
@@ -502,161 +849,12 @@ export function LibraryList({
                     : "Nothing here. Press + to add a link, or press ⌘K."}
                 </p>
               )
+            ) : shelfMode ? (
+              <div className="grid grid-cols-2 gap-x-2 gap-y-1 px-2 pt-2">
+                {items.map(renderItem)}
+              </div>
             ) : (
-              items.map((item, i) => {
-                // The place in the reading order, or 0 when not picked. In select
-                // mode this is the only thing that says "chosen" — the same
-                // numbered badge the composer uses, so the two agree.
-                const order = selectedIds.indexOf(item.id) + 1;
-                const picked = selectMode && order > 0;
-                // A finished piece recedes. The library is about what you have
-                // not read, so the unread pile is what the eye should land on;
-                // a wall of equally bright titles says nothing about either.
-                const read = item.readState === "read";
-                const selected = !selectMode && item.id === selectedId;
-                // The pile is never a wall of equal titles once a piece is
-                // open: the other rows stay quiet — a step back — and pointing
-                // at one hands it full light. While the reader beside the list
-                // is on screen, the quiet deepens into a defocus, because then
-                // the page is where the eyes should be. Library only: in
-                // search you are scanning results, and in select mode every
-                // row is an equal candidate.
-                const quiet = mode === "library" && selectedId !== null && !selected && !selectMode;
-                const defocused = quiet && spotlight;
-                // The hairline resting on a lit page reads as a crack, so the
-                // rule above the page and the page's own go while it is up.
-                const beforeSelected =
-                  mode === "library" && !selectMode && items[i + 1]?.id === selectedId;
-                // The row itself, once — the preview below only wraps it.
-                const row = (
-                      <button
-                        key={item.id}
-                        onClick={() => (selectMode ? onToggleSelect?.(item) : onSelect(item.id))}
-                        onMouseEnter={() => !selectMode && onPrefetch(item.id)}
-                        onFocus={() => !selectMode && onPrefetch(item.id)}
-                        aria-current={!selectMode && item.id === selectedId}
-                        aria-pressed={selectMode ? picked : undefined}
-                        data-row-id={item.id}
-                        // One Tab stop for the whole pile: the slab, or the
-                        // first row while nothing is open. Moving between rows
-                        // is the arrows' job; the picker keeps native tabbing
-                        // because there every row is a decision.
-                        tabIndex={
-                          selectMode
-                            ? undefined
-                            : item.id === selectedId || (selectedId === null && i === 0)
-                              ? 0
-                              : -1
-                        }
-                        className={cn(
-                          ROW,
-                          // The wash is for rows that can still be picked. On
-                          // the slab itself it would grey the paper while you
-                          // hover and brighten it when you leave — a flash
-                          // after every click. The open piece needs no hover
-                          // affordance; it is already where you are.
-                          !selected && "hover:bg-foreground/[0.03]",
-                          (selected || beforeSelected) && "border-transparent",
-                          // `shadow-lift`, never the bracket-var spelling: it
-                          // parses as a shadow COLOUR and renders nothing — the
-                          // tokens become scale utilities for that reason. And
-                          // the spelling stays out of comments too: Tailwind's
-                          // scanner reads them and emits it as a real class.
-                          selected && "isolate bg-background shadow-lift",
-                          picked && "bg-foreground/[0.06]",
-                        )}
-                      >
-                        {/* The quiet lives on the contents, not the row: text
-                            and marks soften or blur, the ruling keeps its edge. */}
-                        <span
-                          className={cn(
-                            "flex w-full flex-col justify-center gap-1 transition-[opacity,filter] duration-250",
-                            defocused ? DEFOCUSED : quiet && QUIET,
-                          )}
-                        >
-                          <span className="flex w-full items-center gap-2.5">
-                            <Favicon item={item} />
-                            {item.favorite ? (
-                              <Star
-                                weight="fill"
-                                aria-label="Starred"
-                                className="h-3.5 w-3.5 flex-none text-[var(--favorite)]"
-                              />
-                            ) : null}
-                            <span
-                              className={cn(
-                                "type-body fade-truncate min-w-0 flex-1",
-                                read ? "text-muted-foreground" : "text-foreground",
-                              )}
-                            >
-                              {item.title || item.url || "Untitled"}
-                            </span>
-                            {selectMode ? (
-                              <span
-                                className={cn(
-                                  "grid h-5 w-5 flex-none place-items-center rounded-full text-[11px] font-semibold tabular-nums transition-colors",
-                                  picked
-                                    ? "bg-foreground text-background"
-                                    : "border border-border text-faint-foreground",
-                                )}
-                              >
-                                {picked ? order : <Plus className="h-3 w-3" weight="bold" />}
-                              </span>
-                            ) : null}
-                          </span>
-                          <MetaLine item={item} />
-                        </span>
-                        {/* How far in, at a glance — momentum, and a reason to resume. */}
-                        {item.readProgress > 0 && item.readProgress < 100 ? (
-                          <span
-                            aria-hidden="true"
-                            className={cn(
-                              "absolute inset-x-3 bottom-2 h-[2px] overflow-hidden rounded-full bg-foreground/[0.08] transition-opacity duration-250",
-                              defocused ? DEFOCUSED_PROGRESS : quiet && QUIET_PROGRESS,
-                            )}
-                          >
-                            <span
-                              className="block h-full rounded-full bg-green-600/70 dark:bg-green-500/70"
-                              style={{ width: `${item.readProgress}%` }}
-                            />
-                          </span>
-                        ) : null}
-                      </button>
-                );
-                // No hover, no card: on a phone the wrapper only eats the tap.
-                if (!hoverCapable) return row;
-                return (
-                  // The preview is a HoverCard: Radix owns the delay and the
-                  // positioning, and the panel is portaled so the list's scroll
-                  // container cannot clip it. Suppressed while picking, because a
-                  // preview opening under the pointer is noise.
-                  //
-                  // What it shows is what the row beside it cannot: a taste of
-                  // the piece. The kind, the read state and the word count are
-                  // already on the row, so repeating them here is clutter rather
-                  // than information. The summary is the value; three lines is
-                  // enough to decide, and the rest is a click away.
-                  <HoverCard
-                    key={item.id}
-                    openDelay={350}
-                    closeDelay={80}
-                    open={selectMode ? false : undefined}
-                  >
-                    <HoverCardTrigger asChild>{row}</HoverCardTrigger>
-                    <HoverCardContent side="right" className="flex flex-col gap-2.5">
-                      <p className="type-heading line-clamp-2">{item.title || item.url}</p>
-                      <p className="type-caption line-clamp-3 text-muted-foreground">
-                        {item.summary || "No summary yet."}
-                      </p>
-                      {item.topics?.length ? (
-                        <p className="type-meta text-faint-foreground">
-                          {item.topics.slice(0, 3).join(" · ")}
-                        </p>
-                      ) : null}
-                    </HoverCardContent>
-                  </HoverCard>
-                );
-              })
+              items.map(renderItem)
             )}
           </>
         )}

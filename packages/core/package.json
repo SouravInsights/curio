@@ -20,6 +20,7 @@
     "@better-auth/cimd": "^1.7.29",
     "@better-auth/mcp": "^1.7.29",
     "@firecrawl/anydoc": "^0.2.5",
+    "@lingo-reader/epub-parser": "^0.4.7",
     "@modelcontextprotocol/server": "^2.4.0",
     "@openrouter/ai-sdk-provider": "^3.1.0",
     "@react-email/components": "^1.0.12",

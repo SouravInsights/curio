@@ -32,6 +32,12 @@ export type DocumentChange =
       url: string | null;
       site: string;
       author: string;
+      /** The bibliographic fields a book carries; null on everything else. */
+      publisher: string | null;
+      publishedYear: number | null;
+      language: string | null;
+      /** Whether a cover image is stored; the bytes are fetched from its route. */
+      hasCover: boolean;
       kind: string;
       readState: string;
       favorite: boolean;
@@ -65,6 +71,10 @@ export async function pullDocuments(
       url: documents.url,
       site: documents.site,
       author: documents.author,
+      publisher: documents.publisher,
+      publishedYear: documents.publishedYear,
+      language: documents.language,
+      hasCover: documents.hasCover,
       kind: documents.kind,
       readState: documents.readState,
       favorite: documents.favorite,
@@ -106,6 +116,10 @@ export async function pullDocuments(
       url: row.url,
       site: row.site,
       author: row.author,
+      publisher: row.publisher,
+      publishedYear: row.publishedYear,
+      language: row.language,
+      hasCover: row.hasCover,
       kind: row.kind,
       readState: row.readState,
       favorite: row.favorite,

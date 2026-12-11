@@ -31,6 +31,8 @@ one domain and one adapter to them:
 | File | Job |
 | :--- | :--- |
 | `adapters/convert.ts` | call anydoc, return markdown or a typed error |
+| `books/metadata.ts` | read an EPUB's own byline and cover image |
+| `books/covers.ts` | store and load a book's cover |
 | `books/import.ts` | file in, book and chapters out |
 | `books/sections.ts` | store and load chapters |
 | `books/prompt.ts` | the per-chapter prompts for AI help |
@@ -75,9 +77,30 @@ The installed anydoc (0.2.5) reports `needsOcr` for scanned pages but exposes no
 hosted-OCR option, so the phase 4 fallback calls Firecrawl Parse directly with
 the key Curio already holds.
 
-If chapter boundaries from the markdown do not match the EPUB spine, swap the
-module to `@lingo-reader/epub-parser`, which reads the spine directly. Nothing
-outside the module changes.
+### The byline and the cover
+
+Conversion keeps the words and drops everything printed on the jacket. So
+`books/metadata.ts` opens the file a second time with
+`@lingo-reader/epub-parser` and reads what the markdown lost: the title the book
+gives itself, the author, the publisher, the year, the language, the ISBN, and
+the cover image. Cover resolution follows the three conventions the format grew:
+the EPUB 3 `cover-image` manifest property, the EPUB 2 `<meta name="cover">` id,
+then the guide's `cover` page — a page is opened and its one `<img>` read. A
+filename that says "cover", then the first image, are the last resort.
+
+The image is stored in `book_covers`, one row per book, and served from
+`GET /api/v1/documents/:id/cover`. The library feed carries only `has_cover`, a
+boolean, so a list pull is never an image transfer. A book the parser cannot
+open, or one that carries no cover, imports with the title from its text and a
+cover drawn from the title in the list — the same book always wears the same
+colour, so a coverless shelf does not read as broken.
+
+The parser unpacks a book's images to a scratch directory as a side effect of
+initializing. That directory is temporary and removed before the import returns.
+
+Chapter boundaries still come from the markdown, not the spine. If they stop
+matching the spine, swap `books/chapters.ts` to the parser's `getSpine()`, which
+reads the spine directly. Nothing outside that module changes.
 
 Tried on six real books (five Project Gutenberg, one bought). The chapters are
 at `#` in some and `##` in others, and a converted book prints its own title two
@@ -179,6 +202,7 @@ never logged.
 | Job | Who |
 | :--- | :--- |
 | Read an EPUB | `@firecrawl/anydoc` |
+| An EPUB's cover and byline | `@lingo-reader/epub-parser` |
 | Chapter boundaries | a markdown parse (`mdast`), so a `#` in a code block is not a chapter |
 | Split a long chapter for the model | `@langchain/textsplitters` |
 | Store chapters, render the reader, anchor highlights | us |
@@ -193,6 +217,7 @@ module never names the vendor, so a swap changes that module and nothing else.
 | Seam | Job | Today | Could become |
 | :--- | :--- | :--- | :--- |
 | `adapters/convert.ts` | file in, chapters out | anydoc | epub-parser, a hosted parser |
+| `books/metadata.ts` | an EPUB's cover and byline | epub-parser | a metadata service |
 | `adapters/model.ts` | text in, text out | OpenRouter | OpenAI, Anthropic, a local model |
 | `documents/store.ts` | store and load a document | Postgres | unchanged |
 
@@ -204,6 +229,7 @@ Build a seam only for something we may swap. Everything else stays direct.
 | :--- | :--- |
 | Upload route: the app takes a file, not a URL | Part 1 |
 | One converter function: file in, chapters out | Part 1 |
+| Read the EPUB's cover and byline, store the cover, serve it | Part 1 |
 | `book_sections` table: one book, many chapters | Part 1 |
 | Converter version on the book, so a re-conversion is visible | Part 1 |
 | Reader book mode: table of contents, position | Part 1 |

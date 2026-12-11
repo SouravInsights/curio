@@ -26,6 +26,23 @@ export function countWords(text: string): number {
   return text.split(/\s+/).filter(Boolean).length;
 }
 
+/**
+ * Text with any markup taken off: tags dropped and the entities a description
+ * or a title commonly carries resolved. For a blurb, never for a page.
+ */
+export function plainText(html: string): string {
+  return html
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 /** The lines from `startLine` to `endLine`, both 1-based and inclusive. */
 export function sliceLines(text: string, startLine: number, endLine: number): string {
   return text.split("\n").slice(startLine - 1, endLine).join("\n");

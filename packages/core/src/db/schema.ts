@@ -3,6 +3,7 @@ import {
   bigint,
   boolean,
   check,
+  customType,
   index,
   integer,
   jsonb,
@@ -14,6 +15,11 @@ import {
   uuid,
   vector,
 } from "drizzle-orm/pg-core";
+
+/** A raw byte string, for an image stored in the database. */
+const bytea = customType<{ data: Uint8Array; driverData: Buffer }>({
+  dataType: () => "bytea",
+});
 
 /**
  * The library.
@@ -170,6 +176,20 @@ export const documents = pgTable(
     author: text("author").notNull().default(""),
     site: text("site").notNull().default(""),
     description: text("description").notNull().default(""),
+    /**
+     * The bibliographic fields a book carries and a web page does not. Null on
+     * everything that is not a book, and often null on a book that does not
+     * state them. They exist so a shelf can show a byline instead of a URL.
+     */
+    publisher: text("publisher"),
+    publishedYear: smallint("published_year"),
+    language: text("language"),
+    isbn: text("isbn"),
+    /**
+     * Whether a cover image is stored for this document. The bytes live in
+     * `book_covers`, apart from the row, so the list feed never carries them.
+     */
+    hasCover: boolean("has_cover").notNull().default(false),
 
     // read — the extracted text
     markdown: text("markdown"),
@@ -296,6 +316,23 @@ export const passages = pgTable(
     index("passages_fts_idx").using("gin", sql`to_tsvector('english', ${table.content})`),
   ],
 );
+
+// ── book covers ───────────────────────────────────────────────────────────────
+
+/**
+ * The cover the book's own file carried, kept as it was.
+ *
+ * A separate table, not a column, so the document row stays a row of metadata
+ * and the sync feed can say `has_cover` in one boolean. The image is served from
+ * its own route and cached by the browser, never pulled through the list.
+ */
+export const bookCovers = pgTable("book_covers", {
+  documentId: bigint("document_id", { mode: "number" })
+    .primaryKey()
+    .references(() => documents.id, { onDelete: "cascade" }),
+  mediaType: text("media_type").notNull(),
+  data: bytea("data").notNull(),
+});
 
 // ── book sections ─────────────────────────────────────────────────────────────
 
