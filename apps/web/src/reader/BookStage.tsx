@@ -1,7 +1,7 @@
 "use client";
 
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { MutableRefObject, Ref } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { MutableRefObject } from "react";
 import { animate, motion } from "motion/react";
 import { CaretLeft, CaretRight, ListBullets } from "@phosphor-icons/react";
 import {
@@ -17,6 +17,7 @@ import type { BookSection } from "@/data/api";
 import { cn } from "@curio/ui/lib/utils";
 import { Markdown } from "./Markdown";
 import { BookContents } from "./BookContents";
+import { PageScrubber } from "./PageScrubber";
 import { FilmstripGuide, type GuideHandle } from "./FilmstripGuide";
 import type { Rect } from "./PageFlight";
 import type { PageGeometry } from "./PagePreview";
@@ -324,6 +325,9 @@ export function BookStage({
   const pageCountRef = useRef<HTMLSpanElement>(null);
   const pagePercentRef = useRef<HTMLSpanElement>(null);
   const fillRef = useRef<HTMLSpanElement>(null);
+  // The chapter's name. A scrub writes it too, so the rail says where the thumb
+  // is heading while it moves, not only where the page still is.
+  const titleRef = useRef<HTMLParagraphElement>(null);
   // `paint` runs outside a render, so what it reads lives in refs.
   const boxWidth = useRef(0);
   boxWidth.current = width;
@@ -657,13 +661,21 @@ export function BookStage({
       const percent = pages > 1 ? Math.round((shown / (pages - 1)) * 100) : 100;
       if (pageCountRef.current) pageCountRef.current.textContent = `Page ${shown + 1} of ${pages}`;
       if (pagePercentRef.current) pagePercentRef.current.textContent = `${percent}%`;
-      // The fill follows the thumb between pages, so it is written from the
-      // fractional value, not the rounded page the label names.
-      if (fillRef.current) {
-        fillRef.current.style.width = `${pages > 1 ? (at / (pages - 1)) * 100 : 100}%`;
+      // The chapter under the thumb, not the chapter of the page the reader is
+      // still on: while the rail is in hand the name follows the finger, so a
+      // reader can see the chapter they are aiming at before they let go.
+      if (titleRef.current) {
+        titleRef.current.textContent =
+          sections[chapterAt(starts, at)]?.title || doc.title || doc.externalId;
       }
+      // The fill follows the thumb between pages, so it is written from the
+      // fractional value, not the rounded page the label names. It stops short
+      // of the thumb by half the thumb, so the read portion ends under the
+      // thumb instead of at it.
+      const pct = pages > 1 ? (at / (pages - 1)) * 100 : 100;
+      if (fillRef.current) fillRef.current.style.width = `calc(${pct}% - var(--thumb-r))`;
     },
-    [pages],
+    [pages, starts, sections, doc.title, doc.externalId],
   );
 
   /**
@@ -683,8 +695,8 @@ export function BookStage({
     // The input captures the pointer on touch, but a release outside it or a
     // cancelled gesture must still end the scrub rather than leave the strip
     // mid-page.
-    window.addEventListener("pointerup", endScrub, { once: true });
-    window.addEventListener("pointercancel", endScrub, { once: true });
+    window.addEventListener("pointerup", () => endScrub(scrub.current ?? page), { once: true });
+    window.addEventListener("pointercancel", () => endScrub(scrub.current ?? page), { once: true });
   }
 
   function moveScrub(value: number) {
@@ -705,26 +717,28 @@ export function BookStage({
     writePageLabel(at);
   }
 
-  function endScrub() {
-    const at = scrub.current;
+  function endScrub(target: number) {
+    // A release can arrive more than once: the input's own pointerup, then the
+    // window's fallback, then a lost capture. Only the first one counts, or the
+    // later ones settle the page back to where the scrub began.
+    if (scrub.current == null) return;
     scrub.current = null;
-    if (at == null) return;
-    const target = Math.min(Math.max(Math.round(at), 0), pages - 1);
+    const to = Math.min(Math.max(Math.round(target), 0), pages - 1);
     // Only a thumb still moving at the release carries speed into the settle.
     const motion = scrubMotion.current;
     const velocity = performance.now() - motion.at < 120 ? motion.v : 0;
     // The thumb is native, so it does not know about the spring: put it back on
     // the page the strip is settling to rather than leave it between two.
-    if (sliderRef.current) sliderRef.current.value = String(target);
+    if (sliderRef.current) sliderRef.current.value = String(to);
     const tune = { stiffness: 200, damping: 2 * Math.sqrt(200) * 0.96 };
-    if (target === page) {
+    if (to === page) {
       settle(centre(page, scale.current), ty.current, scale.current, velocity, undefined, tune);
     } else {
       settling.current = true;
-      setPage(target);
-      settle(centre(target, scale.current), ty.current, scale.current, velocity, undefined, tune);
+      setPage(to);
+      settle(centre(to, scale.current), ty.current, scale.current, velocity, undefined, tune);
     }
-    writePageLabel(target);
+    writePageLabel(to);
   }
 
   /**
@@ -1021,10 +1035,13 @@ export function BookStage({
           )}
         >
           <div className="px-6 pt-3">
-            <p className="truncate text-center text-[12.5px] leading-tight text-muted-foreground">
+            <p
+              ref={titleRef}
+              className="truncate text-center text-[12.5px] leading-tight text-muted-foreground"
+            >
               {current?.title || doc.title || doc.externalId}
             </p>
-            <p className="mt-[3px] text-center text-[13.5px] leading-tight tabular-nums text-foreground">
+            <p className="mt-[3px] text-center text-[14.5px] leading-tight tabular-nums text-foreground">
               <span ref={pageCountRef}>
                 Page {page + 1} of {pages}
               </span>
@@ -1033,41 +1050,19 @@ export function BookStage({
             </p>
           </div>
           <div className="relative px-4 pb-[calc(env(safe-area-inset-bottom,0px)+0.875rem)] pt-3.5">
-            <div className="book-scrubber relative">
-              <ScrubberRail fillRef={fillRef} percent={percent} starts={starts} pages={pages} />
-              <input
-                ref={sliderRef}
-                type="range"
-                min={0}
-                max={Math.max(pages - 1, 0)}
-                step="any"
-                defaultValue={page}
-                onChange={(event) => {
-                  const value = Number(event.target.value);
-                  if (scrub.current != null) moveScrub(value);
-                  else setPage(Math.round(value));
-                }}
-                onPointerDown={beginScrub}
-                onPointerUp={endScrub}
-                onPointerCancel={endScrub}
-                onLostPointerCapture={endScrub}
-                onKeyDown={(event) => {
-                  const back = event.key === "ArrowLeft" || event.key === "PageUp";
-                  const forward = event.key === "ArrowRight" || event.key === "PageDown";
-                  if (!back && !forward && event.key !== "Home" && event.key !== "End") return;
-                  event.preventDefault();
-                  const next =
-                    event.key === "Home"
-                      ? 0
-                      : event.key === "End"
-                        ? pages - 1
-                        : Math.min(Math.max(page + (back ? -1 : 1), 0), pages - 1);
-                  setPage(next);
-                }}
-                aria-label="Page"
-                className="book-slider relative block h-11 w-full cursor-pointer touch-none appearance-none bg-transparent"
-              />
-            </div>
+            <PageScrubber
+              page={page}
+              pages={pages}
+              starts={starts}
+              fillRef={fillRef}
+              sliderRef={sliderRef}
+              onChange={(value) => {
+                if (scrub.current != null) moveScrub(value);
+                else setPage(Math.round(value));
+              }}
+              onBegin={beginScrub}
+              onEnd={endScrub}
+            />
           </div>
         </div>
       ) : (
@@ -1077,16 +1072,15 @@ export function BookStage({
           <span className="hidden w-44 shrink-0 truncate type-caption tabular-nums text-faint-foreground sm:block">
             {chapterLeft != null ? `${timeLeft(chapterLeft)} left in chapter` : ""}
           </span>
-          <div className="book-scrubber relative min-w-0 flex-1">
-            <ScrubberRail percent={percent} starts={starts} pages={pages} />
-            <input
-              type="range"
-              min={0}
-              max={Math.max(pages - 1, 0)}
-              value={page}
-              onChange={(event) => setPage(Number(event.target.value))}
-              aria-label="Page"
-              className="book-slider relative block h-11 w-full cursor-pointer appearance-none bg-transparent"
+          <div className="min-w-0 flex-1">
+            <PageScrubber
+              page={page}
+              pages={pages}
+              starts={starts}
+              fillRef={fillRef}
+              sliderRef={sliderRef}
+              onChange={(value) => setPage(Math.round(value))}
+              onEnd={(target) => setPage(target)}
             />
           </div>
           <span className="w-40 shrink-0 truncate text-right type-caption tabular-nums text-faint-foreground">
@@ -1123,66 +1117,15 @@ function timeLeft(minutes: number): string {
   return rest === 0 ? label : `${label} ${rest} mins`;
 }
 
-/**
- * The rail behind a page scrubber: the track, the read portion, and one mark
- * per chapter. Both layouts use it so the fill and the marks keep the same
- * relationship to the thumb anywhere the scrubber appears. The fill is inset by
- * half the thumb, so the first and last page land under the thumb, never past
- * it. The marks are drawn over the fill, so a chapter reads whether it is ahead
- * of the reader or behind.
- *
- * `fillRef` is for the phone, where a scrub writes the fill from the finger;
- * a desk's fill is redrawn from the page on every render.
- */
-function ScrubberRail({
-  fillRef,
-  percent,
-  starts,
-  pages,
-}: {
-  fillRef?: Ref<HTMLSpanElement>;
-  percent: number;
-  starts: number[];
-  pages: number;
-}) {
-  return (
-    <>
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-1/2 h-[var(--rail)] -translate-y-1/2 rounded-full bg-border"
-      />
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-[var(--thumb-r)] top-1/2 h-[var(--rail)] -translate-y-1/2"
-      >
-        <span
-          ref={fillRef}
-          className="absolute inset-y-0 left-0 block rounded-full bg-foreground"
-          style={{ width: `${percent}%` }}
-        />
-        <PageTicks starts={starts} pages={pages} />
-      </div>
-    </>
-  );
+/** The chapter a page falls in: the last one that begins at or before it. */
+function chapterAt(starts: number[], page: number): number {
+  let at = 0;
+  for (let i = 0; i < starts.length; i++) {
+    if (starts[i]! > page) break;
+    at = i;
+  }
+  return at;
 }
-
-/**
- * One tick per chapter on the scrubber. Memoized so a page change does not
- * rebuild the whole row.
- */
-const PageTicks = memo(function PageTicks({ starts, pages }: { starts: number[]; pages: number }) {
-  return (
-    <span aria-hidden className="pointer-events-none absolute inset-0">
-      {starts.map((start, index) => (
-        <span
-          key={`${start}-${index}`}
-          className="absolute top-1/2 h-2.5 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-faint-foreground"
-          style={{ left: `${pages > 1 ? (start / (pages - 1)) * 100 : 0}%` }}
-        />
-      ))}
-    </span>
-  );
-});
 
 /** One page-turn arrow, floating at the page's edge. */
 function PageArrow({

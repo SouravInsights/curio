@@ -1028,17 +1028,23 @@ mark.hl {
  * A native range input is the right tool: it tracks the finger, the thumb has
  * its own hit slop, and the keyboard works for free. The rail, the read portion
  * and the chapter ticks are drawn behind the input instead of through the
- * track, so all three share one geometry: the thumb is `--thumb` across, the
+ * track, so all four share one geometry: the thumb is `--thumb` across, the
  * rail is `--rail` tall, and anything that must line up with the thumb is inset
  * by half the thumb (`--thumb-r`). The thumb is a disc with a paper-coloured
  * ring, so it reads as sitting on the line rather than being part of it.
+ *
+ * The control answers presence. Pointing at the rail, or holding it, brightens
+ * the track and stands the chapter ticks up, so the rail reads as a control
+ * before it is touched and says which chapter is under the finger while the
+ * finger is down. Only colour and height move, on the same curve, so nothing
+ * shifts the page under the reader.
  */
 .book-scrubber,
 .book-slider {
-  /* 24px across with a 3px ring: an 18px disc on a 4px rail. */
+  /* 24px across with a 3px ring: an 18px disc on a 6px rail. */
   --thumb: 24px;
   --thumb-r: calc(var(--thumb) / 2);
-  --rail: 4px;
+  --rail: 6px;
 }
 .book-slider {
   -webkit-appearance: none;
@@ -1054,6 +1060,36 @@ mark.hl {
   height: var(--rail);
   border-radius: var(--radius-pill);
   background: transparent;
+}
+/* The rail the whole control rides on. */
+.book-track {
+  background-color: hsl(var(--border));
+  transition: background-color var(--duration-hover) var(--ease-out);
+}
+/* The read portion. */
+.book-fill {
+  background-color: hsl(var(--foreground));
+}
+/*
+ * One tick per chapter. Quiet at rest, standing when the rail is in hand: a
+ * chapter is a place to land, and the rail should say so the moment a pointer
+ * is on it. Height only, centred, so a tick grows both ways and never moves.
+ */
+.book-tick {
+  height: 10px;
+  background-color: hsl(var(--faint-foreground));
+  transition:
+    height var(--duration-hover) var(--ease-out),
+    background-color var(--duration-hover) var(--ease-out);
+}
+.book-scrubber:hover .book-track,
+.book-scrubber:has(.book-slider:active) .book-track {
+  background-color: hsl(var(--muted-foreground) / 0.4);
+}
+.book-scrubber:hover .book-tick,
+.book-scrubber:has(.book-slider:active) .book-tick {
+  height: 15px;
+  background-color: hsl(var(--muted-foreground));
 }
 .book-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
