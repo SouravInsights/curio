@@ -12,7 +12,7 @@ import type {
   ReadingPlanState,
   ReviewGrade,
 } from "@/data/api";
-import { clearSnapshots, useSnapshottedQuery } from "@/shell/snapshot";
+import { clearSnapshots, useSnapshottedQuery, writeSnapshot } from "@/shell/snapshot";
 
 /**
  * **Server-computed** state.
@@ -200,6 +200,52 @@ export function useThreadById(id: number | null) {
     enabled: id !== null,
     staleTime: 15_000,
   });
+}
+
+/**
+ * Re-read a conversation from the server and keep the answer.
+ *
+ * The turn is persisted server-side when the stream finishes, but the client
+ * that sent it holds only its live turns — the query cache and its snapshot are
+ * a turn behind. A panel closed and reopened before the next poll would paint
+ * that stale copy, so the send path calls this to make the cache what the
+ * reader just saw. `writeSnapshot` covers a reload too, where the in-memory
+ * cache is gone.
+ */
+export async function refreshThread(
+  client: ReturnType<typeof useQueryClient>,
+  documentId: number,
+): Promise<void> {
+  const key = keys.thread(documentId);
+  try {
+    const data = await client.fetchQuery({
+      queryKey: key,
+      queryFn: () => api.getThread(documentId),
+      staleTime: 0,
+    });
+    writeSnapshot(key, data);
+  } catch {
+    // Keep the live turns; mark the cache stale so the next open re-reads it.
+    void client.invalidateQueries({ queryKey: key });
+  }
+}
+
+/** The same, for a library-wide conversation named by its id. */
+export async function refreshThreadById(
+  client: ReturnType<typeof useQueryClient>,
+  id: number,
+): Promise<void> {
+  const key = ["thread", "by-id", id] as const;
+  try {
+    const data = await client.fetchQuery({
+      queryKey: key,
+      queryFn: () => api.getThreadById(id),
+      staleTime: 0,
+    });
+    writeSnapshot(key, data);
+  } catch {
+    void client.invalidateQueries({ queryKey: key });
+  }
 }
 
 /** Start a conversation, then open it. */

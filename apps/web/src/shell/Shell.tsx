@@ -83,6 +83,7 @@ import { reasonFor, type GuestContext, type GuestIntent, type GuestSurface } fro
 import { track, trackOnce } from "@/shell/track";
 import { GuestNote } from "./GuestNote";
 import { GuestGate } from "./GuestGate";
+import { OfflineBadge, OfflineBanner } from "./SyncStatus";
 import { useBody, prefetchBody } from "@/local/content";
 import { announceUndo, undoLatest, undoRow, useUndoHistory } from "@/reader/undo";
 import type { UndoRow } from "@/local/db";
@@ -1500,6 +1501,10 @@ export function Shell() {
     return (
       <TooltipProvider delayDuration={250}>
         <div className="flex h-[100dvh] flex-col overflow-hidden bg-background text-foreground">
+          {/* Offline is the one status worth saying. Sync is automatic, so this
+              is a quiet fact, never a control. While a piece is open the reader
+              owns the edges, so it stands down with the tab bar. */}
+          {readerPushed ? null : <OfflineBanner />}
           <div className="relative min-h-0 flex-1">
             {readerPushed ? (
               <Reader
@@ -1979,6 +1984,7 @@ export function Shell() {
                       is on screen on the Ask page too — where the agent most
                       often changes something. */}
                   <UndoHistoryButton entries={undoHistory} onUndo={handleUndoRow} />
+                  <OfflineBadge />
                   {!isSettings && !isCurio && !isToday && !isDiscover ? (
                     <ReaderToolbar
                       doc={doc}

@@ -157,11 +157,27 @@ interface OutboxRow {
 
 Flush: batch (≤100) → `POST /api/v1/sync/push` → server applies idempotently by
 `id` → returns applied ids and the new cursor → delete those rows. On failure,
-increment `attempts` and back off; the row survives reload, which is the whole
-point. Triggers: on mutation, on `online`, on a 30s interval.
+increment `attempts` and retry on the next trigger; the row survives reload,
+which is the whole point. Triggers: on mutation, on `online`, on focus, on a 30s
+interval.
+
+The one rule, and the thing that keeps two devices from fighting: **a row
+carries the change, never a snapshot of the row.** A progress tick queues
+`readProgress` alone, so it cannot drag `readState` along and overwrite an
+archive made on another device. One mutation, one row — the same as marks.
+Reconstructing a full row at flush time is what made a stray tick both block
+and clobber an archive, and it is gone.
+
+On the pull side the rule holds field by field: a server row replaces the local
+one in full, except for the fields this device has an unsent change for. That is
+what lets an archive from another device land even while a progress tick is
+still queued here.
 
 Idempotency is the robustness property. A retried push must not double-create,
-so the server upserts on the client id.
+so the server upserts on the client id. A per-mutation rejection the server will
+never accept is dropped after a few attempts with a loud log; a transient
+failure throws and the whole step retries on the next trigger. The reader is
+never asked to act — the only status shown is whether the browser is offline.
 
 ## The pull
 
@@ -189,16 +205,23 @@ the server no longer has:
    (`0022_sync_touch_updated_at`) sets it on every update to `documents` and
    `annotations` too, so the rule holds even for a write that forgets, a manual
    edit, or a future endpoint.
-3. **A device reconciles on open.** The first two rules keep the feed complete;
-   this is the backstop for when they are broken anyway — a restore, a row
-   removed by hand, a bug. Opening the app pulls everything from the beginning
-   and deletes any local row the server did not return, so a stale row repairs
-   itself the moment the reader opens the app: no one is asked to do anything,
-   and there is no window in which the library is quietly wrong. A full pull is
-   a page of metadata, not a page of text, so it is cheap enough to do every
-   time. Two things keep it safe: it walks from the beginning and not from the
-   cursor, because pruning against a prefix deletes live rows; and it prunes
-   only after a walk that reached the end, for the same reason.
+3. **A device reconciles on open, and again whenever it returns to the
+   foreground.** The first two rules keep the feed complete; this is the
+   backstop for when they are broken anyway — a restore, a row removed by hand,
+   a bug. Opening the app pulls everything from the beginning and deletes any
+   local row the server did not return, so a stale row repairs itself the moment
+   the reader opens the app: no one is asked to do anything, and there is no
+   window in which the library is quietly wrong. A full pull is a page of
+   metadata, not a page of text, so it is cheap enough to do every time. Two
+   things keep it safe: it walks from the beginning and not from the cursor,
+   because pruning against a prefix deletes live rows; and it prunes only after
+   a walk that reached the end, for the same reason. A cursor pull cannot report
+   a deleted row, and an installed app can stay open for days, so the open is
+   not enough on its own: a foreground return reconciles too, at most once every
+   30 seconds, so a removal reaches every device without waiting for the hourly
+   clock or a reload. A failed pass retries on the next trigger, so the reader
+   is never asked to do anything; the only status the app shows is `offline`,
+   which says the browser has no network and clears itself when it comes back.
 
 Boot order is "render from disk, verify in the background", not the conventional
 "authenticate, then fetch, then render":

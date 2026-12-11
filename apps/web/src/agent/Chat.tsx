@@ -6,12 +6,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Curio } from "@curio/ui/components/curio/mascot";
 import { Popover, PopoverContent, PopoverTrigger } from "@curio/ui/components/ui/popover";
 import {
-  actionsFromTrace,
   ask,
   describeError,
-  sourcesFromTrace,
-  stepsFromTrace,
-  traceFromParts,
+  turnsFromMessages,
   type AgentAction,
   type AgentSource,
   type AgentStep,
@@ -19,7 +16,7 @@ import {
 import { patchItem } from "@/local/items";
 import { dismissUndo, recordUndo } from "@/reader/undo";
 import { useLocal } from "@/local/provider";
-import { useSuggestions, useThreadById } from "@/data/queries";
+import { refreshThreadById, useSuggestions, useThreadById } from "@/data/queries";
 import { Composer } from "./Composer";
 import { Actions } from "./Actions";
 import { ConversationScroll } from "./ConversationScroll";
@@ -89,25 +86,7 @@ export function Chat({
     }
     if (thread.data === undefined || seededFor.current === threadId) return;
     seededFor.current = threadId;
-    setTurns(
-      thread.data.messages
-        .map((message) => {
-          const parts = message.parts as { type?: string; text?: string }[];
-          const text = parts
-            .filter((part) => part.type === "text" && part.text)
-            .map((part) => part.text)
-            .join("");
-          const trace = traceFromParts(message.parts);
-          return {
-            role: message.role,
-            text,
-            sources: trace.length ? sourcesFromTrace(trace) : undefined,
-            actions: trace.length ? actionsFromTrace(trace) : undefined,
-            steps: trace.length ? stepsFromTrace(trace) : undefined,
-          };
-        })
-        .filter((turn) => turn.text),
-    );
+    setTurns(turnsFromMessages(thread.data.messages));
   }, [threadId, thread.data]);
 
   async function send(text?: string) {
@@ -161,6 +140,10 @@ export function Chat({
         ...prev,
         { role: "assistant", text: answer, sources: found, actions: wrote, steps: worked },
       ]);
+      // Keep the stored thread in step with what is on screen. Without this the
+      // query cache and its snapshot sit a turn behind, and closing the panel —
+      // or reloading — paints the stale copy until the next poll.
+      if (id) void refreshThreadById(client, id);
       // Log every reversible write the agent made, once the turn is done, so the
       // header's History popover and ⌘Z cover it beside the inline strip.
       if (db) {

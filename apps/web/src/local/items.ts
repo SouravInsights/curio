@@ -2,7 +2,7 @@
 
 import { useLiveQuery } from "dexie-react-hooks";
 import { useCachedLiveQuery } from "./live";
-import type { CurioDb, LocalItem } from "./db";
+import type { CurioDb, DocumentPatch, LocalItem } from "./db";
 
 /**
  * The library list, read from IndexedDB.
@@ -135,7 +135,7 @@ export async function patchItem(
   db: CurioDb,
   sync: { kick: () => void; durable?: boolean },
   id: number,
-  patch: { readState?: string; favorite?: boolean; readProgress?: number },
+  patch: DocumentPatch,
 ): Promise<void> {
   await db.transaction("rw", db.items, db.outbox, async () => {
     const row = await db.items.get(id);
@@ -143,19 +143,18 @@ export async function patchItem(
     await db.items.update(id, { ...patch, updatedAt: Date.now() });
     // A guest has no sync target, so a queued patch would sit forever.
     if (sync.durable !== false) {
-      // One pending patch per document. A burst of scroll writes coalesces into a
-      // single outbox row, and the flush reads the row's latest fields, so nothing
-      // is lost by skipping the extra rows.
-      const pending = await db.outbox.where({ entity: "document", id: String(id) }).count();
-      if (!pending) {
-        await db.outbox.add({
-          entity: "document",
-          op: "patch",
-          id: String(id),
-          createdAt: Date.now(),
-          attempts: 0,
-        });
-      }
+      // Every mutation is its own outbox row, exactly as annotations are. The
+      // row keeps the fields the reader changed; the flush sends that, never a
+      // snapshot of the whole row. A progress tick therefore cannot carry
+      // `readState` or hold back an archive made on another device.
+      await db.outbox.add({
+        entity: "document",
+        op: "patch",
+        id: String(id),
+        payload: patch,
+        createdAt: Date.now(),
+        attempts: 0,
+      });
     }
   });
   sync.kick();

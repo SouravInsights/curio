@@ -79,6 +79,15 @@ export function useSnapshottedQuery<T>(
   return query;
 }
 
+/**
+ * Persist a query's latest answer under its key. `useSnapshottedQuery` writes
+ * one whenever its data changes while mounted; a write path that refreshes a
+ * query out of band calls this so a reload paints the answer it just produced.
+ */
+export function writeSnapshot(key: QueryKey, data: unknown): void {
+  write(JSON.stringify(key), data);
+}
+
 /** Forget every snapshot — a sign-out must not leave the old reader's answers. */
 export function clearSnapshots(): void {
   try {

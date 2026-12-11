@@ -38,6 +38,8 @@ export class SyncEngine {
   private again = false;
   /** When the last background pass started, so focus + visibility cannot stack. */
   private lastBackgroundAt = 0;
+  /** When the last full reconcile started, so a foreground return does not repeat one. */
+  private lastReconcileAt = 0;
   private reconcileTimer: ReturnType<typeof setInterval> | null = null;
   private readonly listeners = new Set<() => void>();
   /** The last step that failed, or null when the last pass was clean. */
@@ -53,6 +55,13 @@ export class SyncEngine {
    * second set of requests for work that just ran.
    */
   private static readonly BACKGROUND_GAP_MS = 15_000;
+  /**
+   * A foreground return reconciles at most this often. A cursor pull cannot
+   * report a row the server deleted — only a full walk can — so coming back to
+   * the app has to be able to notice one. Half a minute keeps a tab switch
+   * cheap while making a deletion felt on the next look.
+   */
+  private static readonly FOREGROUND_RECONCILE_GAP_MS = 30_000;
 
   constructor(private readonly db: CurioDb) {}
 
@@ -73,8 +82,8 @@ export class SyncEngine {
     // A long-lived window (an installed app left open) never remounts, so the
     // reconcile needs its own clock too.
     this.reconcileTimer = setInterval(() => void this.resync(), 60 * 60 * 1000);
-    window.addEventListener("online", this.onOnline);
-    window.addEventListener("focus", this.onOnline);
+    window.addEventListener("online", this.onNetwork);
+    window.addEventListener("focus", this.onFocus);
     document.addEventListener("visibilitychange", this.onVisible);
   }
 
@@ -83,8 +92,8 @@ export class SyncEngine {
     if (this.reconcileTimer) clearInterval(this.reconcileTimer);
     this.timer = null;
     this.reconcileTimer = null;
-    window.removeEventListener("online", this.onOnline);
-    window.removeEventListener("focus", this.onOnline);
+    window.removeEventListener("online", this.onNetwork);
+    window.removeEventListener("focus", this.onFocus);
     document.removeEventListener("visibilitychange", this.onVisible);
   }
 
@@ -111,6 +120,7 @@ export class SyncEngine {
     // flight, and a pull that reads a cursor mid-reconcile prunes against a
     // partial view, which deletes rows that are perfectly good.
     this.reconcile = true;
+    this.lastReconcileAt = Date.now();
     await this.run();
   }
 
@@ -121,9 +131,23 @@ export class SyncEngine {
     void this.run();
   }
 
-  private readonly onOnline = () => this.backgroundRun();
+  /**
+   * The app came back to the front. Reconcile when it has been a while, so a
+   * row removed on another device disappears here; otherwise a cursor pull,
+   * which is cheaper and covers edits.
+   */
+  private foregroundRun(): void {
+    if (Date.now() - this.lastReconcileAt < SyncEngine.FOREGROUND_RECONCILE_GAP_MS) {
+      this.backgroundRun();
+      return;
+    }
+    void this.resync();
+  }
+
+  private readonly onNetwork = () => this.foregroundRun();
+  private readonly onFocus = () => this.foregroundRun();
   private readonly onVisible = () => {
-    if (document.visibilityState === "visible") this.backgroundRun();
+    if (document.visibilityState === "visible") this.foregroundRun();
   };
 
   /**
@@ -191,8 +215,11 @@ export class SyncEngine {
       seqOf.set(row.seq, row);
 
       if (row.entity === "document") {
-        const item = await this.db.items.get(Number(row.id));
-        if (!item) {
+        // The row holds the change the reader made. Send exactly that: a
+        // snapshot of the whole row would make a progress tick carry
+        // `readState` and overwrite an archive made on another device.
+        const payload = row.payload;
+        if (!payload || Object.keys(payload).length === 0) {
           skipped.push(row.seq);
           continue;
         }
@@ -201,11 +228,7 @@ export class SyncEngine {
           entity: "document",
           op: "patch",
           id: row.id,
-          payload: {
-            readState: item.readState,
-            favorite: item.favorite,
-            readProgress: item.readProgress,
-          },
+          payload: payload as Record<string, unknown>,
         });
         continue;
       }
@@ -234,12 +257,15 @@ export class SyncEngine {
     if (!mutations.length) return;
 
     const result = await syncPush(mutations);
-    await this.db.outbox.bulkDelete(result.applied);
 
-    // A delete that landed can drop its local row: there is nothing left to
-    // render and the server is the one that will report the removal onward.
+    // An applied row is done. A write that landed while the request was in
+    // flight is a mutation of its own, queued behind this one, so nothing is
+    // lost by dropping it here.
     for (const seq of result.applied) {
+      await this.db.outbox.delete(seq);
       const row = seqOf.get(seq);
+      // A delete that landed can drop its local row: there is nothing left to
+      // render and the server is the one that will report the removal onward.
       if (row?.entity === "annotation" && row.op === "delete") {
         await this.db.annotations.delete(row.id);
       }
@@ -361,17 +387,24 @@ export class SyncEngine {
   }
 
   /**
-   * Apply a page of document changes. A pending local patch wins until it has
-   * synced, exactly as for marks.
+   * Apply a page of document changes.
+   *
+   * A server row replaces the local one in full, except for the fields this
+   * device has an unsent change for. That is what lets an archive from another
+   * device land here even while a progress tick is still queued: the tick names
+   * only `readProgress`, so `readState` comes through.
    */
   async applyItems(
     changes: DocumentChange[],
     seen?: Set<number> | null,
   ): Promise<void> {
     if (!changes.length) return;
-    const pending = new Set(
-      (await this.db.outbox.where("entity").equals("document").toArray()).map((row) => row.id),
-    );
+    const pending = new Map<number, Set<string>>();
+    for (const row of await this.db.outbox.where("entity").equals("document").toArray()) {
+      const fields = pending.get(Number(row.id)) ?? new Set<string>();
+      for (const field of Object.keys(row.payload ?? {})) fields.add(field);
+      pending.set(Number(row.id), fields);
+    }
     await this.db.transaction("rw", this.db.items, async () => {
       for (const change of changes) {
         if (change.hidden) {
@@ -380,8 +413,21 @@ export class SyncEngine {
           continue;
         }
         seen?.add(change.id);
-        if (pending.has(String(change.id))) continue;
-        await this.db.items.put(toItem(change));
+        const server = toItem(change);
+        const fields = pending.get(change.id);
+        const local = fields ? await this.db.items.get(change.id) : undefined;
+        if (!fields || !local) {
+          await this.db.items.put(server);
+          continue;
+        }
+        await this.db.items.put({
+          ...server,
+          ...(fields.has("readState") ? { readState: local.readState } : {}),
+          ...(fields.has("favorite") ? { favorite: local.favorite } : {}),
+          ...(fields.has("readProgress")
+            ? { readProgress: local.readProgress, lastReadAt: local.lastReadAt }
+            : {}),
+        });
       }
     });
     for (const listener of this.listeners) listener();

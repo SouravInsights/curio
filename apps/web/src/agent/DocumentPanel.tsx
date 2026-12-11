@@ -22,12 +22,9 @@ import { HUES } from "@curio/ui/lib/highlight-palette";
 import { useQueryClient } from "@tanstack/react-query";
 import { keyFor } from "@/shell/shortcuts";
 import {
-  actionsFromTrace,
   ask,
   describeError,
-  sourcesFromTrace,
-  stepsFromTrace,
-  traceFromParts,
+  turnsFromMessages,
   type AgentAction,
   type AgentSource,
   type AgentStep,
@@ -35,20 +32,15 @@ import {
 import { Composer } from "./Composer";
 import { ConversationScroll } from "./ConversationScroll";
 import { StreamingAnswer } from "./StreamingAnswer";
-import { AgentActionStrip, AgentActivity } from "./Transcript";
+import { AgentActionStrip, AgentActivity, type CurioTurn } from "./Transcript";
 import type { LocalAnnotation } from "@/local/db";
 import { patchItem, type ReaderDoc } from "@/local/items";
 import { useLocal } from "@/local/provider";
 import { dismissUndo, recordUndo } from "@/reader/undo";
-import { useConnections, useThread } from "@/data/queries";
+import { refreshThread, useConnections, useThread } from "@/data/queries";
 
-interface Turn {
-  role: "user" | "assistant";
-  text: string;
-  sources?: AgentSource[];
-  actions?: AgentAction[];
-  steps?: AgentStep[];
-}
+/** A turn in the co-reader: the same shape the transcript renders. */
+type Turn = CurioTurn;
 
 /** How an edge reads in the list. The raw kind is the data; this is the word. */
 const CONNECTION_LABEL: Record<string, string> = {
@@ -58,14 +50,6 @@ const CONNECTION_LABEL: Record<string, string> = {
   references: "References",
   related: "Related",
 };
-
-/** The text of a stored UIMessage part list. */
-function textOf(parts: unknown[]): string {
-  return (parts as { type?: string; text?: string }[])
-    .filter((part) => part.type === "text" && part.text)
-    .map((part) => part.text)
-    .join("");
-}
 
 /**
  * The ways in, for this piece. Derived from the document rather than a fixed
@@ -151,20 +135,7 @@ export function DocumentPanel({
   useEffect(() => {
     if (!doc || loadedFor.current === doc.id || thread.data === undefined) return;
     loadedFor.current = doc.id;
-    setTurns(
-      thread.data.messages
-        .map((message) => {
-          const trace = traceFromParts(message.parts);
-          return {
-            role: message.role,
-            text: textOf(message.parts),
-            sources: trace.length ? sourcesFromTrace(trace) : undefined,
-            actions: trace.length ? actionsFromTrace(trace) : undefined,
-            steps: trace.length ? stepsFromTrace(trace) : undefined,
-          };
-        })
-        .filter((turn) => turn.text),
-    );
+    setTurns(turnsFromMessages(thread.data.messages));
   }, [doc, thread.data]);
 
   async function send(text?: string) {
@@ -212,6 +183,12 @@ export function DocumentPanel({
         ...prev,
         { role: "assistant", text: answer, sources: found, actions: wrote, steps: worked },
       ]);
+      // The turn is persisted server-side, but this panel's thread cache and its
+      // snapshot are a turn behind, because nothing refetched them. A panel
+      // closed and reopened — or a reload — before the next poll would paint
+      // that stale copy. Refresh them now, while the live turn is still on
+      // screen, so the stored conversation is what the reader just read.
+      void refreshThread(client, doc.id);
       // Log the reversible writes for the global History popover and ⌘Z.
       if (db) {
         for (const action of wrote) {

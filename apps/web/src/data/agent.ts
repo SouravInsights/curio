@@ -256,6 +256,39 @@ export function traceFromParts(parts: unknown[]): AgentTraceEntry[] {
   return Array.isArray(trace) ? (trace as AgentTraceEntry[]) : [];
 }
 
+/** The text of a stored UIMessage part list. */
+export function textOfParts(parts: unknown[]): string {
+  return (parts as { type?: string; text?: string }[])
+    .filter((part) => part.type === "text" && part.text)
+    .map((part) => part.text)
+    .join("");
+}
+
+/**
+ * A stored thread's messages as transcript turns.
+ *
+ * Citations, the work list and the undoable writes are rebuilt from each
+ * message's trace, so a turn read back from the server is the turn the reader
+ * saw live. One function, used by both the co-reader and the library agent, so
+ * the two cannot drift in how a reloaded conversation reads.
+ */
+export function turnsFromMessages(
+  messages: { role: string; parts: unknown[] }[],
+): { role: "user" | "assistant"; text: string; sources?: AgentSource[]; actions?: AgentAction[]; steps?: AgentStep[] }[] {
+  return messages
+    .map((message) => {
+      const trace = traceFromParts(message.parts);
+      return {
+        role: message.role === "assistant" ? ("assistant" as const) : ("user" as const),
+        text: textOfParts(message.parts),
+        sources: trace.length ? sourcesFromTrace(trace) : undefined,
+        actions: trace.length ? actionsFromTrace(trace) : undefined,
+        steps: trace.length ? stepsFromTrace(trace) : undefined,
+      };
+    })
+    .filter((turn) => turn.text);
+}
+
 /**
  * Rebuild the turn's citations, activity and writes from a persisted trace.
  * Same helpers the live stream uses, so a reloaded turn reads the same as it did

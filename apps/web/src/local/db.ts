@@ -71,6 +71,13 @@ export interface LocalItem {
 export type OutboxEntity = "annotation" | "document";
 export type OutboxOp = "upsert" | "delete" | "patch";
 
+/** A document patch, as the reader made it — only the fields that changed. */
+export interface DocumentPatch {
+  readState?: string;
+  favorite?: boolean;
+  readProgress?: number;
+}
+
 export interface OutboxRow {
   /** Local ordering. Auto-incremented, so it is always increasing per write. */
   seq?: number;
@@ -78,6 +85,13 @@ export interface OutboxRow {
   op: OutboxOp;
   /** The entity's client id. */
   id: string;
+  /**
+   * A document patch's fields, kept as the reader wrote them. The flush sends
+   * this, not a snapshot of the row, so a progress tick can never carry
+   * `readState` and overwrite an archive made on another device. Absent on
+   * annotations, which carry their state on the row itself.
+   */
+  payload?: DocumentPatch;
   createdAt: number;
   attempts: number;
 }
